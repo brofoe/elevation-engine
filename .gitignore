@@ -1,0 +1,7 @@
+# Built binaries
+*.exe
+/elevatorsim
+
+# Test and coverage output
+*.test
+*.out
