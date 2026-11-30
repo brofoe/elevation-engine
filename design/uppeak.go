@@ -1,0 +1,181 @@
+// Package design sizes elevator groups analytically, the way traffic
+// consultants do before simulating: the classic up-peak round trip time
+// (RTT) calculation, and a recommender that searches car count, rated load
+// and speed for the smallest design that meets the design criteria.
+//
+// Method: CIBSE Guide D (Transportation systems in buildings) and G. Barney,
+// Elevator Traffic Handbook. Up-peak assumes every passenger boards at the
+// main lobby (floor 1) and travels up, with floors of equal population and
+// equal height. The motion terms come from the simulation engine's S-curve
+// model, so analytical and simulated results share the same physics.
+package design
+
+import (
+	"fmt"
+	"math"
+
+	"elevatorsim/sim"
+)
+
+// Inputs describes one candidate design and the building it serves.
+type Inputs struct {
+	Floors      int     // total floors including the main lobby (floor 1)
+	FloorHeight float64 // m, average interfloor height
+	Population  int     // people above the lobby
+
+	Cars        int     // cars in the group
+	RatedLoadKg int     // rated load of each car
+	Speed       float64 // m/s, rated (contract) speed
+
+	MaxAccel float64 // m/s²
+	MaxJerk  float64 // m/s³
+
+	DoorOpen     float64 // s, door opening time
+	DoorClose    float64 // s, door closing time
+	StartDelay   float64 // s, motor start delay after doors close
+	TransferTime float64 // s, per passenger per direction (boarding or alighting)
+	LoadFactor   float64 // average car load at up-peak as a fraction of capacity
+}
+
+// DefaultInputs returns typical office values. Motion and door times match
+// sim.DefaultConfig so analysis and simulation agree.
+func DefaultInputs() Inputs {
+	cfg := sim.DefaultConfig()
+	tick := sim.TickSeconds
+	return Inputs{
+		Floors:       cfg.Floors,
+		FloorHeight:  cfg.FloorHeight,
+		Cars:         1,
+		RatedLoadKg:  1000,
+		Speed:        cfg.Motion.MaxSpeed,
+		MaxAccel:     cfg.Motion.MaxAccel,
+		MaxJerk:      cfg.Motion.MaxJerk,
+		DoorOpen:     float64(cfg.DoorOpenTicks) * tick,
+		DoorClose:    float64(cfg.DoorCloseTicks) * tick,
+		StartDelay:   0.5,
+		TransferTime: 1.2,
+		LoadFactor:   0.8,
+	}
+}
+
+// Result is the up-peak performance of one design.
+type Result struct {
+	Inputs
+
+	Persons    int     // CC: car capacity in persons, from rated load
+	Passengers float64 // P: average passengers per trip
+
+	ExpectedStops   float64 // S: probable stops above the lobby per trip
+	HighestReversal float64 // H: probable highest floor reached, counted above the lobby
+	FloorTransit    float64 // tv: s to pass one floor at rated speed
+	SingleFlight    float64 // tf(1): s to travel one floor, start to stop
+	StopTime        float64 // ts: s lost per stop compared with passing the floor
+
+	UpRun   float64 // s, S-curve flight time for the S hops up to H
+	DownRun float64 // s, S-curve flight time for the express return from H
+
+	RTT        float64 // s, round trip time (kinematic; drives all metrics below)
+	ClassicRTT float64 // s, textbook round trip time, for reference
+	Interval   float64 // s, average time between car departures from the lobby
+	HC5        float64 // passengers carried per 5 minutes
+	HC5Percent float64 // HC5 as a percentage of Population
+	AWT        float64 // s, average waiting time estimate
+	ATT        float64 // s, average time in car to destination
+}
+
+// UpPeak computes up-peak performance for in.
+func UpPeak(in Inputs) (Result, error) {
+	if err := in.validate(); err != nil {
+		return Result{}, err
+	}
+	r := Result{Inputs: in}
+	n := float64(in.Floors - 1) // N: floors served above the lobby
+
+	r.Persons = Persons(in.RatedLoadKg)
+	r.Passengers = in.LoadFactor * float64(r.Persons)
+	r.ExpectedStops = ExpectedStops(n, r.Passengers)
+	r.HighestReversal = HighestReversal(n, r.Passengers)
+
+	limits := sim.MotionLimits{MaxSpeed: in.Speed, MaxAccel: in.MaxAccel, MaxJerk: in.MaxJerk}
+	r.FloorTransit = in.FloorHeight / in.Speed
+	r.SingleFlight = sim.PlanTrip(in.FloorHeight, limits).Duration
+	// ts = performance time − tv, where performance time is a one-floor
+	// trip from doors starting to close to doors fully open.
+	r.StopTime = r.SingleFlight - r.FloorTransit + in.DoorClose + in.DoorOpen + in.StartDelay
+
+	// Classic: RTT = 2·H·tv + (S+1)·ts + 2·P·tp
+	// Travel up to H and back, one stop at the lobby plus S above it, and
+	// every passenger boarding once and alighting once.
+	r.ClassicRTT = 2*r.HighestReversal*r.FloorTransit +
+		(r.ExpectedStops+1)*r.StopTime +
+		2*r.Passengers*in.TransferTime
+
+	// Kinematic: the classic form assumes the car reaches rated speed
+	// between every pair of stops and charges each stop only tf(1) − tv.
+	// With fast cars and closely spaced stops that is optimistic, so the
+	// flight terms are replaced with S-curve trips: S hops of the average
+	// spacing on the way up, and one express run from H back to the lobby.
+	// The two forms agree when N = 1. The average-spacing hop approximates
+	// the mean of flight times over random spacings.
+	rise := r.HighestReversal * in.FloorHeight
+	r.UpRun = r.ExpectedStops * sim.PlanTrip(rise/r.ExpectedStops, limits).Duration
+	r.DownRun = sim.PlanTrip(rise, limits).Duration
+	doorCycle := in.DoorClose + in.DoorOpen + in.StartDelay
+	r.RTT = r.UpRun + r.DownRun +
+		(r.ExpectedStops+1)*doorCycle +
+		2*r.Passengers*in.TransferTime
+
+	cars := float64(in.Cars)
+	r.Interval = r.RTT / cars
+	r.HC5 = 300 * r.Passengers / r.Interval
+	r.HC5Percent = 100 * r.HC5 / float64(in.Population)
+
+	// Barney's up-peak waiting-time approximation, fitted for car loads of
+	// 50–80% of capacity.
+	load := r.Passengers / float64(r.Persons)
+	r.AWT = (0.4 + math.Pow(1.8*load-0.77, 2)) * r.Interval
+
+	// Barney's ATT = 0.5·H·tv + 0.5·S·ts + P·tp, with the kinematic up run:
+	// the average passenger rides half the upward journey and its stops,
+	// and waits through every passenger's boarding and alighting.
+	r.ATT = 0.5*r.UpRun + 0.5*r.ExpectedStops*doorCycle + r.Passengers*in.TransferTime
+	return r, nil
+}
+
+// ExpectedStops is S = N·(1 − (1 − 1/N)^P): the expected number of distinct
+// floors chosen when P passengers each pick one of N equally likely floors.
+func ExpectedStops(n, p float64) float64 {
+	return n * (1 - math.Pow(1-1/n, p))
+}
+
+// HighestReversal is H = N − Σ_{i=1}^{N−1} (i/N)^P: the expected highest
+// floor chosen by P passengers among N equally likely floors.
+func HighestReversal(n, p float64) float64 {
+	h := n
+	for i := 1.0; i < n; i++ {
+		h -= math.Pow(i/n, p)
+	}
+	return h
+}
+
+func (in Inputs) validate() error {
+	switch {
+	case in.Floors < 2:
+		return fmt.Errorf("floors must be at least 2 (lobby plus one), got %d", in.Floors)
+	case in.FloorHeight <= 0:
+		return fmt.Errorf("floor height must be positive, got %v", in.FloorHeight)
+	case in.Population < 1:
+		return fmt.Errorf("population must be at least 1, got %d", in.Population)
+	case in.Cars < 1:
+		return fmt.Errorf("cars must be at least 1, got %d", in.Cars)
+	case Persons(in.RatedLoadKg) < 1:
+		return fmt.Errorf("rated load %d kg is too small to carry a person", in.RatedLoadKg)
+	case in.Speed <= 0 || in.MaxAccel <= 0 || in.MaxJerk <= 0:
+		return fmt.Errorf("speed, acceleration and jerk must be positive")
+	case in.DoorOpen < 0 || in.DoorClose < 0 || in.StartDelay < 0 || in.TransferTime < 0:
+		return fmt.Errorf("times must not be negative")
+	case in.LoadFactor <= 0 || in.LoadFactor > 1:
+		return fmt.Errorf("load factor must be in (0, 1], got %v", in.LoadFactor)
+	}
+	return nil
+}

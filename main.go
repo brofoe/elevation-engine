@@ -1,87 +1,31 @@
-// Command elevatorsim runs an elevator simulation and prints one line per
-// 100 ms tick, or the event log with -log=events.
+// Command elevatorsim helps architects size and test elevator systems.
+//
+//	elevatorsim size [flags]   recommend cars, size and speed for a building
+//	elevatorsim run [flags]    run a tick-by-tick simulation
+//
+// With no subcommand it runs the simulation.
 package main
 
 import (
-	"flag"
 	"fmt"
 	"os"
-	"strconv"
-	"strings"
-
-	"elevatorsim/sim"
 )
 
 func main() {
-	cfg := sim.DefaultConfig()
-	flag.IntVar(&cfg.Floors, "floors", cfg.Floors, "number of floors in the building")
-	flag.IntVar(&cfg.Cars, "cars", cfg.Cars, "number of cars, one per shaft")
-	flag.Uint64Var(&cfg.Seed, "seed", cfg.Seed, "random seed; the same seed replays the same run")
-	requests := flag.String("requests", "10,3,15", "comma-separated floor requests, served in order")
-	maxTicks := flag.Int("max-ticks", 100000, "stop after this many ticks even if requests remain")
-	logMode := flag.String("log", "ticks", "output: ticks (one line per tick) or events (event log)")
-	flag.Parse()
-
-	if *logMode != "ticks" && *logMode != "events" {
-		fail(fmt.Errorf("-log must be ticks or events, got %q", *logMode))
+	args := os.Args[1:]
+	cmd := "run"
+	if len(args) > 0 && (args[0] == "run" || args[0] == "size") {
+		cmd, args = args[0], args[1:]
 	}
-
-	s, err := sim.New(cfg)
+	var err error
+	switch cmd {
+	case "size":
+		err = sizeCmd(args)
+	default:
+		err = runCmd(args)
+	}
 	if err != nil {
-		fail(err)
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(2)
 	}
-	for _, field := range strings.Split(*requests, ",") {
-		field = strings.TrimSpace(field)
-		if field == "" {
-			continue
-		}
-		floor, err := strconv.Atoi(field)
-		if err != nil {
-			fail(fmt.Errorf("bad request %q: %v", field, err))
-		}
-		if err := s.Request(floor); err != nil {
-			fail(err)
-		}
-	}
-
-	printed := 0
-	if *logMode == "events" {
-		printed = printEvents(s.Events, printed)
-	}
-	for !s.Done() && s.Tick < *maxTicks {
-		s.Step()
-		if *logMode == "events" {
-			printed = printEvents(s.Events, printed)
-		} else {
-			printTick(s)
-		}
-	}
-}
-
-// printTick prints the clock followed by each car's position, state and
-// target. Time comes from the integer tick count so output is exact.
-func printTick(s *sim.Simulation) {
-	var b strings.Builder
-	fmt.Fprintf(&b, "t=%d.%ds", s.Tick/10, s.Tick%10)
-	for _, c := range s.Cars {
-		target := "-"
-		if c.Target != 0 {
-			target = strconv.Itoa(c.Target)
-		}
-		fmt.Fprintf(&b, "  | car%d %6.2fm %4.2fm/s %-12s ->%-2s", c.ID, c.Position, c.Speed, c.State, target)
-	}
-	fmt.Println(b.String())
-}
-
-// printEvents prints events from index from onward and returns the new count.
-func printEvents(events []sim.Event, from int) int {
-	for _, e := range events[from:] {
-		fmt.Println(e)
-	}
-	return len(events)
-}
-
-func fail(err error) {
-	fmt.Fprintln(os.Stderr, err)
-	os.Exit(2)
 }

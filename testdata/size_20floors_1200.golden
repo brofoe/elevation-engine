@@ -1,0 +1,23 @@
+Building: 20 floors (19 above the lobby), 3.50 m floor height, 1200 people
+Targets:  interval <= 30 s, 5-minute handling capacity >= 12% of population
+
+RECOMMENDED: 6 cars x 1250 kg (16 persons) at 3.5 m/s
+  Interval 26.0 s | handling capacity 12.3% (148 people per 5 min) | round trip 155.9 s (textbook 150.4 s)
+  Average wait 22.1 s | average ride 64.6 s | 12.8 passengers per trip, 9.5 stops
+
+Best design for each car count:
+  Cars  Load kg  Persons  Speed m/s  RTT s  Interval s  HC5 %  Avg wait s  Result
+     1     1600       21        6.0  175.3       175.3    2.4       148.8    fail
+     2     1600       21        6.0  175.3        87.6    4.8        74.4    fail
+     3     1600       21        6.0  175.3        58.4    7.2        49.6    fail
+     4     1600       21        6.0  175.3        43.8    9.6        37.2    fail
+     5     1600       21        6.0  175.3        35.1   12.0        29.8    fail
+     6     1250       16        3.5  155.9        26.0   12.3        22.1    pass
+     7      800       10        5.0  116.5        16.6   12.0        14.1    pass
+     8      630        8        3.5  106.1        13.3   12.1        11.3    pass
+
+Notes:
+  - Up-peak analysis (morning arrival, everyone boards at the lobby), CIBSE Guide D / Barney method,
+    with flight times from the S-curve motion model instead of the textbook rated-speed assumption.
+  - Targets are design guidance, not code requirements. This is not a compliance certification.
+  - Persons per car = rated load / 75 kg per EN 81-20 (unverified).
