@@ -99,8 +99,9 @@ func collectiveNext(c CarView, v *View, open func(int, Direction) bool) (Command
 			}
 		}
 		next := nearestBeyond(c.CarCalls, c.Floor, dir)
-		// Stop sooner for an unclaimed hall call going our way.
-		for f := c.Floor + int(dir); f != next; f += int(dir) {
+		// Stop sooner for an unclaimed hall call going our way, unless the
+		// car is full (load bypass): stopping would only waste time.
+		for f := c.Floor + int(dir); c.Load < c.Capacity && f != next; f += int(dir) {
 			if open(f, dir) {
 				next = f
 				break

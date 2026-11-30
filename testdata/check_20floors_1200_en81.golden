@@ -1,0 +1,95 @@
+Design: 6 cars x 1250 kg (16 persons) at 3.5 m/s (recommended)
+Building: 20 floors, 1200 people, top floor 66.5 m above the lobby.
+
+SAFETY SCENARIOS (simulated)
+  One car out of service (5 cars left, target demand): FAIL
+    interval 36.4 ± 1.4 s (target 30 s), carries 88% of demand, avg wait 115.1 s
+    - interval 36.4 s exceeds 30 s
+    - carries 126 of the 144 people arriving per 5 minutes; the lobby queue grows
+  Phase I fire recall to floor 1, alarm after 5 min of up-peak:
+    all cars recalled in 32.4 ± 2.3 s (worst 34.9 s); 29.8 riders returned, 21.2 people left at landings for the stairs
+  Evacuation by elevator, 1200 people, 6 cars, everyone ready at once:
+    50% out in 7.4 min, 90% in 14.7 min, everyone in 17.4 min; avg wait 7.1 min, longest 16.6 min
+
+COMPLIANCE CHECKLIST: EN 81-20/50:2020, EN 81-70:2021, EN 81-72:2020, EN 81-73:2020, EN 81-58:2018 (ISO 8100 equivalents) plus national building regulations
+2 fail, 8 need input, 6 pass, 0 not applicable. All clauses UNVERIFIED.
+
+FAIL  Redundancy: With one car out of service (maintenance or breakdown), the remaining cars still carry the target demand.
+      [Design guidance: good practice for high-rise groups (not a code requirement), UNVERIFIED]
+      Share of the target demand carried with one car out of service is 87.5 %; needs at least 98 %.
+      Fix: Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours.
+
+FAIL  Redundancy: With one car out of service, the interval stays within the target.
+      [Design guidance: good practice for high-rise groups (not a code requirement), UNVERIFIED]
+      Simulated interval with one car out of service is 36.4 s; needs at most 30 s.
+      Fix: Add a car or increase speed if waits with one car out are not acceptable to the owner.
+
+INPUT Firefighters lift: A building with a floor more than 18 m above the fire service access level needs a firefighters lift in a firefighting shaft with a protected lobby. The height trigger is set by national regulation; 18 m is the UK value.
+      [National regulation, e.g. UK Approved Document B Vol. 2 §17; EN 81-72:2020 (scope), UNVERIFIED]
+      Not known yet: firefighters lift is in a firefighting shaft with a protected lobby.
+      Fix: Declare firefightingLobby (yes or no).
+
+INPUT Standby power: The firefighters lift has a fire-protected secondary power supply.
+      [EN 81-72:2020 (secondary power supply); national regulation, UNVERIFIED]
+      Not known yet: standby power serves the elevators.
+      Fix: Declare standbyPower (yes or no).
+
+INPUT Fire recall and firefighter operation: On a fire alarm signal every lift returns to the designated recall level and stays there with doors open; the firefighters lift then runs under firefighter control.
+      [EN 81-73:2020; EN 81-72:2020, UNVERIFIED]
+      Not known yet: Phase I recall and Phase II firefighter operation specified on every car, with designated and alternate recall levels.
+      Fix: Declare fireServiceOperation (yes or no).
+
+INPUT Fire recall and firefighter operation: The building's fire detection system sends the recall signal, including the alternate level when the main level is affected.
+      [EN 81-73:2020 (interface with the fire detection system), UNVERIFIED]
+      Not known yet: smoke detection in elevator lobbies, machine rooms and hoistways initiates recall.
+      Fix: Declare recallDetectors (yes or no).
+
+INPUT Hoistway and lobbies: Landing doors have the fire resistance the national regulation requires for the shaft, tested to EN 81-58.
+      [EN 81-58:2018; national regulation, UNVERIFIED]
+      Not known yet: landing doors have the required fire resistance.
+      Fix: Declare landingDoorsFireRated (yes or no).
+
+INPUT Accessibility: Controls, signals and handrails meet EN 81-70: reach heights, tactile markings, audible and visual signals.
+      [EN 81-70:2021 (controls and signals), UNVERIFIED]
+      Not known yet: accessible car controls, hall buttons and signals specified.
+      Fix: Declare accessibleControls (yes or no).
+
+INPUT Stretcher car: Where national rules require stretcher or evacuation use, the firefighters lift is at least 1,000 kg with a 1,100 × 2,100 mm car.
+      [EN 81-72:2020 (car size for stretcher use); national regulation, UNVERIFIED]
+      Not known yet: national rules require a stretcher-size firefighters lift.
+      Fix: Declare stretcherRequired (yes or no).
+
+INPUT Occupant evacuation: Everyone above the lobby can be evacuated by elevator within the time the fire strategy allows. Codes set no single limit; the target comes from the fire engineer.
+      [Fire strategy: IBC 2021 §3008 and CEN/TS 81-76 permit evacuation by lift but set no time, UNVERIFIED]
+      Not known yet: evacuation time target agreed with the fire engineer.
+      Fix: Declare evacuationTargetMin (a number in min).
+
+pass  Firefighters lift: The firefighters lift is rated at least 630 kg with a car at least 1,100 mm wide and 1,400 mm deep.
+      [EN 81-72:2020 (car size and rated load), UNVERIFIED]
+      Fire service car rated load is 1250 kg (at least 630 kg); fire service car interior width is 2000 mm (at least 1100 mm); fire service car interior depth is 1400 mm (at least 1400 mm).
+      Assumed, not entered: fire service car interior depth; fire service car interior width.
+
+pass  Firefighters lift: The firefighters lift doors give at least 800 mm clear width.
+      [EN 81-72:2020 (door width), UNVERIFIED]
+      Fire service car door clear width is 1100 mm (at least 800 mm).
+      Assumed, not entered: fire service car door clear width.
+
+pass  Firefighters lift: The firefighters lift reaches the floor furthest from the fire service access level within 60 s of its doors closing.
+      [EN 81-72:2020 (60 s travel time), UNVERIFIED]
+      Fire service car run from the lobby to the top floor, doors closed to arrival is 23.7 s (at most 60 s).
+
+pass  Accessibility: Cars are at least Type 2 (1,100 × 1,400 mm, 630 kg), so a wheelchair user and a companion fit.
+      [EN 81-70:2021 (car types), UNVERIFIED]
+      Car interior width is 2000 mm (at least 1100 mm); car interior depth is 1400 mm (at least 1400 mm).
+      Assumed, not entered: car interior depth; car interior width.
+
+pass  Accessibility: Car and landing doors give at least 800 mm clear width.
+      [EN 81-70:2021 (door width), UNVERIFIED]
+      Car door clear width is 1100 mm (at least 800 mm).
+      Assumed, not entered: car door clear width.
+
+pass  Capacity: At morning up-peak the group meets the interval and 5-minute handling capacity targets.
+      [Design guidance: CIBSE Guide D (not a code requirement), UNVERIFIED]
+      Up-peak interval is 26 s (at most 30 s); 5-minute handling capacity is 12.3 % (at least 12 %).
+
+Screening aid only, not a compliance certification. Clause references and limits are UNVERIFIED until checked against the adopted code editions; the authority having jurisdiction and a qualified elevator consultant decide compliance.

@@ -1,0 +1,108 @@
+{
+  "code": "en81",
+  "name": "EN 81-20/50:2020, EN 81-70:2021, EN 81-72:2020, EN 81-73:2020, EN 81-58:2018 (ISO 8100 equivalents) plus national building regulations",
+  "rules": [
+    {
+      "id": "en-firefighting-shaft",
+      "topic": "Firefighters lift",
+      "requirement": "A building with a floor more than 18 m above the fire service access level needs a firefighters lift in a firefighting shaft with a protected lobby. The height trigger is set by national regulation; 18 m is the UK value.",
+      "clause": "National regulation, e.g. UK Approved Document B Vol. 2 §17; EN 81-72:2020 (scope)",
+      "when": [{"fact": "topFloorHeightM", "op": ">", "value": 18}],
+      "require": [{"fact": "firefightingLobby", "op": "==", "value": 1}],
+      "fix": "Plan a firefighting shaft (firefighters lift, firefighting stair and protected lobby) serving every floor; confirm the trigger height in the national regulation."
+    },
+    {
+      "id": "en81-72-car-size",
+      "topic": "Firefighters lift",
+      "requirement": "The firefighters lift is rated at least 630 kg with a car at least 1,100 mm wide and 1,400 mm deep.",
+      "clause": "EN 81-72:2020 (car size and rated load)",
+      "when": [{"fact": "topFloorHeightM", "op": ">", "value": 18}],
+      "require": [{"fact": "fireCarLoadKg", "op": ">=", "value": 630}, {"fact": "fireCarWidthMm", "op": ">=", "value": 1100}, {"fact": "fireCarDepthMm", "op": ">=", "value": 1400}],
+      "fix": "Use at least a 630 kg, 1,100 × 1,400 mm car as the firefighters lift."
+    },
+    {
+      "id": "en81-72-door",
+      "topic": "Firefighters lift",
+      "requirement": "The firefighters lift doors give at least 800 mm clear width.",
+      "clause": "EN 81-72:2020 (door width)",
+      "when": [{"fact": "topFloorHeightM", "op": ">", "value": 18}],
+      "require": [{"fact": "fireCarDoorMm", "op": ">=", "value": 800}],
+      "fix": "Specify firefighters lift doors of at least 800 mm clear width."
+    },
+    {
+      "id": "en81-72-travel-time",
+      "topic": "Firefighters lift",
+      "requirement": "The firefighters lift reaches the floor furthest from the fire service access level within 60 s of its doors closing.",
+      "clause": "EN 81-72:2020 (60 s travel time)",
+      "when": [{"fact": "topFloorHeightM", "op": ">", "value": 18}],
+      "require": [{"fact": "fireCarTravelS", "op": "<=", "value": 60}],
+      "fix": "Increase the firefighters lift speed, or split the building so each firefighting shaft serves a shorter rise."
+    },
+    {
+      "id": "en81-72-power",
+      "topic": "Standby power",
+      "requirement": "The firefighters lift has a fire-protected secondary power supply.",
+      "clause": "EN 81-72:2020 (secondary power supply); national regulation",
+      "when": [{"fact": "topFloorHeightM", "op": ">", "value": 18}],
+      "require": [{"fact": "standbyPower", "op": "==", "value": 1}],
+      "fix": "Provide a secondary (standby) supply to the firefighters lift with fire-protected cabling."
+    },
+    {
+      "id": "en81-73-recall",
+      "topic": "Fire recall and firefighter operation",
+      "requirement": "On a fire alarm signal every lift returns to the designated recall level and stays there with doors open; the firefighters lift then runs under firefighter control.",
+      "clause": "EN 81-73:2020; EN 81-72:2020",
+      "require": [{"fact": "fireServiceOperation", "op": "==", "value": 1}],
+      "fix": "Specify fire recall (EN 81-73) on all lifts and firefighter control (EN 81-72) on the firefighters lift, with designated and alternate levels."
+    },
+    {
+      "id": "en81-73-detection",
+      "topic": "Fire recall and firefighter operation",
+      "requirement": "The building's fire detection system sends the recall signal, including the alternate level when the main level is affected.",
+      "clause": "EN 81-73:2020 (interface with the fire detection system)",
+      "require": [{"fact": "recallDetectors", "op": "==", "value": 1}],
+      "fix": "Coordinate the fire detection system design so lobby and lift-area detectors signal recall."
+    },
+    {
+      "id": "en81-58-landing-doors",
+      "topic": "Hoistway and lobbies",
+      "requirement": "Landing doors have the fire resistance the national regulation requires for the shaft, tested to EN 81-58.",
+      "clause": "EN 81-58:2018; national regulation",
+      "require": [{"fact": "landingDoorsFireRated", "op": "==", "value": 1}],
+      "fix": "Specify landing doors tested to EN 81-58 with the integrity rating the fire strategy requires."
+    },
+    {
+      "id": "en81-70-car-size",
+      "topic": "Accessibility",
+      "requirement": "Cars are at least Type 2 (1,100 × 1,400 mm, 630 kg), so a wheelchair user and a companion fit.",
+      "clause": "EN 81-70:2021 (car types)",
+      "require": [{"fact": "carWidthMm", "op": ">=", "value": 1100}, {"fact": "carDepthMm", "op": ">=", "value": 1400}],
+      "fix": "Use at least a 630 kg, 1,100 × 1,400 mm car, or enter the actual car size if it differs from the typical size assumed."
+    },
+    {
+      "id": "en81-70-door-width",
+      "topic": "Accessibility",
+      "requirement": "Car and landing doors give at least 800 mm clear width.",
+      "clause": "EN 81-70:2021 (door width)",
+      "require": [{"fact": "doorWidthMm", "op": ">=", "value": 800}],
+      "fix": "Specify doors with at least 800 mm clear opening."
+    },
+    {
+      "id": "en81-70-controls",
+      "topic": "Accessibility",
+      "requirement": "Controls, signals and handrails meet EN 81-70: reach heights, tactile markings, audible and visual signals.",
+      "clause": "EN 81-70:2021 (controls and signals)",
+      "require": [{"fact": "accessibleControls", "op": "==", "value": 1}],
+      "fix": "Specify EN 81-70 compliant fixtures (buttons 900–1,200 mm high, tactile markings, voice and visual announcements)."
+    },
+    {
+      "id": "en-stretcher",
+      "topic": "Stretcher car",
+      "requirement": "Where national rules require stretcher or evacuation use, the firefighters lift is at least 1,000 kg with a 1,100 × 2,100 mm car.",
+      "clause": "EN 81-72:2020 (car size for stretcher use); national regulation",
+      "when": [{"fact": "stretcherRequired", "op": "==", "value": 1}],
+      "require": [{"fact": "fireCarLongSideMm", "op": ">=", "value": 2100}, {"fact": "fireCarShortSideMm", "op": ">=", "value": 1100}],
+      "fix": "Use a 1,000 kg, 1,100 × 2,100 mm (or larger) car as the firefighters lift and enter it as the fire service car."
+    }
+  ]
+}

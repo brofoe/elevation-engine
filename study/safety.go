@@ -1,0 +1,237 @@
+package study
+
+import (
+	"fmt"
+	"math"
+	"sort"
+
+	"elevatorsim/design"
+	"elevatorsim/sim"
+)
+
+// Safety holds the safety scenarios simulated for one design (ADR-0007).
+type Safety struct {
+	OneCarOut  OneCarOut  `json:"oneCarOut"`
+	FireRecall FireRecall `json:"fireRecall"`
+	Evacuation Evacuation `json:"evacuation"`
+}
+
+// OneCarOut is the redundancy check: the design with one car out of service
+// (maintenance or breakdown), at the target demand.
+type OneCarOut struct {
+	CarsInService        int      `json:"carsInService"`
+	AnalyticalInterval   float64  `json:"analyticalInterval"`    // s; 0 when no car remains
+	AnalyticalHC5Percent float64  `json:"analyticalHC5Percent"`  // % of population per 5 min
+	Requirement          *Check   `json:"requirement,omitempty"` // simulated; nil when no car remains
+	DeliveredPercent     float64  `json:"deliveredPercent"`      // simulated carried ÷ target demand × 100
+	Pass                 bool     `json:"pass"`
+	Failures             []string `json:"failures,omitempty"`
+}
+
+// FireRecall is Phase I emergency recall triggered during up-peak at the
+// target demand: how long until every car is at the recall level, empty,
+// with its doors open and available to firefighters.
+type FireRecall struct {
+	RecallFloor   int     `json:"recallFloor"`
+	AlarmMinute   int     `json:"alarmMinute"`   // minutes of up-peak before the alarm
+	AllRecalled   Stat    `json:"allRecalled"`   // s from alarm until the last car is recalled
+	WorstRecalled float64 `json:"worstRecalled"` // s, slowest seed
+	Returned      Stat    `json:"returned"`      // riders brought back to the recall level
+	LeftWaiting   Stat    `json:"leftWaiting"`   // people at landings at the alarm; they must use the stairs
+	Complete      bool    `json:"complete"`      // every car recalled within the time limit in every seed
+}
+
+// Evacuation is a full-building evacuation using the elevators: everyone
+// above the lobby is ready at once and every car carries people down to the
+// lobby under collective control.
+type Evacuation struct {
+	People     int     `json:"people"`
+	Cars       int     `json:"cars"`
+	Minutes50  float64 `json:"minutes50"`  // half the occupants at the lobby
+	Minutes90  float64 `json:"minutes90"`  // 90% at the lobby
+	Minutes100 float64 `json:"minutes100"` // everyone at the lobby
+	AvgWait    float64 `json:"avgWait"`    // s, landing wait for a car
+	MaxWait    float64 `json:"maxWait"`    // s
+	Complete   bool    `json:"complete"`   // everyone evacuated within the time limit
+}
+
+// Limits on scenario length, so a broken design cannot run forever.
+const (
+	recallLimitMinutes = 30
+	evacLimitMinutes   = 6 * 60
+)
+
+// SafetyScenarios simulates the safety scenarios for design r. The recall
+// scenario uses o.Seeds seeds with the alarm after o.WarmupMinutes.
+func SafetyScenarios(r design.Result, c design.Criteria, o Options) (Safety, error) {
+	if o.Seeds < 1 || o.Minutes < 1 || o.WarmupMinutes < 0 || o.DrainMinutes < 0 {
+		return Safety{}, fmt.Errorf("invalid options %+v", o)
+	}
+	cfg := SimConfig(r)
+	if err := cfg.Validate(); err != nil {
+		return Safety{}, err
+	}
+	out, err := OneCarOutCheck(r, c, o)
+	if err != nil {
+		return Safety{}, err
+	}
+	return Safety{
+		OneCarOut:  out,
+		FireRecall: Recall(cfg, float64(r.Population)*c.MinHC5Percent/100, o),
+		Evacuation: Evacuate(cfg, r.Population),
+	}, nil
+}
+
+// OneCarOutCheck evaluates design r with one fewer car, analytically and by
+// simulation at the demand c requires.
+func OneCarOutCheck(r design.Result, c design.Criteria, o Options) (OneCarOut, error) {
+	out := OneCarOut{CarsInService: r.Cars - 1}
+	if out.CarsInService == 0 {
+		out.Failures = []string{"the only car is out of service: the building has no elevator service"}
+		return out, nil
+	}
+	in := r.Inputs
+	in.Cars = out.CarsInService
+	reduced, err := design.UpPeak(in)
+	if err != nil {
+		return OneCarOut{}, err
+	}
+	out.AnalyticalInterval, out.AnalyticalHC5Percent = reduced.Interval, reduced.HC5Percent
+
+	cfg := SimConfig(reduced)
+	ch := requirementCheck(cfg, r.Population, c, o)
+	out.Requirement = &ch
+	out.DeliveredPercent = 100 * ch.HC5.Mean / ch.ArrivalsPer5m
+	if !ch.IntervalOK(c) {
+		out.Failures = append(out.Failures,
+			fmt.Sprintf("interval %.1f s exceeds %.0f s", ch.Interval.Mean, c.MaxInterval))
+	}
+	if !ch.DeliveredOK() {
+		out.Failures = append(out.Failures,
+			fmt.Sprintf("carries %.0f of the %.0f people arriving per 5 minutes; the lobby queue grows",
+				ch.HC5.Mean, ch.ArrivalsPer5m))
+	}
+	out.Pass = len(out.Failures) == 0
+	return out, nil
+}
+
+// Recall runs up-peak at per5m arrivals for o.WarmupMinutes, then starts
+// Phase I recall to the lobby, once per seed.
+func Recall(cfg sim.Config, per5m float64, o Options) FireRecall {
+	type run struct {
+		seconds        float64
+		returned, left int
+		complete       bool
+	}
+	runs := forSeeds(o.Seeds, func(i int) run {
+		c := cfg
+		c.Seed = o.FirstSeed + uint64(i)
+		s, err := sim.New(c)
+		if err != nil {
+			panic(err) // validated by the caller
+		}
+		perMinute := int(60 / sim.TickSeconds)
+		if per5m > 0 {
+			if err := s.SetTraffic(sim.UpPeak{PerSecond: per5m / 300}); err != nil {
+				panic(err)
+			}
+		}
+		for s.Tick < o.WarmupMinutes*perMinute {
+			s.Step()
+		}
+		var rv run
+		rv.left = s.Waiting()
+		for i := range s.Cars {
+			rv.returned += len(s.Cars[i].Riders)
+		}
+		_ = s.SetTraffic(nil)
+		if err := s.StartRecall(1); err != nil {
+			panic(err)
+		}
+		alarm := s.Tick
+		for !allRecalled(s) && s.Tick < alarm+recallLimitMinutes*perMinute {
+			s.Step()
+		}
+		rv.complete = allRecalled(s)
+		rv.seconds = float64(s.Tick-alarm) * sim.TickSeconds
+		return rv
+	})
+
+	fr := FireRecall{RecallFloor: 1, AlarmMinute: o.WarmupMinutes, Complete: true}
+	secs := make([]float64, len(runs))
+	returned := make([]float64, len(runs))
+	left := make([]float64, len(runs))
+	for i, rv := range runs {
+		secs[i], returned[i], left[i] = rv.seconds, float64(rv.returned), float64(rv.left)
+		fr.WorstRecalled = math.Max(fr.WorstRecalled, rv.seconds)
+		fr.Complete = fr.Complete && rv.complete
+	}
+	fr.AllRecalled, fr.Returned, fr.LeftWaiting = meanCI(secs), meanCI(returned), meanCI(left)
+	return fr
+}
+
+func allRecalled(s *sim.Simulation) bool {
+	for i := range s.Cars {
+		if !s.Cars[i].Recalled {
+			return false
+		}
+	}
+	return true
+}
+
+// Evacuate places population people evenly on the floors above the lobby,
+// all ready at once, and simulates every car taking them down to the lobby.
+// No randomness is involved, so one run is exact for the model.
+//
+// Simplifications (ADR-0007): no pre-movement time, unlimited lobby
+// discharge, every car in service, collective control rather than a
+// dedicated evacuation dispatcher, and nobody uses the stairs.
+func Evacuate(cfg sim.Config, population int) Evacuation {
+	s, err := sim.New(cfg)
+	if err != nil {
+		panic(err) // validated by the caller
+	}
+	above := cfg.Floors - 1
+	for f := 2; f <= cfg.Floors; f++ {
+		n := population / above
+		if f > cfg.Floors-population%above { // remainder goes to the top floors
+			n++
+		}
+		for range n {
+			if err := s.AddPassenger(f, 1); err != nil {
+				panic(err)
+			}
+		}
+	}
+	limit := evacLimitMinutes * int(60/sim.TickSeconds)
+	for !s.Done() && s.Tick < limit {
+		s.Step()
+	}
+
+	ev := Evacuation{People: len(s.Passengers), Cars: cfg.Cars, Complete: s.Done()}
+	var done []float64
+	var waitSum float64
+	for _, p := range s.Passengers {
+		if p.AlightTick == 0 {
+			continue
+		}
+		done = append(done, float64(p.AlightTick)*sim.TickSeconds/60)
+		w := float64(p.BoardTick-p.ArriveTick) * sim.TickSeconds
+		waitSum += w
+		ev.MaxWait = math.Max(ev.MaxWait, w)
+	}
+	if len(done) == 0 {
+		return ev
+	}
+	sort.Float64s(done)
+	at := func(frac float64) float64 {
+		k := int(math.Ceil(frac*float64(ev.People))) - 1
+		if k >= len(done) {
+			return float64(limit) * sim.TickSeconds / 60 // not reached
+		}
+		return done[max(k, 0)]
+	}
+	ev.Minutes50, ev.Minutes90, ev.Minutes100 = at(0.5), at(0.9), at(1)
+	ev.AvgWait = waitSum / float64(len(done))
+	return ev
+}

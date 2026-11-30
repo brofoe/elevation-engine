@@ -1,0 +1,143 @@
+package compliance
+
+import (
+	"testing"
+
+	"elevatorsim/design"
+	"elevatorsim/study"
+)
+
+// TestRuleFilesAreWellFormed catches typos in the rule data: unknown facts
+// or operators, duplicate IDs and missing citations or fixes.
+func TestRuleFilesAreWellFormed(t *testing.T) {
+	ops := map[string]bool{">": true, ">=": true, "<": true, "<=": true, "==": true, "!=": true}
+	for _, code := range Codes {
+		set, err := LoadRules(code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if set.Code != code || set.Name == "" || len(set.Rules) == 0 {
+			t.Errorf("%s: bad header %q %q with %d rules", code, set.Code, set.Name, len(set.Rules))
+		}
+		ids := map[string]bool{}
+		for _, r := range set.Rules {
+			if ids[r.ID] {
+				t.Errorf("%s: duplicate rule %s", code, r.ID)
+			}
+			ids[r.ID] = true
+			if r.Topic == "" || r.Requirement == "" || r.Clause == "" || r.Fix == "" || len(r.Require) == 0 {
+				t.Errorf("%s: rule %s is missing topic, requirement, clause, fix or require", code, r.ID)
+			}
+			for _, c := range append(append([]Cond{}, r.When...), r.Require...) {
+				if _, ok := Catalog[c.Fact]; !ok {
+					t.Errorf("%s: rule %s uses unknown fact %q", code, r.ID, c.Fact)
+				}
+				if _, ok := Catalog[c.ValueFact]; c.ValueFact != "" && !ok {
+					t.Errorf("%s: rule %s uses unknown fact %q", code, r.ID, c.ValueFact)
+				}
+				if !ops[c.Op] {
+					t.Errorf("%s: rule %s uses unknown operator %q", code, r.ID, c.Op)
+				}
+			}
+		}
+	}
+}
+
+func TestEvaluateStatuses(t *testing.T) {
+	set := RuleSet{Code: "test", Rules: []Rule{
+		{ID: "pass", Require: []Cond{{Fact: "ratedLoadKg", Op: ">=", Value: 1000}}},
+		{ID: "fail", Require: []Cond{{Fact: "ratedLoadKg", Op: ">=", Value: 1588}}, Fix: "bigger car"},
+		{ID: "na", When: []Cond{{Fact: "topFloorHeightM", Op: ">", Value: 128}}, Require: []Cond{{Fact: "ratedLoadKg", Op: ">", Value: 1e6}}},
+		{ID: "input", Require: []Cond{{Fact: "standbyPower", Op: "==", Value: 1}}},
+		{ID: "any", Any: true, Require: []Cond{{Fact: "extraExitStair", Op: "==", Value: 1}, {Fact: "cars", Op: ">=", Value: 2}}},
+		{ID: "fail-beats-missing", Require: []Cond{{Fact: "standbyPower", Op: "==", Value: 1}, {Fact: "cars", Op: ">", Value: 5}}},
+	}}
+	f := Facts{Values: map[string]float64{"ratedLoadKg": 1250, "topFloorHeightM": 70, "cars": 4}}
+	want := map[string]Status{"pass": Pass, "fail": Fail, "na": NotApplicable, "input": NeedsInput, "any": Pass, "fail-beats-missing": Fail}
+	cl := Evaluate(set, f)
+	for _, it := range cl.Items {
+		if it.Status != want[it.ID] {
+			t.Errorf("%s: status %s, want %s (%s)", it.ID, it.Status, want[it.ID], it.Detail)
+		}
+		if it.Verified {
+			t.Errorf("%s: marked verified", it.ID)
+		}
+	}
+	if cl.Summary != (Summary{Pass: 2, Fail: 2, NeedsInput: 1, NotApplicable: 1}) {
+		t.Errorf("summary %+v", cl.Summary)
+	}
+	if cl.Items[1].Fix != "bigger car" || cl.Items[3].Fix == "" {
+		t.Errorf("fail and needs-input items must carry a fix: %+v", cl.Items)
+	}
+}
+
+func assessed(t *testing.T, floors int, p Project) map[string]Item {
+	t.Helper()
+	in := design.DefaultInputs()
+	in.Floors, in.Population, in.Cars, in.RatedLoadKg, in.Speed = floors, 100*floors, 4, 1250, 3.5
+	r, err := design.UpPeak(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := Assess(p, design.Candidate{Result: r}, design.OfficeCriteria(), study.Safety{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := map[string]Item{}
+	for _, it := range a.Checklist.Items {
+		items[it.ID] = it
+	}
+	return items
+}
+
+// TestKeyVerdicts checks the verdicts most likely to change a design: fire
+// service car size in a tall IBC building, the height triggers, and the
+// assumed car size being flagged.
+func TestKeyVerdicts(t *testing.T) {
+	tall := assessed(t, 30, Project{Code: ASME}) // 101.5 m
+	if it := tall["ibc-fsae-load"]; it.Status != Fail || it.Fix == "" {
+		t.Errorf("1,250 kg fire service car in a 101 m building: %+v", it)
+	}
+	if it := tall["ibc-stretcher"]; it.Status != Fail || len(it.Assumed) == 0 {
+		t.Errorf("stretcher check on an assumed 2,000 x 1,400 car should fail and say so: %+v", it)
+	}
+	if it := tall["ibc-standby-power"]; it.Status != NeedsInput {
+		t.Errorf("undeclared standby power: %+v", it)
+	}
+	if it := tall["ibc-oee-or-stair"]; it.Status != NotApplicable {
+		t.Errorf("101 m building is under the 128 m trigger: %+v", it)
+	}
+
+	withCar := assessed(t, 30, Project{Code: ASME, FireServiceCar: &FireCar{RatedLoadKg: 1600, Size: CarSize{1400, 2400, 1100}}})
+	for _, id := range []string{"ibc-fsae-load", "ibc-stretcher"} {
+		if it := withCar[id]; it.Status != Pass {
+			t.Errorf("%s with a 1,600 kg 1,400 x 2,400 fire service car: %+v", id, it)
+		}
+	}
+
+	low := assessed(t, 8, Project{Code: ASME}) // 24.5 m
+	if it := low["ibc-fsae-load"]; it.Status != NotApplicable {
+		t.Errorf("24.5 m building needs no fire service access elevator: %+v", it)
+	}
+
+	en := assessed(t, 60, Project{Code: EN, Declared: map[string]float64{"standbyPower": 1}}) // 206.5 m at 3.5 m/s
+	if it := en["en81-72-travel-time"]; it.Status != Fail {
+		t.Errorf("206.5 m rise at 3.5 m/s cannot be done in 60 s: %+v", it)
+	}
+	if it := en["en81-72-power"]; it.Status != Pass {
+		t.Errorf("declared standby power: %+v", it)
+	}
+}
+
+func TestProjectValidate(t *testing.T) {
+	bad := []Project{
+		{Code: "nfpa"},
+		{Code: ASME, Declared: map[string]float64{"ratedLoadKg": 2000}}, // measured, not declarable
+		{Code: ASME, Declared: map[string]float64{"standbyPower": 2}},
+	}
+	for _, p := range bad {
+		if p.Validate() == nil {
+			t.Errorf("%+v accepted", p)
+		}
+	}
+}

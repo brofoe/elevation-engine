@@ -207,3 +207,40 @@ func TestInvalidInputsRejected(t *testing.T) {
 		t.Error("SetTraffic accepted a zero arrival rate")
 	}
 }
+
+// TestFireRecall checks Phase I recall: a car carrying a rider up is sent
+// home without opening its doors on the way, nobody waiting boards, the
+// rider leaves at the recall level and the doors stay open there.
+func TestFireRecall(t *testing.T) {
+	s := newSim(t, DefaultConfig())
+	addPassenger(t, s, 1, 15)
+	car := &s.Cars[0]
+	runUntil(t, s, 10000, func() bool { return car.State == Moving && car.Position > 10 })
+	addPassenger(t, s, 5, 1) // waiting below the car when the alarm sounds
+	if err := s.StartRecall(1); err != nil {
+		t.Fatal(err)
+	}
+	alarm := len(s.Events)
+	runUntil(t, s, 20000, func() bool { return car.Recalled })
+
+	if car.Floor != 1 || car.State != DoorsOpen || len(car.Riders) != 0 {
+		t.Errorf("car at floor %d, %v, %d riders; want floor 1, DoorsOpen, empty", car.Floor, car.State, len(car.Riders))
+	}
+	for _, e := range s.Events[alarm:] {
+		if e.Kind == DoorsOpened && e.Floor != 1 {
+			t.Errorf("doors opened at floor %d during recall", e.Floor)
+		}
+	}
+	if p := s.Passengers[0]; p.AlightTick == 0 {
+		t.Error("rider was not let out at the recall level")
+	}
+	if p := s.Passengers[1]; p.BoardTick != 0 {
+		t.Error("a waiting passenger boarded during recall")
+	}
+	for i := 0; i < 600; i++ { // a minute later the doors are still open
+		s.Step()
+	}
+	if car.State != DoorsOpen {
+		t.Errorf("state = %v after recall, want DoorsOpen", car.State)
+	}
+}

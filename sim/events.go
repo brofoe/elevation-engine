@@ -14,6 +14,8 @@ const (
 	DoorsOpened
 	DoorsClosingStarted
 	DoorsClosed
+	RecallStarted // Phase I fire recall begins; Floor is the recall level
+	Recalled      // a car is at the recall level with doors open and empty
 )
 
 func (k EventKind) String() string {
@@ -34,6 +36,10 @@ func (k EventKind) String() string {
 		return "DoorsClosingStarted"
 	case DoorsClosed:
 		return "DoorsClosed"
+	case RecallStarted:
+		return "RecallStarted"
+	case Recalled:
+		return "Recalled"
 	}
 	return fmt.Sprintf("EventKind(%d)", int(k))
 }

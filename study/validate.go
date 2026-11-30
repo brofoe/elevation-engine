@@ -89,18 +89,33 @@ func Validate(r design.Result, c design.Criteria, o Options) (Validation, error)
 	if err := cfg.Validate(); err != nil {
 		return Validation{}, err
 	}
-	required := float64(r.Population) * c.MinHC5Percent / 100
 	v := Validation{Design: r, Criteria: c, Options: o}
 	v.Capacity = runCheck("capacity",
 		"arrivals at the design's calculated handling capacity", cfg, r.HC5, o)
-	v.Requirement = runCheck("requirement",
-		fmt.Sprintf("arrivals at the target, %.0f%% of %d people per 5 minutes", c.MinHC5Percent, r.Population),
-		cfg, required, o)
+	v.Requirement = requirementCheck(cfg, r.Population, c, o)
 	return v, nil
 }
 
-func runCheck(name, desc string, cfg sim.Config, per5m float64, o Options) Check {
-	runs := make([]metrics.Metrics, o.Seeds)
+// requirementCheck simulates arrivals at the demand the criteria require.
+func requirementCheck(cfg sim.Config, population int, c design.Criteria, o Options) Check {
+	return runCheck("requirement",
+		fmt.Sprintf("arrivals at the target, %.0f%% of %d people per 5 minutes", c.MinHC5Percent, population),
+		cfg, float64(population)*c.MinHC5Percent/100, o)
+}
+
+// IntervalOK reports whether the simulated interval meets the target.
+func (ch Check) IntervalOK(c design.Criteria) bool { return ch.Interval.Mean <= c.MaxInterval }
+
+// DeliveredOK reports whether the simulated group keeps up with the demand:
+// at least 98% of arrivals carried per 5 minutes, and no lasting queue.
+func (ch Check) DeliveredOK() bool {
+	return ch.HC5.Mean >= 0.98*ch.ArrivalsPer5m && ch.Unserved.Mean < 1
+}
+
+// forSeeds runs f for seed indexes 0..n-1 on a goroutine pool and returns
+// the results by index, so output never depends on scheduling.
+func forSeeds[T any](n int, f func(i int) T) []T {
+	out := make([]T, n)
 	jobs := make(chan int)
 	var wg sync.WaitGroup
 	for w := 0; w < runtime.GOMAXPROCS(0); w++ {
@@ -108,17 +123,24 @@ func runCheck(name, desc string, cfg sim.Config, per5m float64, o Options) Check
 		go func() {
 			defer wg.Done()
 			for i := range jobs {
-				c := cfg
-				c.Seed = o.FirstSeed + uint64(i)
-				runs[i] = simulate(c, per5m/300, o)
+				out[i] = f(i)
 			}
 		}()
 	}
-	for i := range runs {
+	for i := range out {
 		jobs <- i
 	}
 	close(jobs)
 	wg.Wait()
+	return out
+}
+
+func runCheck(name, desc string, cfg sim.Config, per5m float64, o Options) Check {
+	runs := forSeeds(o.Seeds, func(i int) metrics.Metrics {
+		c := cfg
+		c.Seed = o.FirstSeed + uint64(i)
+		return simulate(c, per5m/300, o)
+	})
 
 	stat := func(f func(metrics.Metrics) float64) Stat {
 		xs := make([]float64, len(runs))

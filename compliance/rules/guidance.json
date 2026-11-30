@@ -1,0 +1,39 @@
+{
+  "code": "guidance",
+  "name": "Design guidance applied under every code (not code requirements)",
+  "rules": [
+    {
+      "id": "guide-up-peak",
+      "topic": "Capacity",
+      "requirement": "At morning up-peak the group meets the interval and 5-minute handling capacity targets.",
+      "clause": "Design guidance: CIBSE Guide D (not a code requirement)",
+      "require": [{"fact": "intervalS", "op": "<=", "valueFact": "targetIntervalS"}, {"fact": "hc5Pct", "op": ">=", "valueFact": "targetHC5Pct"}],
+      "fix": "Use the recommended design from `size`, or add cars, larger cars or faster cars; above about 8 cars, split the building into zones."
+    },
+    {
+      "id": "guide-one-car-out-capacity",
+      "topic": "Redundancy",
+      "requirement": "With one car out of service (maintenance or breakdown), the remaining cars still carry the target demand.",
+      "clause": "Design guidance: good practice for high-rise groups (not a code requirement)",
+      "require": [{"fact": "oneCarOutDeliveredPct", "op": ">=", "value": 98}],
+      "fix": "Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours."
+    },
+    {
+      "id": "guide-one-car-out-interval",
+      "topic": "Redundancy",
+      "requirement": "With one car out of service, the interval stays within the target.",
+      "clause": "Design guidance: good practice for high-rise groups (not a code requirement)",
+      "when": [{"fact": "cars", "op": ">=", "value": 2}],
+      "require": [{"fact": "oneCarOutIntervalS", "op": "<=", "valueFact": "targetIntervalS"}],
+      "fix": "Add a car or increase speed if waits with one car out are not acceptable to the owner."
+    },
+    {
+      "id": "guide-evacuation-time",
+      "topic": "Occupant evacuation",
+      "requirement": "Everyone above the lobby can be evacuated by elevator within the time the fire strategy allows. Codes set no single limit; the target comes from the fire engineer.",
+      "clause": "Fire strategy: IBC 2021 §3008 and CEN/TS 81-76 permit evacuation by lift but set no time",
+      "require": [{"fact": "evacuationMin", "op": "<=", "valueFact": "evacuationTargetMin"}],
+      "fix": "Add cars or speed, use phased evacuation (fire floor and floors above first), or rely on stairs for lower floors."
+    }
+  ]
+}

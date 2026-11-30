@@ -24,6 +24,7 @@ type Simulation struct {
 	Rand *rand.Rand
 
 	traffic     Traffic
+	recallFloor int         // Phase I recall level while recall is active, else 0
 	nextArrival float64     // seconds
 	waiting     []waitQueue // indexed by floor
 }
@@ -76,11 +77,50 @@ func (s *Simulation) Done() bool {
 func (s *Simulation) Step() {
 	s.Tick++
 	s.generateArrivals()
-	for _, cmd := range s.Dispatcher.Dispatch(s.view()) {
-		s.apply(cmd)
+	if s.recallFloor != 0 {
+		s.recallCommands()
+	} else {
+		for _, cmd := range s.Dispatcher.Dispatch(s.view()) {
+			s.apply(cmd)
+		}
 	}
 	for i := range s.Cars {
 		s.Cars[i].step(s)
+	}
+}
+
+// StartRecall begins Phase I emergency recall (ASME A17.1 §2.27.3, EN 81-73;
+// UNVERIFIED): car calls are cancelled, hall calls are ignored, nobody else
+// boards, and every car returns nonstop to floor, where its riders leave and
+// its doors stay open. The dispatcher is bypassed from then on.
+//
+// Simplification: a moving car finishes its current hop (without opening
+// its doors) before returning, where A17.1 has it reverse at the next
+// available floor, so recall times are slightly pessimistic.
+func (s *Simulation) StartRecall(floor int) error {
+	if floor < 1 || floor > s.Building.Floors {
+		return fmt.Errorf("recall floor %d outside floors 1..%d", floor, s.Building.Floors)
+	}
+	if s.recallFloor != 0 {
+		return fmt.Errorf("recall to floor %d is already active", s.recallFloor)
+	}
+	s.recallFloor = floor
+	for i := range s.Cars {
+		clear(s.Cars[i].calls)
+	}
+	s.emit(Event{Kind: RecallStarted, Car: NoCar, Floor: floor})
+	return nil
+}
+
+// RecallFloor returns the recall level while Phase I recall is active, else 0.
+func (s *Simulation) RecallFloor() int { return s.recallFloor }
+
+// recallCommands sends every idle car home to the recall level.
+func (s *Simulation) recallCommands() {
+	for i := range s.Cars {
+		if c := &s.Cars[i]; c.State == Idle && !c.Recalled {
+			c.command(s, s.recallFloor, None)
+		}
 	}
 }
 

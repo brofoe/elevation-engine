@@ -2,6 +2,7 @@
 //
 //	elevatorsim size [flags]       recommend cars, size and speed for a building
 //	elevatorsim validate [flags]   check a design's numbers by simulation
+//	elevatorsim check [flags]      safety scenarios and code compliance checklist
 //	elevatorsim run [flags]        run a tick-by-tick simulation
 //
 // With no subcommand it runs the simulation.
@@ -15,7 +16,7 @@ import (
 func main() {
 	args := os.Args[1:]
 	cmd := "run"
-	if len(args) > 0 && (args[0] == "run" || args[0] == "size" || args[0] == "validate") {
+	if len(args) > 0 && (args[0] == "run" || args[0] == "size" || args[0] == "validate" || args[0] == "check") {
 		cmd, args = args[0], args[1:]
 	}
 	var err error
@@ -24,6 +25,8 @@ func main() {
 		err = sizeCmd(args)
 	case "validate":
 		err = validateCmd(args)
+	case "check":
+		err = checkCmd(args)
 	default:
 		err = runCmd(args)
 	}

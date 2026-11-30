@@ -110,8 +110,8 @@ func printValidation(w io.Writer, chosen *design.Candidate, v study.Validation) 
 	fmt.Fprintf(w, "REQUIREMENT CHECK: %s\n", req.Description)
 	tw = tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
 	fmt.Fprintln(tw, "\tTarget\tSimulated (95% CI)\tResult\t")
-	intervalOK := req.Interval.Mean <= c.MaxInterval
-	deliveredOK := req.HC5.Mean >= 0.98*req.ArrivalsPer5m && req.Unserved.Mean < 1
+	intervalOK := req.IntervalOK(c)
+	deliveredOK := req.DeliveredOK()
 	fmt.Fprintf(tw, "Interval s\t<= %.0f\t%.1f ± %.1f\t%s\t\n", c.MaxInterval, req.Interval.Mean, req.Interval.CI95, passFail(intervalOK))
 	fmt.Fprintf(tw, "Delivered per 5 min\t%.0f\t%.1f ± %.1f\t%s\t\n", req.ArrivalsPer5m, req.HC5.Mean, req.HC5.CI95, passFail(deliveredOK))
 	fmt.Fprintf(tw, "Avg wait s\t\t%.1f ± %.1f\t\t\n", req.AvgWait.Mean, req.AvgWait.CI95)

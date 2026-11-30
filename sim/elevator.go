@@ -74,6 +74,7 @@ type Car struct {
 	Floor      int   // floor the car is at, or last left while moving
 	Target     int   // current stop; 0 when Idle
 	Riders     []int // IDs of passengers on board
+	Recalled   bool  // parked at the recall level with doors open (Phase I)
 
 	calls        []bool  // calls[f]: a rider wants floor f
 	stateTicks   int     // ticks spent in the current state
@@ -121,8 +122,14 @@ func (c *Car) arrive(s *Simulation) {
 	c.Position = s.Building.FloorPosition(c.Target)
 	c.Floor = c.Target
 	c.Speed, c.Accel, c.Direction = 0, 0, None
-	c.setState(DoorsOpening)
 	s.emit(Event{Kind: Arrived, Car: c.ID, Floor: c.Floor, Load: len(c.Riders)})
+	if s.recallFloor != 0 && c.Floor != s.recallFloor {
+		// Recall: keep the doors shut and wait to be sent home.
+		c.Target = 0
+		c.setState(Idle)
+		return
+	}
+	c.setState(DoorsOpening)
 }
 
 // step advances the car by one tick.
@@ -193,6 +200,10 @@ func (c *Car) transfer(s *Simulation) {
 		}
 	}
 
+	if s.recallFloor != 0 {
+		c.recallTransfer(s)
+		return
+	}
 	for i, id := range c.Riders {
 		if s.passenger(id).Dest == c.Floor {
 			c.Riders = append(c.Riders[:i], c.Riders[i+1:]...)
@@ -214,5 +225,25 @@ func (c *Car) transfer(s *Simulation) {
 	if c.stateTicks >= c.minDwell {
 		c.setState(DoorsClosing)
 		s.emit(Event{Kind: DoorsClosingStarted, Car: c.ID, Floor: c.Floor, Load: len(c.Riders)})
+	}
+}
+
+// recallTransfer runs the doors during Phase I recall: away from the recall
+// level they close at once; at it, every rider leaves and the doors stay open.
+func (c *Car) recallTransfer(s *Simulation) {
+	if c.Floor != s.recallFloor {
+		c.setState(DoorsClosing)
+		s.emit(Event{Kind: DoorsClosingStarted, Car: c.ID, Floor: c.Floor, Load: len(c.Riders)})
+		return
+	}
+	if len(c.Riders) > 0 {
+		id := c.Riders[0]
+		c.Riders = c.Riders[1:]
+		c.transferID, c.boarding, c.transferLeft = id, false, s.Config.TransferTicks
+		return
+	}
+	if !c.Recalled {
+		c.Recalled = true
+		s.emit(Event{Kind: Recalled, Car: c.ID, Floor: c.Floor})
 	}
 }
