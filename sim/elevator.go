@@ -1,6 +1,3 @@
-// Package sim contains the elevator simulation: the building, the car, and
-// the fixed-timestep loop that advances them. It has no I/O and no wall
-// clock, so the same inputs always produce the same run.
 package sim
 
 import (
@@ -8,35 +5,7 @@ import (
 	"math"
 )
 
-// TickSeconds is the simulated duration of one tick (100 ms).
-const TickSeconds = 0.1
-
-// Config holds the tunable parameters of a simulation.
-type Config struct {
-	Floors      int     // number of floors, numbered 1..Floors
-	FloorHeight float64 // meters between consecutive floors
-	MaxSpeed    float64 // m/s
-	Accel       float64 // m/s², used for both speeding up and braking
-
-	DoorOpenTicks  int // ticks spent in DoorsOpening
-	DoorDwellTicks int // ticks spent in DoorsOpen
-	DoorCloseTicks int // ticks spent in DoorsClosing
-}
-
-// DefaultConfig returns a 20-floor building with typical mid-rise values.
-func DefaultConfig() Config {
-	return Config{
-		Floors:         20,
-		FloorHeight:    3.5,
-		MaxSpeed:       2.5,
-		Accel:          1.0,
-		DoorOpenTicks:  20,  // 2 s
-		DoorDwellTicks: 100, // 10 s
-		DoorCloseTicks: 20,  // 2 s
-	}
-}
-
-// Building describes the shaft the car travels in.
+// Building describes the floors the cars serve.
 type Building struct {
 	Floors      int
 	FloorHeight float64
@@ -74,7 +43,7 @@ func (s State) String() string {
 	return fmt.Sprintf("State(%d)", int(s))
 }
 
-// Direction is the car's direction of travel.
+// Direction is a car's direction of travel.
 type Direction int
 
 const (
@@ -93,84 +62,81 @@ func (d Direction) String() string {
 	return "None"
 }
 
-// Car is a single elevator car.
+// Car is one elevator car in its own shaft.
 type Car struct {
+	ID        int
 	Position  float64 // meters above floor 1
 	Speed     float64 // m/s, always >= 0; Direction gives the sign
+	Accel     float64 // m/s² along the direction of travel; negative while braking
 	Direction Direction
 	State     State
 	Target    int // floor being served; 0 when there is none
 
-	stateTicks int // ticks spent in the current state
+	stateTicks int     // ticks spent in the current state
+	trip       Profile // current trip, valid while Moving
+	tripFrom   float64 // position where the current trip started
 }
 
-// setState switches state and resets the state timer.
+// emitFunc records an event for the car's current tick.
+type emitFunc func(kind EventKind, floor int)
+
 func (c *Car) setState(s State) {
 	c.State = s
 	c.stateTicks = 0
 }
 
+// startTrip plans a trip to floor and puts the car in Moving. The car must be
+// at rest.
+func (c *Car) startTrip(floor int, b Building, cfg Config, emit emitFunc) {
+	delta := b.FloorPosition(floor) - c.Position
+	c.Target = floor
+	c.trip = PlanTrip(math.Abs(delta), cfg.Motion)
+	c.tripFrom = c.Position
+	switch {
+	case delta > 0:
+		c.Direction = Up
+	case delta < 0:
+		c.Direction = Down
+	default:
+		c.Direction = None
+	}
+	c.setState(Moving)
+	emit(TripStarted, floor)
+}
+
 // step advances the car by one tick.
-func (c *Car) step(b Building, cfg Config) {
+func (c *Car) step(b Building, cfg Config, emit emitFunc) {
 	c.stateTicks++
 	switch c.State {
 	case Moving:
-		c.move(b, cfg)
+		// Position comes from elapsed time on the planned profile, so it
+		// never drifts and lands exactly on the floor.
+		t := float64(c.stateTicks) * TickSeconds
+		if t >= c.trip.Duration {
+			c.Position = b.FloorPosition(c.Target)
+			c.Speed, c.Accel, c.Direction = 0, 0, None
+			c.setState(DoorsOpening)
+			emit(Arrived, c.Target)
+			return
+		}
+		pos, vel, acc := c.trip.At(t)
+		c.Position = c.tripFrom + float64(c.Direction)*pos
+		c.Speed, c.Accel = vel, acc
 	case DoorsOpening:
 		if c.stateTicks >= cfg.DoorOpenTicks {
 			c.setState(DoorsOpen)
+			emit(DoorsOpened, c.Target)
 		}
 	case DoorsOpen:
 		if c.stateTicks >= cfg.DoorDwellTicks {
 			c.setState(DoorsClosing)
+			emit(DoorsClosingStarted, c.Target)
 		}
 	case DoorsClosing:
 		if c.stateTicks >= cfg.DoorCloseTicks {
+			emit(DoorsClosed, c.Target)
 			c.Target = 0
 			c.setState(Idle)
 		}
 	}
-}
-
-// move applies one tick of motion toward the target floor.
-//
-// Speed is capped three ways: by MaxSpeed, by how much it can grow in one
-// tick, and by the braking curve sqrt(2·Accel·remaining), which is the
-// fastest the car can go and still stop at the target. Following that curve
-// means the car always arrives instead of stopping short or overshooting.
-// The cost is that braking can briefly exceed Accel (up to 2× on the last
-// tick), which is fine for this prototype.
-func (c *Car) move(b Building, cfg Config) {
-	targetPos := b.FloorPosition(c.Target)
-	delta := targetPos - c.Position
-	remaining := math.Abs(delta)
-
-	if remaining == 0 {
-		c.arrive(targetPos)
-		return
-	}
-	if delta > 0 {
-		c.Direction = Up
-	} else {
-		c.Direction = Down
-	}
-
-	speed := math.Min(c.Speed+cfg.Accel*TickSeconds, cfg.MaxSpeed)
-	speed = math.Min(speed, math.Sqrt(2*cfg.Accel*remaining))
-	c.Speed = speed
-
-	step := speed * TickSeconds
-	if step >= remaining {
-		c.arrive(targetPos)
-		return
-	}
-	c.Position += float64(c.Direction) * step
-}
-
-// arrive puts the car exactly on targetPos and starts opening the doors.
-func (c *Car) arrive(targetPos float64) {
-	c.Position = targetPos
-	c.Speed = 0
-	c.Direction = None
-	c.setState(DoorsOpening)
 }
