@@ -19,22 +19,22 @@ import (
 
 // Inputs describes one candidate design and the building it serves.
 type Inputs struct {
-	Floors      int     // total floors including the main lobby (floor 1)
-	FloorHeight float64 // m, average interfloor height
-	Population  int     // people above the lobby
+	Floors      int     `json:"floors"`      // total floors including the main lobby (floor 1)
+	FloorHeight float64 `json:"floorHeight"` // m, average interfloor height
+	Population  int     `json:"population"`  // people above the lobby
 
-	Cars        int     // cars in the group
-	RatedLoadKg int     // rated load of each car
-	Speed       float64 // m/s, rated (contract) speed
+	Cars        int     `json:"cars"`        // cars in the group
+	RatedLoadKg int     `json:"ratedLoadKg"` // rated load of each car
+	Speed       float64 `json:"speed"`       // m/s, rated (contract) speed
 
-	MaxAccel float64 // m/s²
-	MaxJerk  float64 // m/s³
+	MaxAccel float64 `json:"maxAccel"` // m/s²
+	MaxJerk  float64 `json:"maxJerk"`  // m/s³
 
-	DoorOpen     float64 // s, door opening time
-	DoorClose    float64 // s, door closing time
-	StartDelay   float64 // s, motor start delay after doors close
-	TransferTime float64 // s, per passenger per direction (boarding or alighting)
-	LoadFactor   float64 // average car load at up-peak as a fraction of capacity
+	DoorOpen     float64 `json:"doorOpen"`     // s, door opening time
+	DoorClose    float64 `json:"doorClose"`    // s, door closing time
+	StartDelay   float64 `json:"startDelay"`   // s, motor start delay after doors close
+	TransferTime float64 `json:"transferTime"` // s, per passenger per direction (boarding or alighting)
+	LoadFactor   float64 `json:"loadFactor"`   // average car load at up-peak as a fraction of capacity
 }
 
 // DefaultInputs returns typical office values. Motion and door times match
@@ -62,25 +62,25 @@ func DefaultInputs() Inputs {
 type Result struct {
 	Inputs
 
-	Persons    int     // CC: car capacity in persons, from rated load
-	Passengers float64 // P: average passengers per trip
+	Persons    int     `json:"persons"`    // CC: car capacity in persons, from rated load
+	Passengers float64 `json:"passengers"` // P: average passengers per trip
 
-	ExpectedStops   float64 // S: probable stops above the lobby per trip
-	HighestReversal float64 // H: probable highest floor reached, counted above the lobby
-	FloorTransit    float64 // tv: s to pass one floor at rated speed
-	SingleFlight    float64 // tf(1): s to travel one floor, start to stop
-	StopTime        float64 // ts: s lost per stop compared with passing the floor
+	ExpectedStops   float64 `json:"expectedStops"`   // S: probable stops above the lobby per trip
+	HighestReversal float64 `json:"highestReversal"` // H: probable highest floor reached, counted above the lobby
+	FloorTransit    float64 `json:"floorTransit"`    // tv: s to pass one floor at rated speed
+	SingleFlight    float64 `json:"singleFlight"`    // tf(1): s to travel one floor, start to stop
+	StopTime        float64 `json:"stopTime"`        // ts: s lost per stop compared with passing the floor
 
-	UpRun   float64 // s, S-curve flight time for the S hops up to H
-	DownRun float64 // s, S-curve flight time for the express return from H
+	UpRun   float64 `json:"upRun"`   // s, S-curve flight time for the S hops up to H
+	DownRun float64 `json:"downRun"` // s, S-curve flight time for the express return from H
 
-	RTT        float64 // s, round trip time (kinematic; drives all metrics below)
-	ClassicRTT float64 // s, textbook round trip time, for reference
-	Interval   float64 // s, average time between car departures from the lobby
-	HC5        float64 // passengers carried per 5 minutes
-	HC5Percent float64 // HC5 as a percentage of Population
-	AWT        float64 // s, average waiting time estimate
-	ATT        float64 // s, average time in car to destination
+	RTT        float64 `json:"rtt"`        // s, round trip time (kinematic; drives all metrics below)
+	ClassicRTT float64 `json:"classicRtt"` // s, textbook round trip time, for reference
+	Interval   float64 `json:"interval"`   // s, average time between car departures from the lobby
+	HC5        float64 `json:"hc5"`        // passengers carried per 5 minutes
+	HC5Percent float64 `json:"hc5Percent"` // HC5 as a percentage of Population
+	AWT        float64 `json:"awt"`        // s, average waiting time estimate
+	ATT        float64 `json:"att"`        // s, average time in car to destination
 }
 
 // UpPeak computes up-peak performance for in.

@@ -244,3 +244,86 @@ func TestFireRecall(t *testing.T) {
 		t.Errorf("state = %v after recall, want DoorsOpen", car.State)
 	}
 }
+
+// TestOutOfService: a car taken out of service delivers its rider, boards
+// nobody else and parks; the other car serves the new hall call.
+func TestOutOfService(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Cars = 2
+	s := newSim(t, cfg)
+	addPassenger(t, s, 1, 10)
+	runUntil(t, s, 10000, func() bool { return s.Cars[0].State == Moving })
+	if err := s.SetOutOfService(0, true); err != nil {
+		t.Fatal(err)
+	}
+	addPassenger(t, s, 10, 1) // waiting where car 0 is about to stop
+	runUntil(t, s, 20000, s.Done)
+
+	if p := s.Passengers[0]; p.AlightTick == 0 || p.Car != 0 {
+		t.Errorf("rider not delivered by car 0: %+v", p)
+	}
+	if p := s.Passengers[1]; p.Car != 1 {
+		t.Errorf("hall call served by car %d, want car 1", p.Car)
+	}
+	if c := s.Cars[0]; c.Floor != 10 || c.State != Idle {
+		t.Errorf("out-of-service car at floor %d, %v; want parked at 10", c.Floor, c.State)
+	}
+}
+
+// TestStuckAndRelease: a stuck car stops between floors with its rider
+// trapped, its claimed hall call goes to another car, and after release it
+// levels to the nearest floor and still delivers the rider.
+func TestStuckAndRelease(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Cars = 2
+	s := newSim(t, cfg)
+	addPassenger(t, s, 1, 15)
+	car := &s.Cars[0]
+	runUntil(t, s, 10000, func() bool { return car.Position > 12 })
+	if err := s.Stick(0); err != nil {
+		t.Fatal(err)
+	}
+	stuckAt := car.Position
+	addPassenger(t, s, 8, 1)
+	for i := 0; i < 1200; i++ {
+		s.Step()
+	}
+	if car.State != Halted || car.Position != stuckAt || len(car.Riders) != 1 {
+		t.Fatalf("car %v at %.2f m with %d riders; want Halted at %.2f m with 1", car.State, car.Position, len(car.Riders), stuckAt)
+	}
+	if p := s.Passengers[1]; p.AlightTick == 0 || p.Car != 1 {
+		t.Errorf("hall call not served by car 1 while car 0 is stuck: %+v", p)
+	}
+	if err := s.Release(0); err != nil {
+		t.Fatal(err)
+	}
+	runUntil(t, s, 30000, s.Done)
+	if p := s.Passengers[0]; p.AlightTick == 0 {
+		t.Error("trapped rider never delivered after release")
+	}
+	var leveled bool
+	for _, e := range eventsOf(s, Arrived) {
+		if e.Car == 0 && e.Floor == 1+int(math.Round(stuckAt/cfg.FloorHeight)) {
+			leveled = true
+		}
+	}
+	if !leveled {
+		t.Error("released car did not level to the nearest floor")
+	}
+}
+
+// TestStickArmsIdleCar: a fault on a parked car waits for it to move.
+func TestStickArmsIdleCar(t *testing.T) {
+	s := newSim(t, DefaultConfig())
+	if err := s.Stick(0); err != nil {
+		t.Fatal(err)
+	}
+	if s.Cars[0].State != Idle || !s.Cars[0].StickArmed {
+		t.Fatalf("parked car: %v armed=%v", s.Cars[0].State, s.Cars[0].StickArmed)
+	}
+	addPassenger(t, s, 1, 5)
+	runUntil(t, s, 10000, func() bool { return s.Cars[0].State == Halted })
+	if s.Cars[0].Position <= 0 || s.Cars[0].Position >= s.Building.FloorPosition(2) {
+		t.Errorf("stuck at %.2f m, want just above the lobby", s.Cars[0].Position)
+	}
+}

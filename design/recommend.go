@@ -9,8 +9,8 @@ import (
 // industry design guidance (CIBSE Guide D gives typical office targets), not
 // legal code requirements.
 type Criteria struct {
-	MaxInterval   float64 // s
-	MinHC5Percent float64 // % of population carried in 5 minutes
+	MaxInterval   float64 `json:"maxInterval"`   // s
+	MinHC5Percent float64 `json:"minHC5Percent"` // % of population carried in 5 minutes
 }
 
 // OfficeCriteria returns typical targets for a single-tenant office.
@@ -46,16 +46,17 @@ func DefaultSearchSpace() SearchSpace {
 // Candidate is one evaluated design.
 type Candidate struct {
 	Result
-	Pass     bool
-	Failures []string // why it fails the criteria; empty when Pass
+	Pass     bool     `json:"pass"`
+	Failures []string `json:"failures,omitempty"` // why it fails the criteria; empty when Pass
+	Fixes    []string `json:"fixes,omitempty"`    // what to change, one per failure
 }
 
 // Recommendation is the outcome of a search.
 type Recommendation struct {
-	Criteria   Criteria
-	Best       *Candidate  // smallest passing design, or nil if none passes
-	Closest    *Candidate  // best-performing design when none passes, else nil
-	Candidates []Candidate // every design tried, best first
+	Criteria   Criteria    `json:"criteria"`
+	Best       *Candidate  `json:"best,omitempty"`    // smallest passing design, or nil if none passes
+	Closest    *Candidate  `json:"closest,omitempty"` // best-performing design when none passes, else nil
+	Candidates []Candidate `json:"candidates"`        // every design tried, best first
 }
 
 // Recommend evaluates every combination in space for the building in base
@@ -73,7 +74,7 @@ func Recommend(base Inputs, c Criteria, space SearchSpace) (Recommendation, erro
 				if err != nil {
 					return Recommendation{}, err
 				}
-				rec.Candidates = append(rec.Candidates, evaluate(r, c))
+				rec.Candidates = append(rec.Candidates, Evaluate(r, c))
 			}
 		}
 	}
@@ -107,15 +108,21 @@ func Recommend(base Inputs, c Criteria, space SearchSpace) (Recommendation, erro
 	return rec, nil
 }
 
-func evaluate(r Result, c Criteria) Candidate {
+// Evaluate checks one design against the criteria.
+func Evaluate(r Result, c Criteria) Candidate {
 	cand := Candidate{Result: r}
 	if r.Interval > c.MaxInterval {
 		cand.Failures = append(cand.Failures,
 			fmt.Sprintf("interval %.1f s exceeds %.0f s", r.Interval, c.MaxInterval))
+		cand.Fixes = append(cand.Fixes, "add a car or use faster cars to shorten the interval")
 	}
 	if r.HC5Percent < c.MinHC5Percent {
 		cand.Failures = append(cand.Failures,
 			fmt.Sprintf("handling capacity %.1f%% below %.0f%%", r.HC5Percent, c.MinHC5Percent))
+		cand.Fixes = append(cand.Fixes, "add a car or use larger cars to carry more people per 5 minutes")
+	}
+	if len(cand.Failures) > 0 && r.Cars >= MaxCarsPerGroup {
+		cand.Fixes = append(cand.Fixes, fmt.Sprintf("a group already has %d cars: split the building into zones", r.Cars))
 	}
 	cand.Pass = len(cand.Failures) == 0
 	return cand

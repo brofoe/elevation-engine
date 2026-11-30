@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ElevatorSim</title>
+<meta name="description" content="Size, simulate and safety-check elevator systems for high-rise buildings.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23257de0'/%3E%3Crect x='9' y='7' width='14' height='18' rx='2' fill='none' stroke='white' stroke-width='2.4'/%3E%3Cpath d='M16 7v18' stroke='white' stroke-width='2.4'/%3E%3C/svg%3E">
+<script>
+  // Apply the saved theme before first paint, so there is no flash.
+  try { var t = localStorage.getItem("es-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-step" viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM18 5v14"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8M7 21v-7h10v7"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="i-fire" viewBox="0 0 24 24"><path d="M12 22c4 0 7-2.7 7-6.8 0-3.4-2.3-5.6-3.6-7.5-.6 1.7-1.6 2.6-2.6 2.9.4-3.4-1.3-6.4-4.3-8.6.3 3.6-3.5 6.3-3.5 11.1C5 19.3 8 22 12 22z"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-q" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+  <symbol id="i-lift" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 3v18M8.5 9l1.5-2 1.5 2M12.5 15l1.5 2 1.5-2"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark"><svg class="i"><use href="#i-lift"/></svg></div>
+    <div>
+      <h1>ElevatorSim</h1>
+      <p>Size, simulate and safety-check elevators for high-rise buildings</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <div class="seg" role="group" aria-label="Units">
+      <button type="button" data-units="metric" aria-pressed="true">Metric</button>
+      <button type="button" data-units="imperial" aria-pressed="false">Imperial</button>
+    </div>
+    <button type="button" class="btn icon ghost" id="themeBtn" aria-label="Switch light or dark theme" title="Light / dark theme">
+      <svg class="i"><use href="#i-moon"/></svg>
+    </button>
+    <button type="button" class="btn" id="saveBtn" title="Save the project, including the run, as a file you can load later"><svg class="i"><use href="#i-save"/></svg><span class="label">Save</span></button>
+    <button type="button" class="btn" id="loadBtn" title="Load a saved project; its run replays exactly"><svg class="i"><use href="#i-open"/></svg><span class="label">Load</span></button>
+    <button type="button" class="btn" id="exportBtn" title="Download every result as JSON (SI units)"><svg class="i"><use href="#i-export"/></svg><span class="label">Export JSON</span></button>
+    <input type="file" id="loadFile" accept=".json,application/json" hidden>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ============ left: building and design ============ -->
+  <div class="col inputs">
+    <section class="card" aria-labelledby="buildingTitle">
+      <div class="card-head"><h2 id="buildingTitle">Building</h2></div>
+      <div class="stack">
+        <label class="field"><span>Project name</span>
+          <div class="input"><input id="projectName" type="text" maxlength="80" placeholder="Untitled project"></div>
+        </label>
+        <label class="field"><span>Start from a preset</span>
+          <div class="input select-wrap"><select id="preset"></select></div>
+          <small id="presetDesc"></small>
+        </label>
+        <div class="grid2">
+          <label class="field"><span>Floors <button class="help" data-help="floors"></button></span>
+            <div class="input"><input id="floors" type="number" min="2" max="150" step="1" inputmode="numeric"><span class="unit">incl. lobby</span></div>
+          </label>
+          <label class="field"><span>Floor height <button class="help" data-help="floorHeight"></button></span>
+            <div class="input"><input id="floorHeight" type="number" min="2" max="10" step="0.05" inputmode="decimal"><span class="unit" data-unit="length">m</span></div>
+          </label>
+        </div>
+        <label class="field"><span>Population above the lobby <button class="help" data-help="population"></button></span>
+          <div class="input"><input id="population" type="number" min="1" max="100000" step="10" inputmode="numeric"><span class="unit">people</span></div>
+        </label>
+      </div>
+      <h3>Targets</h3>
+      <div class="grid2">
+        <label class="field"><span>Max interval <button class="help" data-help="maxInterval"></button></span>
+          <div class="input"><input id="maxInterval" type="number" min="5" max="300" step="1" inputmode="decimal"><span class="unit">s</span></div>
+        </label>
+        <label class="field"><span>Min capacity <button class="help" data-help="minHC5"></button></span>
+          <div class="input"><input id="minHC5" type="number" min="1" max="50" step="0.5" inputmode="decimal"><span class="unit">% / 5 min</span></div>
+        </label>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="groupTitle">
+      <div class="card-head"><h2 id="groupTitle">Elevator group</h2></div>
+      <div class="stack">
+        <label class="field"><span>Cars <button class="help" data-help="cars"></button></span>
+          <div class="input stepper">
+            <button type="button" data-step="-1" aria-label="One car fewer">−</button>
+            <input id="cars" type="number" min="1" max="8" step="1" inputmode="numeric">
+            <button type="button" data-step="1" aria-label="One car more">+</button>
+          </div>
+        </label>
+        <div class="grid2">
+          <label class="field"><span>Rated load <button class="help" data-help="ratedLoad"></button></span>
+            <div class="input"><input id="ratedLoad" type="number" min="100" max="5000" step="50" inputmode="decimal" list="loads"><span class="unit" data-unit="mass">kg</span></div>
+          </label>
+          <label class="field"><span>Speed <button class="help" data-help="speed"></button></span>
+            <div class="input"><input id="speed" type="number" min="0.25" max="12" step="0.1" inputmode="decimal" list="speeds"><span class="unit" data-unit="speed">m/s</span></div>
+          </label>
+        </div>
+        <datalist id="loads"></datalist>
+        <datalist id="speeds"></datalist>
+        <button type="button" class="btn primary block" id="recommendBtn" data-help="recommend"><svg class="i"><use href="#i-spark"/></svg>Recommend a design</button>
+        <p class="rec-note"><span id="recNote">Finds the smallest group that meets the targets: fewest cars, then smallest cars, then slowest speed.</span></p>
+        <details class="tradeoff" id="tradeoff" hidden>
+          <summary>Compare car counts</summary>
+          <table>
+            <thead><tr><th>Cars</th><th>Load</th><th>Speed</th><th>Interval</th><th>HC5</th><th></th></tr></thead>
+            <tbody id="tradeoffBody"></tbody>
+          </table>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ center: live simulation ============ -->
+  <div class="col stage-col">
+    <section class="card stage" aria-labelledby="liveTitle">
+      <div class="stage-bar">
+        <h2 id="liveTitle">Live simulation</h2>
+        <span class="pill" id="runPill">Connecting…</span>
+        <span class="spacer"></span>
+        <div class="seg" role="group" aria-label="Traffic">
+          <button type="button" data-mode="upPeak" aria-pressed="true">Up-peak</button>
+          <button type="button" data-mode="evacuation" aria-pressed="false">Evacuation</button>
+        </div>
+        <button class="help" data-help="mode"></button>
+      </div>
+
+      <div class="stage-bar">
+        <button type="button" class="btn icon primary" id="playBtn" aria-label="Play" data-help="play"><svg class="i"><use href="#i-play"/></svg></button>
+        <button type="button" class="btn icon" id="stepBtn" aria-label="Step 0.1 s" data-help="step"><svg class="i"><use href="#i-step"/></svg></button>
+        <div class="seg" role="group" aria-label="Speed" data-help="speedx">
+          <button type="button" data-speed="1" aria-pressed="true">1×</button>
+          <button type="button" data-speed="10" aria-pressed="false">10×</button>
+          <button type="button" data-speed="100" aria-pressed="false">100×</button>
+        </div>
+        <span class="clock" id="clock" aria-label="Simulated time">0:00:00</span>
+        <span class="spacer"></span>
+        <div class="demand" id="demandBox">
+          <label for="demand">Demand</label> <button class="help" data-help="demand"></button>
+          <input id="demand" type="range" min="25" max="200" step="5" value="100" aria-describedby="demandOut">
+          <output id="demandOut">100%</output>
+        </div>
+      </div>
+
+      <div class="stage-bar">
+        <label class="seed field"><span class="sr-only">Seed</span>
+          <div class="input"><span class="unit" style="padding:0 0 0 10px">Seed</span><input id="seed" type="number" min="1" step="1" inputmode="numeric"></div>
+        </label>
+        <button class="help" data-help="seed"></button>
+        <button type="button" class="btn icon" id="diceBtn" aria-label="New random seed" data-help="dice"><svg class="i"><use href="#i-dice"/></svg></button>
+        <button type="button" class="btn" id="restartBtn" data-help="restart"><svg class="i"><use href="#i-restart"/></svg>Restart</button>
+        <button type="button" class="btn" id="replayBtn" data-help="replay"><svg class="i"><use href="#i-replay"/></svg>Replay</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn danger" id="recallBtn" data-help="recall"><svg class="i"><use href="#i-fire"/></svg>Fire recall</button>
+        <button class="help" data-help="recall"></button>
+      </div>
+
+      <div class="banner" id="staleBanner" hidden>
+        <span class="grow">The design changed. This run still shows the previous design.</span>
+        <button type="button" class="btn primary" id="applyBtn">Restart with new design</button>
+      </div>
+      <div class="banner fire" id="recallBanner" hidden>
+        <svg class="i"><use href="#i-fire"/></svg>
+        <span class="grow" id="recallText">Fire recall active: cars are returning to the lobby.</span>
+      </div>
+
+      <div>
+        <div class="sub" style="margin-bottom:6px">Click a car (or its chip) to take it out of service or make it stuck between floors. <button class="help" data-help="faults"></button></div>
+        <div class="cars" id="carChips"></div>
+      </div>
+
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="shafts" role="img" aria-label="Elevator shafts with cars and waiting passengers"></canvas>
+      </div>
+      <div class="legend" aria-label="Legend">
+        <span><i></i>In service</span>
+        <span><i class="oos"></i>Out of service</span>
+        <span><i class="stuck"></i>Stuck</span>
+        <span><i class="recalled"></i>Recalled</span>
+        <span><i class="wait"></i>Waiting (▲ up, ▼ down)</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ right: results ============ -->
+  <div class="col results">
+    <section class="card" aria-labelledby="checkTitle">
+      <div class="card-head">
+        <h2 id="checkTitle">Design check <button class="help" data-help="designCheck"></button></h2>
+        <span class="pill" id="verdict">…</span>
+      </div>
+      <p class="design-line" id="designLine"></p>
+      <p class="sub">Morning up-peak, analytical (CIBSE Guide D method). Updates as you type.</p>
+      <div class="meter-list">
+        <div class="meter-row">
+          <div class="meter-top"><span class="meter-name">Interval between departures <button class="help" data-help="interval"></button></span><span class="meter-val" id="mInterval">–</span></div>
+          <div class="meter" id="mIntervalBar"><i></i><b></b></div>
+          <div class="meter-note" id="mIntervalNote"></div>
+        </div>
+        <div class="meter-row">
+          <div class="meter-top"><span class="meter-name">5-minute handling capacity <button class="help" data-help="hc5"></button></span><span class="meter-val" id="mHC5">–</span></div>
+          <div class="meter" id="mHC5Bar"><i></i><b></b></div>
+          <div class="meter-note" id="mHC5Note"></div>
+        </div>
+      </div>
+      <div class="tiles">
+        <div class="tile"><span>Average wait <button class="help" data-help="awt"></button></span><strong id="tAWT">–</strong></div>
+        <div class="tile"><span>Average ride <button class="help" data-help="att"></button></span><strong id="tATT">–</strong></div>
+        <div class="tile"><span>Round trip <button class="help" data-help="rtt"></button></span><strong id="tRTT">–</strong></div>
+      </div>
+      <ul class="fixes" id="fixes" hidden></ul>
+    </section>
+
+    <section class="card" aria-labelledby="liveMetricsTitle">
+      <div class="card-head">
+        <h2 id="liveMetricsTitle">Live metrics</h2>
+        <span class="sub" id="liveWindow">last 5 min</span>
+      </div>
+      <div class="kpis">
+        <div class="tile"><span>Arrived <button class="help" data-help="arrived"></button></span><strong id="lArrived">0</strong></div>
+        <div class="tile"><span>Delivered <button class="help" data-help="delivered"></button></span><strong id="lDelivered">0</strong></div>
+        <div class="tile"><span>Waiting <button class="help" data-help="waiting"></button></span><strong id="lWaiting">0</strong></div>
+        <div class="tile"><span>Riding <button class="help" data-help="riding"></button></span><strong id="lRiding">0</strong></div>
+        <div class="tile"><span>Avg wait <button class="help" data-help="liveWait"></button></span><strong id="lAvgWait">–</strong></div>
+        <div class="tile"><span>Max wait <button class="help" data-help="liveMaxWait"></button></span><strong id="lMaxWait">–</strong></div>
+        <div class="tile"><span>Interval <button class="help" data-help="liveInterval"></button></span><strong id="lInterval">–</strong></div>
+        <div class="tile"><span>Per 5 min <button class="help" data-help="livePer5"></button></span><strong id="lHC5">–</strong></div>
+      </div>
+      <div class="progress" id="evacBox" hidden>
+        <div class="meter-top" style="display:flex;justify-content:space-between"><span class="meter-name" style="font-size:12.5px;font-weight:600;color:var(--ink-2)">Evacuated to the lobby <button class="help" data-help="evacuated"></button></span><strong id="lEvac">0%</strong></div>
+        <div class="meter" id="lEvacBar"><i></i></div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="safetyTitle">
+      <div class="card-head">
+        <h2 id="safetyTitle">Safety &amp; compliance <button class="help" data-help="safety"></button></h2>
+        <span class="pill" id="safetyPill" hidden>Out of date</span>
+      </div>
+      <button type="button" class="btn primary block" id="assessBtn"><svg class="i"><use href="#i-shield"/></svg>Run safety check</button>
+      <p class="rec-note">Simulates one car out of service, a fire recall and a full evacuation (about 2 s), then checks the code rules.</p>
+      <div id="safetyOut"></div>
+    </section>
+  </div>
+</main>
+
+<div class="popover" id="carMenu" role="menu" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

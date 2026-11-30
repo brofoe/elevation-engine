@@ -1,0 +1,81 @@
+# Fix log
+
+Bugs worth remembering: what went wrong, why, how it was fixed, and what now stops it coming back. Add an entry whenever a fix is user-visible, could change a safety or compliance result, or is a trap likely to recur. Newest first. Keep each entry short.
+
+Format:
+
+```
+## YYYY-MM-DD: Short title
+- Symptom: what the user or a test saw.
+- Cause: the actual reason.
+- Fix: what changed (files).
+- Guard: the test, rule or check that prevents a repeat.
+```
+
+---
+
+## 2026-11-30: UI buttons needed several clicks
+- Symptom: Play/pause and other live controls often ignored a click; the UI felt slow. Measured with real mouse presses: 0 of 6 clicks on Play registered.
+- Cause: every simulation frame (30 per second) rewrote the button's `innerHTML`, replacing the icon under the pointer between mouse-down and mouse-up, so the browser dropped the click. The car menu did the same whenever a car started or stopped moving.
+- Fix: `setHTML`/`setText` in `server/static/app.js` only touch the DOM when content changes; icons have `pointer-events: none` (`style.css`); car menu text no longer depends on per-frame state.
+- Guard: rule in CLAUDE.md (never rewrite clickable DOM every frame). Verified 6 of 6 clicks register and responses take 1–6 ms.
+
+## 2026-11-30: A stuck car stranded a floor's hall call
+- Symptom: found in review. A car stuck between floors still "claimed" the hall call it was heading to, so no other car would ever serve that floor.
+- Cause: collective control treated any car with a target and a service direction as claiming that call, including cars that can no longer move or serve.
+- Fix: `CarView.InService` (false when out of service or `Halted`); `Collective` ignores claims from cars not in service (`sim/dispatch.go`, `sim/sim.go`).
+- Guard: `TestStuckAndRelease` checks another car serves the call while one is stuck.
+
+## 2026-11-30: Restart did not clear the what-if list in the browser
+- Symptom: found in review. After Restart the server had no actions, but the browser kept the old list, so Save/Replay would have replayed stale what-ifs.
+- Cause: `Actions []Action` with `json:",omitempty"` drops an empty slice, so "now empty" was never sent.
+- Fix: the field is a pointer (`*[]scenario.Action`), so an empty list is sent as `[]` (`server/live.go`).
+- Guard: remember that `omitempty` cannot express "empty" vs "unchanged"; use a pointer when the difference matters.
+
+## 2026-11-30: Imperial inputs used metric limits
+- Symptom: found in review. In imperial mode the spinner steps and min/max of floor height, rated load and speed were the metric numbers (e.g. a 10 m limit applied to feet).
+- Cause: `min`/`max`/`step` attributes were fixed in metric in the HTML.
+- Fix: fields carry SI bounds and convert them per unit system in `renderInputs` (`server/static/app.js`); validation compares against the displayed bounds.
+- Guard: any new unit-converted field must declare `si: [min, max, step]`.
+
+## 2026-11-30: Tall buildings hid the lobby
+- Symptom: on the 60-floor preset the shaft view opened scrolled away from the lobby, so the cars were off-screen.
+- Cause: the canvas scrolled to the bottom once, before later layout changes (more car chips, banners) resized it.
+- Fix: the view follows the lobby after every resize unless the user has scrolled away (`followLobby` in `server/static/shafts.js`).
+- Guard: checked with the supertall preset in a headless browser.
+
+## 2026-11-30: Phone layout stacked cards in the wrong order
+- Symptom: on a phone the results column (design check, live metrics, safety) appeared above the building inputs.
+- Cause: CSS specificity. The tablet rule `.col.results { display: grid }` beat the phone rule `.col { display: contents }`, so the results column stayed one block and kept its default order.
+- Fix: the phone rule is `.col, .col.results { display: contents }`, and each card gets an explicit `order` (`server/static/style.css`).
+- Guard: check phone width (390 px) after any layout change; when overriding a rule inside a media query, match its specificity.
+
+## 2026-11-30: A stuck fault on a parked car stuck it at the floor
+- Symptom: `TestStickArmsIdleCar` failed: a car armed to stick "stuck" at exactly 0.00 m instead of between floors.
+- Cause: the armed fault fired before the car's position was updated on its first moving tick.
+- Fix: check the armed fault after the position update (`sim/elevator.go`).
+- Guard: `TestStickArmsIdleCar`.
+
+## 2026-11-30: Evacuation live metrics went blank after five minutes
+- Symptom: found in review. Live average and maximum wait use a rolling 5-minute window, but in an evacuation everyone arrives at tick 0, so after five minutes the window would hold nobody.
+- Cause: one window definition for two traffic modes.
+- Fix: evacuation measures over the whole run (`scenario.LiveMetrics`); the UI labels the window ("whole run" vs "rolling: last 5 min").
+- Guard: `TestEvacuationRunFinishes` checks the final live metrics.
+
+## 2026-11-30: Checklist dropped the "assumed car size" flag
+- Symptom: `TestKeyVerdicts` failed: items using a defaulted car size didn't say the size was assumed.
+- Cause: a `defer` in `evalRule` appended to a local copy of the result after it had already been returned by value.
+- Fix: a named result `(it Item)`, so the deferred code modifies what is returned (`compliance/rules.go`).
+- Guard: `TestKeyVerdicts` checks `Assumed` is set.
+
+## 2026-11-30: Infinity would have broken the assessment JSON
+- Symptom: found in review before shipping. An unfinished evacuation set a fact to `+Inf`, and `encoding/json` refuses to encode `Inf` and `NaN`.
+- Cause: using `math.Inf` as a "never finished" marker.
+- Fix: use the scenario's time limit (`Minutes100` reports the limit when evacuation doesn't finish) (`compliance/facts.go`).
+- Guard: never put `Inf`/`NaN` in a JSON-tagged result; use a finite cap plus a `Complete` flag.
+
+## 2026-11-30: Edited Go files were written as cp1252 with CRLF
+- Symptom: `illegal UTF-8 encoding` compile errors and `gofmt -l` listing files after a scripted edit.
+- Cause: Python on Windows defaults to the system code page and CRLF line endings when writing text files.
+- Fix: scripted edits open files with `encoding="utf-8", newline=""` and write LF.
+- Guard: `gofmt -l .` must print nothing before committing (CLAUDE.md commands).

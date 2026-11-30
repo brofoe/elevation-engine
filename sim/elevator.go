@@ -25,6 +25,7 @@ const (
 	DoorsOpening
 	DoorsOpen // passengers alight, then board, until the minimum dwell has passed
 	DoorsClosing
+	Halted // stuck in the hoistway by a fault, until released
 )
 
 func (s State) String() string {
@@ -39,6 +40,8 @@ func (s State) String() string {
 		return "DoorsOpen"
 	case DoorsClosing:
 		return "DoorsClosing"
+	case Halted:
+		return "Halted"
 	}
 	return fmt.Sprintf("State(%d)", int(s))
 }
@@ -75,6 +78,12 @@ type Car struct {
 	Target     int   // current stop; 0 when Idle
 	Riders     []int // IDs of passengers on board
 	Recalled   bool  // parked at the recall level with doors open (Phase I)
+
+	// OutOfService: the car takes no hall calls and boards nobody, but
+	// delivers the riders it has, then parks where it is.
+	OutOfService bool
+	// StickArmed: a stuck fault is waiting for the car to start moving.
+	StickArmed bool
 
 	calls        []bool  // calls[f]: a rider wants floor f
 	stateTicks   int     // ticks spent in the current state
@@ -151,6 +160,9 @@ func (c *Car) step(s *Simulation) {
 		pos, vel, acc := c.trip.At(t)
 		c.Position = c.tripFrom + float64(c.Direction)*pos
 		c.Speed, c.Accel = vel, acc
+		if c.StickArmed {
+			c.stick(s)
+		}
 	case DoorsOpening:
 		if c.stateTicks >= cfg.DoorOpenTicks {
 			c.openDoors(s)
@@ -211,7 +223,7 @@ func (c *Car) transfer(s *Simulation) {
 			return
 		}
 	}
-	if len(c.Riders) < s.Config.CarCapacity {
+	if len(c.Riders) < s.Config.CarCapacity && !c.OutOfService {
 		if id, ok := s.popWaiting(c.Floor, c.ServiceDir); ok {
 			p := s.passenger(id)
 			p.BoardTick, p.Car = s.Tick, c.ID
@@ -246,4 +258,25 @@ func (c *Car) recallTransfer(s *Simulation) {
 		c.Recalled = true
 		s.emit(Event{Kind: Recalled, Car: c.ID, Floor: c.Floor})
 	}
+}
+
+// stick stops the car dead where it is.
+func (c *Car) stick(s *Simulation) {
+	c.StickArmed = false
+	c.Speed, c.Accel, c.Direction = 0, 0, None
+	c.setState(Halted)
+	s.emit(Event{Kind: Stuck, Car: c.ID, Floor: c.Floor, Load: len(c.Riders)})
+}
+
+// DoorFraction returns how far open the doors are, from 0 (closed) to 1.
+func (c *Car) DoorFraction(cfg Config) float64 {
+	switch c.State {
+	case DoorsOpening:
+		return math.Min(1, float64(c.stateTicks)/float64(cfg.DoorOpenTicks))
+	case DoorsOpen:
+		return 1
+	case DoorsClosing:
+		return math.Max(0, 1-float64(c.stateTicks)/float64(cfg.DoorCloseTicks))
+	}
+	return 0
 }

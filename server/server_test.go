@@ -1,0 +1,130 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+
+	"elevatorsim/compliance"
+	"elevatorsim/design"
+	"elevatorsim/scenario"
+	"elevatorsim/study"
+)
+
+func testServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	o := Options{Assess: study.Options{Seeds: 2, FirstSeed: 1, WarmupMinutes: 3, Minutes: 5, DrainMinutes: 5}}
+	ts := httptest.NewServer(New(o))
+	t.Cleanup(ts.Close)
+	return ts
+}
+
+func post(t *testing.T, ts *httptest.Server, path string, body any, out any) int {
+	t.Helper()
+	b, _ := json.Marshal(body)
+	resp, err := http.Post(ts.URL+path, "application/json", bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode
+}
+
+// TestAPI covers the main path of each endpoint and one bad input.
+func TestAPI(t *testing.T) {
+	ts := testServer(t)
+	f := scenario.Defaults()
+
+	var cand design.Candidate
+	if code := post(t, ts, "/api/evaluate", f, &cand); code != 200 || cand.Interval <= 0 {
+		t.Errorf("evaluate: %d %+v", code, cand)
+	}
+	var rec Recommendation
+	if code := post(t, ts, "/api/recommend", f, &rec); code != 200 || !rec.Pass || len(rec.PerCarCount) != design.MaxCarsPerGroup {
+		t.Errorf("recommend: %d pass=%v %d rows", code, rec.Pass, len(rec.PerCarCount))
+	}
+	var a compliance.Assessment
+	if code := post(t, ts, "/api/assess", f, &a); code != 200 || len(a.Checklist.Items) == 0 || a.Safety.Evacuation.People != 1200 {
+		t.Errorf("assess: %d, %d items", code, len(a.Checklist.Items))
+	}
+	bad := f
+	bad.Building.Floors = 1
+	var e map[string]string
+	if code := post(t, ts, "/api/evaluate", bad, &e); code != 400 || e["error"] == "" {
+		t.Errorf("bad building: %d %v", code, e)
+	}
+
+	resp, err := http.Get(ts.URL + "/")
+	if err != nil || resp.StatusCode != 200 {
+		t.Fatalf("index: %v %v", err, resp)
+	}
+	resp.Body.Close()
+}
+
+// TestLiveSession drives a small evacuation through the WebSocket: start,
+// a what-if action, and frames until the run finishes.
+func TestLiveSession(t *testing.T) {
+	ts := testServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(ts.URL, "http")+"/api/live", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow()
+
+	f := scenario.Defaults()
+	f.Building = scenario.Building{Floors: 8, FloorHeight: 3.5, Population: 120}
+	f.Design.Cars = 2
+	f.Run.Mode = scenario.Evacuation
+	send := func(m clientMsg) {
+		if err := wsjson.Write(ctx, conn, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send(clientMsg{Type: "speed", Value: 1000})
+	send(clientMsg{Type: "start", Project: &f})
+	send(clientMsg{Type: "action", Kind: scenario.OutOfService, Car: 1})
+
+	var sawStarted, sawAction bool
+	for {
+		var raw map[string]json.RawMessage
+		if err := wsjson.Read(ctx, conn, &raw); err != nil {
+			t.Fatalf("read: %v (started=%v action=%v)", err, sawStarted, sawAction)
+		}
+		var kind string
+		_ = json.Unmarshal(raw["type"], &kind)
+		switch kind {
+		case "error":
+			t.Fatalf("server error: %s", raw["message"])
+		case "started":
+			sawStarted = true
+		case "frame":
+			var fr frame
+			b, _ := json.Marshal(raw)
+			if err := json.Unmarshal(b, &fr); err != nil {
+				t.Fatal(err)
+			}
+			if fr.Actions != nil && len(*fr.Actions) == 1 && (*fr.Actions)[0].Kind == scenario.OutOfService {
+				sawAction = true
+			}
+			if fr.Finished {
+				if !sawStarted || !sawAction || fr.Live == nil || fr.Live.Evacuated != 100 {
+					t.Errorf("finished frame: started=%v action=%v live=%+v", sawStarted, sawAction, fr.Live)
+				}
+				return
+			}
+		}
+	}
+}

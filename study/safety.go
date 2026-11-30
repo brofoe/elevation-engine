@@ -187,21 +187,9 @@ func allRecalled(s *sim.Simulation) bool {
 // discharge, every car in service, collective control rather than a
 // dedicated evacuation dispatcher, and nobody uses the stairs.
 func Evacuate(cfg sim.Config, population int) Evacuation {
-	s, err := sim.New(cfg)
+	s, err := EvacuationSim(cfg, population)
 	if err != nil {
 		panic(err) // validated by the caller
-	}
-	above := cfg.Floors - 1
-	for f := 2; f <= cfg.Floors; f++ {
-		n := population / above
-		if f > cfg.Floors-population%above { // remainder goes to the top floors
-			n++
-		}
-		for range n {
-			if err := s.AddPassenger(f, 1); err != nil {
-				panic(err)
-			}
-		}
 	}
 	limit := evacLimitMinutes * int(60/sim.TickSeconds)
 	for !s.Done() && s.Tick < limit {
@@ -234,4 +222,26 @@ func Evacuate(cfg sim.Config, population int) Evacuation {
 	ev.Minutes50, ev.Minutes90, ev.Minutes100 = at(0.5), at(0.9), at(1)
 	ev.AvgWait = waitSum / float64(len(done))
 	return ev
+}
+
+// EvacuationSim returns a simulation with population people spread evenly
+// over the floors above the lobby, all waiting to go down to it.
+func EvacuationSim(cfg sim.Config, population int) (*sim.Simulation, error) {
+	s, err := sim.New(cfg)
+	if err != nil {
+		return nil, err
+	}
+	above := cfg.Floors - 1
+	for f := 2; f <= cfg.Floors; f++ {
+		n := population / above
+		if f > cfg.Floors-population%above { // remainder goes to the top floors
+			n++
+		}
+		for range n {
+			if err := s.AddPassenger(f, 1); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return s, nil
 }

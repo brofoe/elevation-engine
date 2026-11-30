@@ -26,6 +26,7 @@ type CarView struct {
 	Load       int
 	Capacity   int
 	CarCalls   []int // floors riders have requested, ascending
+	InService  bool  // false when out of service or stuck: takes no hall calls
 }
 
 // HallCall is a landing with passengers waiting to go in Dir.
@@ -66,7 +67,7 @@ func (Collective) Dispatch(v *View) []Command {
 	}
 	claimed := map[landing]bool{} // hall calls a car is already heading to
 	for _, c := range v.Cars {
-		if c.Target != 0 && c.ServiceDir != None {
+		if c.InService && c.Target != 0 && c.ServiceDir != None {
 			claimed[landing{c.Target, c.ServiceDir}] = true
 		}
 	}
@@ -101,19 +102,24 @@ func collectiveNext(c CarView, v *View, open func(int, Direction) bool) (Command
 		next := nearestBeyond(c.CarCalls, c.Floor, dir)
 		// Stop sooner for an unclaimed hall call going our way, unless the
 		// car is full (load bypass): stopping would only waste time.
-		for f := c.Floor + int(dir); c.Load < c.Capacity && f != next; f += int(dir) {
+		for f := c.Floor + int(dir); c.InService && c.Load < c.Capacity && f != next; f += int(dir) {
 			if open(f, dir) {
 				next = f
 				break
 			}
 		}
 		svc := dir
-		if !anyBeyond(c.CarCalls, next, dir) && !open(next, dir) && open(next, -dir) {
+		if !c.InService {
+			svc = None // delivering riders only
+		} else if !anyBeyond(c.CarCalls, next, dir) && !open(next, dir) && open(next, -dir) {
 			svc = -dir // last stop of the sweep picks up people going back
 		}
 		return Command{Car: c.ID, Floor: next, ServiceDir: svc}, true
 	}
 
+	if !c.InService {
+		return Command{}, false // parked out of service
+	}
 	best, bestDist := HallCall{}, -1
 	for _, h := range v.HallCalls {
 		if !open(h.Floor, h.Dir) {

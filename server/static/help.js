@@ -1,0 +1,160 @@
+// Plain-language explanations for every control and number in the UI.
+// Edit the wording here; markup refers to these entries by key with
+// data-help="key". Hover or focus shows a bubble; tapping an ⓘ pins it
+// (needed on phones, which have no hover).
+
+export const HELP = {
+  // ---- building
+  floors: ["Floors", "Total floors served, including the main lobby (floor 1, shown as L in the shafts)."],
+  floorHeight: ["Floor height", "Average distance from one floor to the next. Together with the floor count it sets how far cars travel."],
+  population: ["Population", "People above the lobby who use the elevators. Offices typically have about one person per 10–12 m² of net floor area."],
+  maxInterval: ["Max interval (target)", "The longest acceptable average time between cars leaving the lobby during the morning rush. A shorter interval means shorter waits. Typical design targets: offices 30 s or less, hotels about 40 s, residential about 50 s (CIBSE Guide D). These are design guidance, not code."],
+  minHC5: ["Min capacity: 5-minute handling capacity (target)", "The share of the building's population the elevators must be able to carry up from the lobby in the busiest 5 minutes. Typical targets: offices 12% or more, hotels about 10%, residential about 7%."],
+
+  // ---- elevator group
+  cars: ["Cars", "Number of elevator cars in one group, all serving every floor. Above about 8 cars, people can't reach the arriving car in time, so tall buildings are split into zones served by separate groups."],
+  ratedLoad: ["Rated load", "The maximum weight a car is certified to carry. Persons per car = rated load ÷ 75 kg (EN 81-20, unverified), so 1,000 kg is 13 persons. Larger cars carry more per trip but need bigger shafts, and codes set minimum sizes for accessibility and fire service cars."],
+  speed: ["Rated speed", "The car's top speed, in m/s or fpm (feet per minute; 1 m/s ≈ 197 fpm). Faster cars help on long runs, but on short hops between nearby floors they never reach top speed."],
+  recommend: ["Recommend a design", "Tries every combination of 1–8 cars, five standard car sizes and six speeds, and picks the smallest design that meets both targets: fewest cars, then smallest car, then slowest speed, as a proxy for cost and shaft space."],
+
+  // ---- live simulation
+  mode: ["Traffic", "Up-peak: the morning rush; people arrive at the lobby at random and ride up. Evacuation: everyone above the lobby is ready to leave at once, and the elevators carry them down to the lobby."],
+  demand: ["Demand", "How fast people arrive in up-peak, as a share of your handling-capacity target. 100% is exactly the target. Push it above 100% to see when the group is overwhelmed and the lobby queue grows."],
+  play: ["Play / pause", "Starts or pauses the simulation. Keyboard: Space."],
+  step: ["Step", "Advances the paused simulation by one 0.1 s tick, so you can inspect exactly what happens. Keyboard: the period key."],
+  speedx: ["Speed", "How fast simulated time runs: 1× is real time, 100× shows 100 simulated seconds every real second."],
+  seed: ["Seed", "The number that fixes the random pattern of arrivals. The same seed always gives exactly the same run, so changing the design while keeping the seed is a fair comparison."],
+  dice: ["New random seed", "Picks a different seed and restarts: a different but equally likely pattern of arrivals. Try a few to see how much results vary by chance."],
+  restart: ["Restart", "Starts a fresh run of the current design with the current seed. Any what-ifs (recall, faults) are cleared."],
+  replay: ["Replay", "Runs again from the start with the same seed and the same what-ifs at exactly the same moments: an identical run, for showing someone what happened."],
+  recall: ["Fire recall (Phase I)", "What happens when the fire alarm sounds. Every car stops answering calls, returns nonstop to the lobby, lets its riders out and waits there with doors open for firefighters. Nobody else can board, so people on upper floors must use the stairs. Codes require this on every elevator (ASME A17.1 §2.27.3, EN 81-73; unverified). Press Restart to clear it."],
+  faults: ["Out of service and faults", "What-ifs for one car, to see how the rest of the group copes. Out of service: like maintenance; the car stops taking passengers, drops off whoever is inside, then parks. Stuck between floors: a breakdown; the car stops dead in the shaft with its riders trapped until you release it, then levels to the nearest floor and lets them out."],
+
+  // ---- design check
+  designCheck: ["Design check", "How this design performs in the morning rush, calculated with the standard up-peak formulas (CIBSE Guide D / Barney) rather than simulated, so it updates instantly. 'Meets targets' means both the interval and the handling capacity meet your targets. The live simulation and the safety check test the same design by simulation."],
+  interval: ["Interval between departures", "Average time between cars leaving the lobby = round trip ÷ number of cars. It sets how long people wait. The bar shows this design; the black mark is your target."],
+  hc5: ["5-minute handling capacity", "How many people the group can carry up from the lobby in 5 minutes, as a share of the population. It must cover the busiest 5 minutes of arrivals. The black mark is your target."],
+  awt: ["Average wait", "Estimated average time a person waits at the lobby for a car during the morning rush, from the interval and how full the cars are."],
+  att: ["Average ride", "Average time from boarding at the lobby to arriving at their floor, including stops for other passengers."],
+  rtt: ["Round trip", "Time for one car to load at the lobby, stop at the floors its passengers chose, reach the top of its trip and return to the lobby."],
+
+  // ---- live metrics
+  arrived: ["Arrived", "People who have appeared at a landing since the run started."],
+  delivered: ["Delivered", "People who have reached their floor (in an evacuation, the lobby)."],
+  waiting: ["Waiting", "People waiting at landings right now."],
+  riding: ["Riding", "People inside cars right now."],
+  liveWait: ["Avg wait", "Average time from arriving at the landing to boarding a car, for people who arrived in the last 5 minutes (whole run in an evacuation). Compare with the design check's estimate."],
+  liveMaxWait: ["Max wait", "Longest wait for a car in the same window: the worst experience, which averages hide."],
+  liveInterval: ["Interval", "Measured average time between cars leaving the lobby with passengers, last 5 minutes. Compare with the design check and your target."],
+  livePer5: ["Per 5 min", "People delivered per 5 minutes at the current rate. Compare with the handling capacity in the design check."],
+  evacuated: ["Evacuated", "Share of the building's occupants who have reached the lobby."],
+
+  // ---- safety and compliance
+  safety: ["Safety check", "Runs three simulated scenarios on the current design (about 2 seconds), then checks the code rules. Results go out of date when you change the design; run it again to refresh."],
+  oneCarOut: ["One car out of service", "Redundancy: simulates the morning rush at your target demand with one car removed, as during maintenance or a breakdown (10 runs). Passes if the remaining cars still meet the interval target and carry at least 98% of arrivals. Good practice, not a code requirement."],
+  recallScenario: ["Fire recall scenario", "Sounds the fire alarm 10 minutes into the morning rush (10 runs) and measures how long until every car is back at the lobby, empty, with doors open for firefighters. Codes set no time limit; shorter means firefighters get control sooner. 'Measured' means there is no pass/fail."],
+  evacScenario: ["Evacuation by elevator", "Everyone above the lobby is ready at once and all cars carry them down. Shows when 50%, 90% and everyone are out. Codes set no limit; compare with your fire engineer's target and the stair evacuation time. Simplified: no reaction time, nobody takes the stairs, and the lowest floors are served first."],
+  checklist: ["Code checklist", "Rules from the selected code family (ASME A17.1 / IBC / ICC A117.1 by default). Fail: the design breaks the rule; open it for the fix. Input: the rule needs information the UI can't take yet, such as whether there is standby power. Pass: the rule is met. N/A: the rule doesn't apply to this building, e.g. it is below a height trigger."],
+  unverified: ["UNVERIFIED", "Clause numbers and limits were written from memory and have not yet been checked against the code text. Use them to find the right clause, not as proof of compliance."],
+  assumed: ["Assumed values", "The check used a typical car size for this rated load (ISO 4190-1) because the actual car dimensions haven't been entered. Real cars of the same load can be shaped differently."],
+};
+
+// initHelp wires every [data-help] element: .help buttons toggle a pinned
+// bubble; any [data-help] element shows it on hover or keyboard focus.
+export function initHelp() {
+  const tip = document.createElement("div");
+  tip.id = "helpTip";
+  tip.className = "help-tip";
+  tip.setAttribute("role", "tooltip");
+  tip.hidden = true;
+  document.body.appendChild(tip);
+
+  let shownFor = null;
+  let pinned = false;
+  let timer;
+
+  const show = (el, pin) => {
+    const entry = HELP[el.dataset.help];
+    if (!entry) return;
+    const [title, body] = entry;
+    tip.innerHTML = "";
+    const b = document.createElement("b");
+    b.textContent = title;
+    const p = document.createElement("p");
+    p.textContent = body;
+    tip.append(b, p);
+    tip.hidden = false;
+    shownFor = el;
+    pinned = pin;
+    el.setAttribute("aria-describedby", "helpTip");
+    if (el.classList.contains("help")) el.setAttribute("aria-expanded", "true");
+    const r = el.getBoundingClientRect();
+    const t = tip.getBoundingClientRect();
+    let x = r.left + r.width / 2 - t.width / 2;
+    x = Math.max(12, Math.min(x, innerWidth - t.width - 12));
+    let y = r.bottom + 8;
+    if (y + t.height > innerHeight - 12) y = Math.max(12, r.top - t.height - 8);
+    tip.style.left = `${x}px`;
+    tip.style.top = `${y}px`;
+  };
+  const hide = () => {
+    clearTimeout(timer);
+    tip.hidden = true;
+    if (shownFor) {
+      shownFor.removeAttribute("aria-describedby");
+      if (shownFor.classList.contains("help")) shownFor.setAttribute("aria-expanded", "false");
+    }
+    shownFor = null;
+    pinned = false;
+  };
+
+  for (const el of document.querySelectorAll("button.help")) decorate(el);
+  new MutationObserver(() => {
+    for (const el of document.querySelectorAll("button.help:not([data-ready])")) decorate(el);
+  }).observe(document.body, { childList: true, subtree: true });
+
+  document.addEventListener("mouseover", (e) => {
+    const el = e.target.closest?.("[data-help]");
+    if (!el || pinned || el === shownFor) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => show(el, false), 150);
+  });
+  document.addEventListener("mouseout", (e) => {
+    const el = e.target.closest?.("[data-help]");
+    if (!el || pinned || (e.relatedTarget && el.contains(e.relatedTarget))) return;
+    hide();
+  });
+  document.addEventListener("focusin", (e) => {
+    const el = e.target.closest?.("[data-help]");
+    if (el && !pinned && el.matches(":focus-visible")) show(el, false);
+  });
+  document.addEventListener("focusout", () => { if (!pinned) hide(); });
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest?.("button.help");
+    if (btn) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (pinned && shownFor === btn) hide();
+      else show(btn, true);
+      return;
+    }
+    if (pinned && !e.target.closest?.("#helpTip")) hide();
+  }, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") hide(); });
+  addEventListener("scroll", () => hide(), true);
+  addEventListener("resize", () => hide());
+}
+
+function decorate(el) {
+  el.dataset.ready = "1";
+  el.type = "button";
+  const entry = HELP[el.dataset.help];
+  el.setAttribute("aria-label", `What is ${entry ? entry[0] : "this"}?`);
+  el.setAttribute("aria-expanded", "false");
+  el.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-info"/></svg>';
+}
+
+// helpButton returns the markup for an ⓘ button, for rendered content.
+export function helpButton(key) {
+  return `<button class="help" data-help="${key}"></button>`;
+}

@@ -2,6 +2,7 @@ package sim
 
 import (
 	"fmt"
+	"math"
 	"math/rand/v2"
 )
 
@@ -112,6 +113,90 @@ func (s *Simulation) StartRecall(floor int) error {
 	return nil
 }
 
+// WaitingAt returns how many passengers wait at floor to go up and down.
+func (s *Simulation) WaitingAt(floor int) (up, down int) {
+	q := s.waiting[floor]
+	return len(q[0]), len(q[1])
+}
+
+func (s *Simulation) car(id int) (*Car, error) {
+	if id < 0 || id >= len(s.Cars) {
+		return nil, fmt.Errorf("no car %d (cars are 0..%d)", id, len(s.Cars)-1)
+	}
+	return &s.Cars[id], nil
+}
+
+// SetOutOfService takes a car out of service or returns it. Out of
+// service, it boards nobody and takes no hall calls, delivers the riders it
+// already has, then parks where it is. Phase I recall still overrides it.
+func (s *Simulation) SetOutOfService(id int, out bool) error {
+	c, err := s.car(id)
+	if err != nil {
+		return err
+	}
+	if c.OutOfService == out {
+		return nil
+	}
+	c.OutOfService = out
+	kind := InService
+	if out {
+		kind = OutOfService
+	}
+	s.emit(Event{Kind: kind, Car: id, Floor: c.Floor, Load: len(c.Riders)})
+	return nil
+}
+
+// Stick injects a stuck-car fault: a moving car stops dead in the hoistway
+// with its riders trapped. A car that is not moving is armed and sticks as
+// soon as it next starts to move.
+func (s *Simulation) Stick(id int) error {
+	c, err := s.car(id)
+	if err != nil {
+		return err
+	}
+	if c.State == Halted || c.StickArmed {
+		return nil
+	}
+	c.StickArmed = true
+	if c.State == Moving && float64(c.stateTicks-s.Config.StartDelayTicks) > 0 {
+		c.stick(s)
+	}
+	return nil
+}
+
+// Release clears a stuck fault (or disarms one that has not triggered). A
+// stuck car levels to the nearest floor and opens its doors there, then
+// carries on with its riders.
+func (s *Simulation) Release(id int) error {
+	c, err := s.car(id)
+	if err != nil {
+		return err
+	}
+	c.StickArmed = false
+	if c.State != Halted {
+		return nil
+	}
+	s.emit(Event{Kind: Released, Car: id, Floor: c.Floor, Load: len(c.Riders)})
+	nearest := 1 + int(math.Round(c.Position/s.Building.FloorHeight))
+	nearest = max(1, min(s.Building.Floors, nearest))
+	c.Target, c.ServiceDir = nearest, None
+	delta := s.Building.FloorPosition(nearest) - c.Position
+	if delta == 0 {
+		c.Floor = nearest
+		c.arrive(s)
+		return nil
+	}
+	c.trip = PlanTrip(math.Abs(delta), s.Config.Motion)
+	c.tripFrom = c.Position
+	c.Direction = Up
+	if delta < 0 {
+		c.Direction = Down
+	}
+	c.setState(Moving)
+	s.emit(Event{Kind: Departed, Car: id, Floor: c.Floor, Target: nearest, Load: len(c.Riders)})
+	return nil
+}
+
 // RecallFloor returns the recall level while Phase I recall is active, else 0.
 func (s *Simulation) RecallFloor() int { return s.recallFloor }
 
@@ -154,6 +239,7 @@ func (s *Simulation) view() *View {
 		v.Cars = append(v.Cars, CarView{
 			ID: c.ID, State: c.State, Floor: c.Floor, Target: c.Target, ServiceDir: c.ServiceDir,
 			Load: len(c.Riders), Capacity: s.Config.CarCapacity, CarCalls: c.CarCalls(),
+			InService: !c.OutOfService && c.State != Halted,
 		})
 	}
 	return v

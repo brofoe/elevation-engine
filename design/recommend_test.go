@@ -73,3 +73,19 @@ func TestRecommendRespectsRestrictedSearch(t *testing.T) {
 		t.Errorf("candidate %d×%dkg@%v, want 4×1000kg@2.5", c.Cars, c.RatedLoadKg, c.Speed)
 	}
 }
+
+// TestPresetsAreUsable: every preset sizes without error, and only the
+// supertall preset (the zoning example) has no passing single group.
+func TestPresetsAreUsable(t *testing.T) {
+	for _, p := range Presets() {
+		in := DefaultInputs()
+		in.Floors, in.FloorHeight, in.Population = p.Floors, p.FloorHeight, p.Population
+		rec, err := Recommend(in, p.Criteria, DefaultSearchSpace())
+		if err != nil {
+			t.Fatalf("%s: %v", p.ID, err)
+		}
+		if wantZoning := p.ID == "office-supertall-60"; (rec.Best == nil) != wantZoning {
+			t.Errorf("%s: passing design found = %v, want %v", p.ID, rec.Best != nil, !wantZoning)
+		}
+	}
+}
