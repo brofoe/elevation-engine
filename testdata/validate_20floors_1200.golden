@@ -1,0 +1,29 @@
+Design: 6 cars x 1250 kg (16 persons) at 3.5 m/s (recommended)
+Building: 20 floors, 1200 people. Simulation: 4 runs x 20 min of up-peak after a 5 min warm-up, seeds 1-4, collective control.
+
+CAPACITY CHECK: arrivals at the design's calculated handling capacity (148 people per 5 min)
+                                Textbook  Corrected  Simulated (95% CI)
+                  Round trip s     150.4      155.9         171.7 ± 4.5
+                    Interval s      25.1       26.0          28.4 ± 1.1
+                    Avg wait s      21.3       22.1          39.6 ± 8.9
+                    Avg ride s      62.2       64.6          81.9 ± 2.2
+           Passengers per trip      12.8       12.8          13.8 ± 0.1
+  Capacity / carried per 5 min     153.2      147.8         143.4 ± 3.0
+Corrected round trip is -9.2% from simulation; textbook is -12.4%.
+
+REQUIREMENT CHECK: arrivals at the target, 12% of 1200 people per 5 minutes
+                          Target  Simulated (95% CI)  Result
+              Interval s   <= 30          25.9 ± 1.0    pass
+     Delivered per 5 min     144         139.9 ± 3.1    FAIL
+              Avg wait s                  30.6 ± 3.3        
+  95th percentile wait s                  71.2 ± 6.2        
+              Avg ride s                  79.9 ± 1.5        
+     Passengers per trip                  12.6 ± 0.7        
+Simulation shows the design does NOT meet the targets at the required demand.
+
+Notes:
+  - Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call), ADA/A17.1 guidance (unverified);
+    the formulas have no minimum, so simulation is slower where only one or two people leave per stop.
+  - Simulated cars leave the lobby when nobody else is boarding, so loads vary around the formulas' 80%.
+  - Delivered per 5 min passes if at least 98% of the target demand is carried and the queue does not grow.
+  - Targets are design guidance, not code requirements. This is not a compliance certification.

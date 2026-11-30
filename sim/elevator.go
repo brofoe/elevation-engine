@@ -20,10 +20,10 @@ func (b Building) FloorPosition(f int) float64 {
 type State int
 
 const (
-	Idle State = iota
-	Moving
+	Idle   State = iota // stopped, doors closed, waiting for a command
+	Moving              // start delay, then traveling to Target
 	DoorsOpening
-	DoorsOpen
+	DoorsOpen // passengers alight, then board, until the minimum dwell has passed
 	DoorsClosing
 )
 
@@ -43,7 +43,7 @@ func (s State) String() string {
 	return fmt.Sprintf("State(%d)", int(s))
 }
 
-// Direction is a car's direction of travel.
+// Direction is a direction of travel.
 type Direction int
 
 const (
@@ -64,59 +64,81 @@ func (d Direction) String() string {
 
 // Car is one elevator car in its own shaft.
 type Car struct {
-	ID        int
-	Position  float64 // meters above floor 1
-	Speed     float64 // m/s, always >= 0; Direction gives the sign
-	Accel     float64 // m/s² along the direction of travel; negative while braking
-	Direction Direction
-	State     State
-	Target    int // floor being served; 0 when there is none
+	ID         int
+	Position   float64   // meters above floor 1
+	Speed      float64   // m/s, always >= 0; Direction gives the sign
+	Accel      float64   // m/s² along the direction of travel; negative while braking
+	Direction  Direction // direction of motion; None when stopped
+	ServiceDir Direction // which hall calls the car serves at its stops
+	State      State
+	Floor      int   // floor the car is at, or last left while moving
+	Target     int   // current stop; 0 when Idle
+	Riders     []int // IDs of passengers on board
 
-	stateTicks int     // ticks spent in the current state
-	trip       Profile // current trip, valid while Moving
-	tripFrom   float64 // position where the current trip started
+	calls        []bool  // calls[f]: a rider wants floor f
+	stateTicks   int     // ticks spent in the current state
+	trip         Profile // current hop, valid while Moving
+	tripFrom     float64 // position where the hop started
+	transferLeft int     // ticks until the current boarding or alighting finishes
+	transferID   int     // passenger transferring
+	boarding     bool    // current transfer is a boarding
+	minDwell     int     // minimum DoorsOpen ticks at this stop
 }
 
-// emitFunc records an event for the car's current tick.
-type emitFunc func(kind EventKind, floor int)
+// CarCalls returns the floors riders have requested, ascending.
+func (c *Car) CarCalls() []int {
+	var out []int
+	for f, on := range c.calls {
+		if on {
+			out = append(out, f)
+		}
+	}
+	return out
+}
 
 func (c *Car) setState(s State) {
 	c.State = s
 	c.stateTicks = 0
 }
 
-// startTrip plans a trip to floor and puts the car in Moving. The car must be
-// at rest.
-func (c *Car) startTrip(floor int, b Building, cfg Config, emit emitFunc) {
-	delta := b.FloorPosition(floor) - c.Position
-	c.Target = floor
-	c.trip = PlanTrip(math.Abs(delta), cfg.Motion)
-	c.tripFrom = c.Position
-	switch {
-	case delta > 0:
-		c.Direction = Up
-	case delta < 0:
-		c.Direction = Down
-	default:
-		c.Direction = None
+// command sends an Idle car to floor. A zero-length hop opens the doors at
+// once.
+func (c *Car) command(s *Simulation, floor int, svc Direction) {
+	c.Target, c.ServiceDir = floor, svc
+	if floor == c.Floor {
+		c.arrive(s)
+		return
 	}
+	delta := s.Building.FloorPosition(floor) - c.Position
+	c.trip = PlanTrip(math.Abs(delta), s.Config.Motion)
+	c.tripFrom = c.Position
+	c.Direction = towards(c.Floor, floor)
 	c.setState(Moving)
-	emit(TripStarted, floor)
+	s.emit(Event{Kind: Departed, Car: c.ID, Floor: c.Floor, Target: floor, Load: len(c.Riders)})
+}
+
+func (c *Car) arrive(s *Simulation) {
+	c.Position = s.Building.FloorPosition(c.Target)
+	c.Floor = c.Target
+	c.Speed, c.Accel, c.Direction = 0, 0, None
+	c.setState(DoorsOpening)
+	s.emit(Event{Kind: Arrived, Car: c.ID, Floor: c.Floor, Load: len(c.Riders)})
 }
 
 // step advances the car by one tick.
-func (c *Car) step(b Building, cfg Config, emit emitFunc) {
+func (c *Car) step(s *Simulation) {
 	c.stateTicks++
+	cfg := s.Config
 	switch c.State {
 	case Moving:
 		// Position comes from elapsed time on the planned profile, so it
 		// never drifts and lands exactly on the floor.
-		t := float64(c.stateTicks) * TickSeconds
+		t := float64(c.stateTicks-cfg.StartDelayTicks) * TickSeconds
+		if t <= 0 {
+			return
+		}
 		if t >= c.trip.Duration {
-			c.Position = b.FloorPosition(c.Target)
-			c.Speed, c.Accel, c.Direction = 0, 0, None
-			c.setState(DoorsOpening)
-			emit(Arrived, c.Target)
+			c.arrive(s)
 			return
 		}
 		pos, vel, acc := c.trip.At(t)
@@ -124,19 +146,73 @@ func (c *Car) step(b Building, cfg Config, emit emitFunc) {
 		c.Speed, c.Accel = vel, acc
 	case DoorsOpening:
 		if c.stateTicks >= cfg.DoorOpenTicks {
-			c.setState(DoorsOpen)
-			emit(DoorsOpened, c.Target)
+			c.openDoors(s)
 		}
 	case DoorsOpen:
-		if c.stateTicks >= cfg.DoorDwellTicks {
-			c.setState(DoorsClosing)
-			emit(DoorsClosingStarted, c.Target)
-		}
+		c.transfer(s)
 	case DoorsClosing:
 		if c.stateTicks >= cfg.DoorCloseTicks {
-			emit(DoorsClosed, c.Target)
+			s.emit(Event{Kind: DoorsClosed, Car: c.ID, Floor: c.Floor, Load: len(c.Riders)})
 			c.Target = 0
 			c.setState(Idle)
 		}
+	}
+}
+
+func (c *Car) openDoors(s *Simulation) {
+	if c.ServiceDir == None {
+		// No particular call (e.g. parking): serve whoever is waiting.
+		if s.waitingCount(c.Floor, Up) > 0 {
+			c.ServiceDir = Up
+		} else if s.waitingCount(c.Floor, Down) > 0 {
+			c.ServiceDir = Down
+		}
+	}
+	carCall := c.calls[c.Floor]
+	c.calls[c.Floor] = false
+	c.minDwell = s.Config.MinDwellHallCallTicks
+	if carCall && s.waitingCount(c.Floor, c.ServiceDir) == 0 {
+		c.minDwell = s.Config.MinDwellCarCallTicks
+	}
+	c.setState(DoorsOpen)
+	s.emit(Event{Kind: DoorsOpened, Car: c.ID, Floor: c.Floor, Load: len(c.Riders)})
+}
+
+// transfer moves passengers one at a time, riders out first, then waiting
+// passengers in, and closes the doors once nobody is left to move and the
+// minimum dwell has passed.
+func (c *Car) transfer(s *Simulation) {
+	if c.transferLeft > 0 {
+		c.transferLeft--
+		if c.transferLeft > 0 {
+			return
+		}
+		if !c.boarding {
+			s.passenger(c.transferID).AlightTick = s.Tick
+			s.emit(Event{Kind: Alighted, Car: c.ID, Floor: c.Floor, Passenger: c.transferID, Load: len(c.Riders)})
+		}
+	}
+
+	for i, id := range c.Riders {
+		if s.passenger(id).Dest == c.Floor {
+			c.Riders = append(c.Riders[:i], c.Riders[i+1:]...)
+			c.transferID, c.boarding, c.transferLeft = id, false, s.Config.TransferTicks
+			return
+		}
+	}
+	if len(c.Riders) < s.Config.CarCapacity {
+		if id, ok := s.popWaiting(c.Floor, c.ServiceDir); ok {
+			p := s.passenger(id)
+			p.BoardTick, p.Car = s.Tick, c.ID
+			c.Riders = append(c.Riders, id)
+			c.calls[p.Dest] = true
+			c.transferID, c.boarding, c.transferLeft = id, true, s.Config.TransferTicks
+			s.emit(Event{Kind: Boarded, Car: c.ID, Floor: c.Floor, Passenger: id, Load: len(c.Riders)})
+			return
+		}
+	}
+	if c.stateTicks >= c.minDwell {
+		c.setState(DoorsClosing)
+		s.emit(Event{Kind: DoorsClosingStarted, Car: c.ID, Floor: c.Floor, Load: len(c.Riders)})
 	}
 }

@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"math"
 	"reflect"
 	"testing"
 )
@@ -14,6 +15,13 @@ func newSim(t *testing.T, cfg Config) *Simulation {
 	return s
 }
 
+func addPassenger(t *testing.T, s *Simulation, origin, dest int) {
+	t.Helper()
+	if err := s.AddPassenger(origin, dest); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // runUntil steps s until done returns true, failing after limit ticks.
 func runUntil(t *testing.T, s *Simulation, limit int, done func() bool) {
 	t.Helper()
@@ -25,13 +33,21 @@ func runUntil(t *testing.T, s *Simulation, limit int, done func() bool) {
 	}
 }
 
+func eventsOf(s *Simulation, kind EventKind) []Event {
+	var out []Event
+	for _, e := range s.Events {
+		if e.Kind == kind {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
 func TestCarTravelsFromFloor1To10(t *testing.T) {
 	s := newSim(t, DefaultConfig())
-	if err := s.Request(10); err != nil {
-		t.Fatal(err)
-	}
-	s.Step()
+	addPassenger(t, s, 1, 10)
 	car := &s.Cars[0]
+	runUntil(t, s, 10000, func() bool { return car.State == Moving })
 	runUntil(t, s, 10000, func() bool { return car.State != Moving })
 
 	if want := s.Building.FloorPosition(10); car.Position != want {
@@ -45,54 +61,149 @@ func TestCarTravelsFromFloor1To10(t *testing.T) {
 	}
 }
 
-func TestTripEventSequence(t *testing.T) {
+// TestSinglePassengerTimeline checks one trip against timings worked out by
+// hand from DefaultConfig (ticks of 0.1 s):
+//
+//	tick 0   passenger arrives at the lobby; the car is parked there
+//	tick 1   dispatcher sends the car to its own floor: doors start opening
+//	tick 20  doors open (2.0 s, counting tick 1)
+//	tick 21  passenger starts boarding: wait = 21 ticks
+//	tick 70  5.0 s hall-call minimum dwell has passed: doors start closing
+//	tick 90  doors closed
+//	tick 91  car departs for floor 10
+func TestSinglePassengerTimeline(t *testing.T) {
 	s := newSim(t, DefaultConfig())
-	if err := s.Request(5); err != nil {
-		t.Fatal(err)
-	}
+	addPassenger(t, s, 1, 10)
 	runUntil(t, s, 10000, s.Done)
 
-	var got []EventKind
+	p := s.Passengers[0]
+	if p.BoardTick-p.ArriveTick != 21 {
+		t.Errorf("wait = %d ticks, want 21", p.BoardTick-p.ArriveTick)
+	}
+	opened := eventsOf(s, DoorsOpened)
+	closing := eventsOf(s, DoorsClosingStarted)
+	departed := eventsOf(s, Departed)
+	if opened[0].Tick != 20 || closing[0].Tick != 70 || departed[0].Tick != 91 {
+		t.Errorf("lobby doors opened %d, closing %d, departed %d; want 20, 70, 91",
+			opened[0].Tick, closing[0].Tick, departed[0].Tick)
+	}
+	// The departure tick is the first tick of the start delay, so the car
+	// arrives StartDelayTicks + ceil(duration) ticks after tick 90.
+	// At floor 10 the passenger walks out right after the doors open.
+	trip := PlanTrip(s.Building.FloorPosition(10), s.Config.Motion)
+	arrive := 90 + s.Config.StartDelayTicks + int(math.Ceil(trip.Duration/TickSeconds-1e-9))
+	if opened[1].Tick != arrive+20 {
+		t.Errorf("floor 10 doors opened at %d, want %d", opened[1].Tick, arrive+20)
+	}
+	if want := opened[1].Tick + 1 + s.Config.TransferTicks; p.AlightTick != want {
+		t.Errorf("alighted at %d, want %d", p.AlightTick, want)
+	}
+	// With nothing left to do, the next dispatch parks the car at the lobby.
+	s.Step()
+	departed = eventsOf(s, Departed)
+	if last := departed[len(departed)-1]; last.Target != 1 {
+		t.Errorf("last trip to %d, want return to lobby", last.Target)
+	}
+}
+
+func TestCarNeverExceedsCapacity(t *testing.T) {
+	s := newSim(t, DefaultConfig())
+	for i := 0; i < 30; i++ {
+		addPassenger(t, s, 1, 2+i%19)
+	}
+	runUntil(t, s, 100000, s.Done)
+
 	for _, e := range s.Events {
-		got = append(got, e.Kind)
+		if e.Load > s.Config.CarCapacity {
+			t.Fatalf("load %d exceeds capacity %d at %v", e.Load, s.Config.CarCapacity, e)
+		}
 	}
-	want := []EventKind{RequestQueued, TripStarted, Arrived, DoorsOpened, DoorsClosingStarted, DoorsClosed}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("events = %v, want %v", got, want)
+	first := eventsOf(s, Departed)[0]
+	if first.Load != s.Config.CarCapacity {
+		t.Errorf("first departure load %d, want full car (%d)", first.Load, s.Config.CarCapacity)
 	}
-	for i := 1; i < len(s.Events); i++ {
-		if s.Events[i].Tick < s.Events[i-1].Tick {
-			t.Errorf("event %d tick %d before previous tick %d", i, s.Events[i].Tick, s.Events[i-1].Tick)
+	for _, p := range s.Passengers {
+		if p.AlightTick == 0 {
+			t.Errorf("passenger %d never delivered", p.ID)
 		}
 	}
 }
 
-func TestCarsServeRequestsInParallel(t *testing.T) {
+func TestEveryoneDeliveredInBothDirections(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Cars = 2
 	s := newSim(t, cfg)
-	for _, f := range []int{10, 5} {
-		if err := s.Request(f); err != nil {
-			t.Fatal(err)
+	for _, trip := range [][2]int{{1, 12}, {7, 2}, {15, 3}, {4, 18}, {20, 1}, {9, 10}} {
+		addPassenger(t, s, trip[0], trip[1])
+	}
+	runUntil(t, s, 100000, s.Done)
+	for _, p := range s.Passengers {
+		if p.AlightTick == 0 || p.BoardTick < p.ArriveTick || p.AlightTick <= p.BoardTick {
+			t.Errorf("passenger %+v has an impossible timeline", p)
 		}
 	}
-	runUntil(t, s, 10000, s.Done)
-
-	arrivals := map[int]int{} // car -> floor
-	for _, e := range s.Events {
-		if e.Kind == Arrived {
-			arrivals[e.Car] = e.Floor
+	for _, e := range eventsOf(s, Alighted) {
+		if want := s.passenger(e.Passenger).Dest; e.Floor != want {
+			t.Errorf("passenger %d alighted at %d, want %d", e.Passenger, e.Floor, want)
 		}
-	}
-	if want := map[int]int{0: 10, 1: 5}; !reflect.DeepEqual(arrivals, want) {
-		t.Errorf("arrivals = %v, want %v", arrivals, want)
 	}
 }
 
-func TestInvalidConfigRejected(t *testing.T) {
+func runUpPeak(t *testing.T, seed uint64, perSecond float64, ticks int) *Simulation {
+	t.Helper()
+	cfg := DefaultConfig()
+	cfg.Cars, cfg.Seed = 4, seed
+	s := newSim(t, cfg)
+	if err := s.SetTraffic(UpPeak{PerSecond: perSecond}); err != nil {
+		t.Fatal(err)
+	}
+	for s.Tick < ticks {
+		s.Step()
+	}
+	return s
+}
+
+func TestSameSeedReplaysIdentically(t *testing.T) {
+	a := runUpPeak(t, 7, 0.3, 6000)
+	b := runUpPeak(t, 7, 0.3, 6000)
+	if !reflect.DeepEqual(a.Events, b.Events) || !reflect.DeepEqual(a.Passengers, b.Passengers) {
+		t.Error("same seed produced different runs")
+	}
+	c := runUpPeak(t, 8, 0.3, 6000)
+	if reflect.DeepEqual(a.Passengers, c.Passengers) {
+		t.Error("different seeds produced identical passengers")
+	}
+}
+
+func TestUpPeakArrivalRate(t *testing.T) {
+	const perSecond, seconds = 0.5, 7200.0
+	s := runUpPeak(t, 3, perSecond, int(seconds/TickSeconds))
+	n := float64(len(s.Passengers))
+	want := perSecond * seconds
+	// Poisson: standard deviation is sqrt(mean); allow 4 of them.
+	if math.Abs(n-want) > 4*math.Sqrt(want) {
+		t.Errorf("%v arrivals in %v s, want about %v", n, seconds, want)
+	}
+	for _, p := range s.Passengers {
+		if p.Origin != 1 || p.Dest < 2 || p.Dest > s.Building.Floors {
+			t.Fatalf("up-peak passenger %+v", p)
+		}
+	}
+}
+
+func TestInvalidInputsRejected(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Cars = 0
 	if _, err := New(cfg); err == nil {
 		t.Error("New accepted a config with 0 cars")
+	}
+	s := newSim(t, DefaultConfig())
+	for _, trip := range [][2]int{{0, 5}, {5, 5}, {1, 21}} {
+		if err := s.AddPassenger(trip[0], trip[1]); err == nil {
+			t.Errorf("AddPassenger(%d, %d) accepted", trip[0], trip[1])
+		}
+	}
+	if err := s.SetTraffic(UpPeak{}); err == nil {
+		t.Error("SetTraffic accepted a zero arrival rate")
 	}
 }

@@ -8,7 +8,48 @@ import (
 	"testing"
 
 	"elevatorsim/design"
+	"elevatorsim/study"
 )
+
+// checkGolden compares got with testdata/name.golden, rewriting it with
+// -update.
+func checkGolden(t *testing.T, name string, got []byte) {
+	t.Helper()
+	path := filepath.Join("testdata", name+".golden")
+	if *update {
+		if err := os.MkdirAll("testdata", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("%v (run with -update to create it)", err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Errorf("output differs from %s; rerun with -update if intended.\n--- got ---\n%s", path, got)
+	}
+}
+
+// TestValidateReportGolden locks the validation report for a short run.
+func TestValidateReportGolden(t *testing.T) {
+	in := design.DefaultInputs()
+	in.Floors, in.Population = 20, 1200
+	rec, err := design.Recommend(in, design.OfficeCriteria(), design.DefaultSearchSpace())
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := study.Options{Seeds: 4, FirstSeed: 1, WarmupMinutes: 5, Minutes: 20, DrainMinutes: 20}
+	v, err := study.Validate(rec.Best.Result, rec.Criteria, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	printValidation(&buf, rec.Best, v)
+	checkGolden(t, "validate_20floors_1200", buf.Bytes())
+}
 
 var update = flag.Bool("update", false, "rewrite golden files with current output")
 
@@ -32,23 +73,7 @@ func TestSizeReportGolden(t *testing.T) {
 			}
 			var buf bytes.Buffer
 			printRecommendation(&buf, in, rec)
-
-			path := filepath.Join("testdata", tc.name+".golden")
-			if *update {
-				if err := os.MkdirAll("testdata", 0o755); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			}
-			want, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatalf("%v (run with -update to create it)", err)
-			}
-			if !bytes.Equal(buf.Bytes(), want) {
-				t.Errorf("output differs from %s; rerun with -update if intended.\n--- got ---\n%s", path, buf.String())
-			}
+			checkGolden(t, tc.name, buf.Bytes())
 		})
 	}
 }

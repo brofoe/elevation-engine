@@ -52,8 +52,8 @@ func DefaultInputs() Inputs {
 		MaxJerk:      cfg.Motion.MaxJerk,
 		DoorOpen:     float64(cfg.DoorOpenTicks) * tick,
 		DoorClose:    float64(cfg.DoorCloseTicks) * tick,
-		StartDelay:   0.5,
-		TransferTime: 1.2,
+		StartDelay:   float64(cfg.StartDelayTicks) * tick,
+		TransferTime: float64(cfg.TransferTicks) * tick,
 		LoadFactor:   0.8,
 	}
 }

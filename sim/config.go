@@ -1,7 +1,7 @@
-// Package sim contains the elevator simulation engine: building, cars, motion
-// and the fixed-timestep loop. It does no I/O and never reads the wall clock;
-// all randomness comes from a seeded generator, so the same Config and inputs
-// always produce the same run.
+// Package sim contains the elevator simulation engine: building, cars,
+// passengers, dispatch and the fixed-timestep loop. It does no I/O and never
+// reads the wall clock; all randomness comes from a seeded generator, so the
+// same Config and inputs always produce the same run.
 package sim
 
 import "fmt"
@@ -11,15 +11,23 @@ const TickSeconds = 0.1
 
 // Config holds the tunable parameters of a simulation.
 type Config struct {
-	Floors      int     // number of floors, numbered 1..Floors
+	Floors      int     // number of floors, numbered 1..Floors; floor 1 is the main lobby
 	Cars        int     // number of cars, one per shaft
+	CarCapacity int     // persons per car
 	FloorHeight float64 // meters between consecutive floors
 
 	Motion MotionLimits
 
-	DoorOpenTicks  int // ticks spent in DoorsOpening
-	DoorDwellTicks int // ticks spent in DoorsOpen
-	DoorCloseTicks int // ticks spent in DoorsClosing
+	DoorOpenTicks   int // ticks spent in DoorsOpening
+	DoorCloseTicks  int // ticks spent in DoorsClosing
+	StartDelayTicks int // ticks between doors closed and the car starting to move
+	TransferTicks   int // ticks for one passenger to board or alight
+
+	// Doors stay open at least this long, even with nobody transferring.
+	// Source: ADA / ASME A17.1 door-timing guidance (about 3 s for a car
+	// call, longer for a hall call). Status: UNVERIFIED.
+	MinDwellCarCallTicks  int
+	MinDwellHallCallTicks int
 
 	Seed uint64 // seed for the simulation's random number generator
 }
@@ -30,16 +38,20 @@ func DefaultConfig() Config {
 	return Config{
 		Floors:      20,
 		Cars:        1,
+		CarCapacity: 13, // 1000 kg car
 		FloorHeight: 3.5,
 		Motion: MotionLimits{
 			MaxSpeed: 2.5, // m/s
 			MaxAccel: 1.0, // m/s²
 			MaxJerk:  1.5, // m/s³
 		},
-		DoorOpenTicks:  20,  // 2 s
-		DoorDwellTicks: 100, // 10 s
-		DoorCloseTicks: 20,  // 2 s
-		Seed:           1,
+		DoorOpenTicks:         20, // 2.0 s
+		DoorCloseTicks:        20, // 2.0 s
+		StartDelayTicks:       5,  // 0.5 s
+		TransferTicks:         12, // 1.2 s
+		MinDwellCarCallTicks:  30, // 3.0 s
+		MinDwellHallCallTicks: 50, // 5.0 s
+		Seed:                  1,
 	}
 }
 
@@ -50,12 +62,16 @@ func (c Config) Validate() error {
 		return fmt.Errorf("floors must be at least 2, got %d", c.Floors)
 	case c.Cars < 1:
 		return fmt.Errorf("cars must be at least 1, got %d", c.Cars)
+	case c.CarCapacity < 1:
+		return fmt.Errorf("car capacity must be at least 1 person, got %d", c.CarCapacity)
 	case c.FloorHeight <= 0:
 		return fmt.Errorf("floor height must be positive, got %v", c.FloorHeight)
 	case c.Motion.MaxSpeed <= 0 || c.Motion.MaxAccel <= 0 || c.Motion.MaxJerk <= 0:
 		return fmt.Errorf("motion limits must be positive, got %+v", c.Motion)
-	case c.DoorOpenTicks < 1 || c.DoorDwellTicks < 1 || c.DoorCloseTicks < 1:
-		return fmt.Errorf("door timings must be at least 1 tick")
+	case c.DoorOpenTicks < 1 || c.DoorCloseTicks < 1 || c.TransferTicks < 1:
+		return fmt.Errorf("door and transfer timings must be at least 1 tick")
+	case c.StartDelayTicks < 0 || c.MinDwellCarCallTicks < 0 || c.MinDwellHallCallTicks < 0:
+		return fmt.Errorf("start delay and minimum dwell must not be negative")
 	}
 	return nil
 }

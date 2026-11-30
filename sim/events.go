@@ -6,9 +6,11 @@ import "fmt"
 type EventKind int
 
 const (
-	RequestQueued EventKind = iota
-	TripStarted
-	Arrived
+	PassengerArrived EventKind = iota // a passenger appears at a landing
+	Boarded                           // a passenger starts boarding a car
+	Alighted                          // a passenger has left the car
+	Departed                          // a car starts a trip (start delay included)
+	Arrived                           // a car stops at a floor
 	DoorsOpened
 	DoorsClosingStarted
 	DoorsClosed
@@ -16,10 +18,14 @@ const (
 
 func (k EventKind) String() string {
 	switch k {
-	case RequestQueued:
-		return "RequestQueued"
-	case TripStarted:
-		return "TripStarted"
+	case PassengerArrived:
+		return "PassengerArrived"
+	case Boarded:
+		return "Boarded"
+	case Alighted:
+		return "Alighted"
+	case Departed:
+		return "Departed"
 	case Arrived:
 		return "Arrived"
 	case DoorsOpened:
@@ -38,17 +44,29 @@ const NoCar = -1
 // Event is one entry in the simulation's event log. The log is the record of
 // a run: the UI, metrics and replay all read from it.
 type Event struct {
-	Tick  int
-	Car   int // car index, or NoCar
-	Kind  EventKind
-	Floor int
+	Tick      int       `json:"tick"`
+	Kind      EventKind `json:"kind"`
+	Car       int       `json:"car"`       // car index, or NoCar
+	Floor     int       `json:"floor"`     // where it happened; for Departed, the floor left
+	Target    int       `json:"target"`    // Departed: the floor the car is heading to
+	Passenger int       `json:"passenger"` // passenger ID (from 1), or 0 if none
+	Load      int       `json:"load"`      // persons in the car after the event
 }
 
 func (e Event) String() string {
+	t := fmt.Sprintf("t=%d.%ds", e.Tick/10, e.Tick%10)
 	car := "-"
 	if e.Car != NoCar {
 		car = fmt.Sprintf("car%d", e.Car)
 	}
-	t := fmt.Sprintf("t=%d.%ds", e.Tick/10, e.Tick%10)
-	return fmt.Sprintf("%-9s %-5s %-19s floor=%d", t, car, e.Kind, e.Floor)
+	detail := fmt.Sprintf("floor=%d", e.Floor)
+	switch e.Kind {
+	case Departed:
+		detail = fmt.Sprintf("floor=%d -> %d load=%d", e.Floor, e.Target, e.Load)
+	case PassengerArrived:
+		detail = fmt.Sprintf("floor=%d p%d -> %d", e.Floor, e.Passenger, e.Target)
+	case Boarded, Alighted:
+		detail = fmt.Sprintf("floor=%d p%d load=%d", e.Floor, e.Passenger, e.Load)
+	}
+	return fmt.Sprintf("%-9s %-5s %-19s %s", t, car, e.Kind, detail)
 }

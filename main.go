@@ -1,7 +1,8 @@
 // Command elevatorsim helps architects size and test elevator systems.
 //
-//	elevatorsim size [flags]   recommend cars, size and speed for a building
-//	elevatorsim run [flags]    run a tick-by-tick simulation
+//	elevatorsim size [flags]       recommend cars, size and speed for a building
+//	elevatorsim validate [flags]   check a design's numbers by simulation
+//	elevatorsim run [flags]        run a tick-by-tick simulation
 //
 // With no subcommand it runs the simulation.
 package main
@@ -14,13 +15,15 @@ import (
 func main() {
 	args := os.Args[1:]
 	cmd := "run"
-	if len(args) > 0 && (args[0] == "run" || args[0] == "size") {
+	if len(args) > 0 && (args[0] == "run" || args[0] == "size" || args[0] == "validate") {
 		cmd, args = args[0], args[1:]
 	}
 	var err error
 	switch cmd {
 	case "size":
 		err = sizeCmd(args)
+	case "validate":
+		err = validateCmd(args)
 	default:
 		err = runCmd(args)
 	}
