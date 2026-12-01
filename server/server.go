@@ -10,6 +10,7 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"sort"
@@ -52,6 +53,7 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("POST /api/recommend", s.recommend)
 	mux.HandleFunc("POST /api/assess", s.assess)
 	mux.HandleFunc("POST /api/report", s.report)
+	mux.HandleFunc("POST /api/compare", s.compare)
 	mux.HandleFunc("GET /api/live", s.live)
 	return mux
 }
@@ -305,6 +307,37 @@ func (s *server) assess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, Assessed{Assessment: a, Simulation: rep.Simulation, Verdict: rep.Verdict})
+}
+
+// compare checks two projects (workspaces A and B) and returns them side
+// by side (report.Compare). Body: {"a": scenario.File, "b": scenario.File}.
+func (s *server) compare(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		A scenario.File `json:"a"`
+		B scenario.File `json:"b"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20)).Decode(&body); err != nil {
+		writeError(w, errors.New("could not read the two projects: "+err.Error()))
+		return
+	}
+	var reps [2]report.Report
+	var errs [2]error
+	var wg sync.WaitGroup
+	for i, f := range []scenario.File{body.A, body.B} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			reps[i], _, errs[i] = s.buildReport(f)
+		}()
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			writeError(w, fmt.Errorf("design %c: %w", 'A'+i, err))
+			return
+		}
+	}
+	writeJSON(w, report.Compare(reps[0], reps[1]))
 }
 
 // report returns the architect report as JSON (SI) or CSV

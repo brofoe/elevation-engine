@@ -15,6 +15,7 @@ import (
 
 	"elevatorsim/compliance"
 	"elevatorsim/design"
+	"elevatorsim/report"
 	"elevatorsim/scenario"
 	"elevatorsim/study"
 )
@@ -57,6 +58,20 @@ func TestAPI(t *testing.T) {
 	var a Assessed
 	if code := post(t, ts, "/api/assess", f, &a); code != 200 || len(a.Checklist.Items) == 0 || a.Safety.Evacuation.People != 1200 || a.Verdict.Headline == "" {
 		t.Errorf("assess: %d, %d items, verdict %q", code, len(a.Checklist.Items), a.Verdict.Headline)
+	}
+
+	// Two workspaces compare side by side; a broken one is named.
+	g := f
+	g.Design.Cars++
+	var cmp report.Comparison
+	if code := post(t, ts, "/api/compare", map[string]scenario.File{"a": f, "b": g}, &cmp); code != 200 || len(cmp.Rows) == 0 || cmp.B.Design.Cars != f.Design.Cars+1 || !cmp.SameBuilding {
+		t.Errorf("compare: %d, %d rows, B has %d cars", code, len(cmp.Rows), cmp.B.Design.Cars)
+	}
+	brokenB := g
+	brokenB.Building.Floors = 1
+	var cmpErr map[string]string
+	if code := post(t, ts, "/api/compare", map[string]scenario.File{"a": f, "b": brokenB}, &cmpErr); code != 400 || !strings.HasPrefix(cmpErr["error"], "design B:") {
+		t.Errorf("compare with a broken B: %d %v", code, cmpErr)
 	}
 
 	// The report downloads as CSV, in the requested units.

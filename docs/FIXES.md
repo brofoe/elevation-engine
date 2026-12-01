@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-01: Comparing two identical designs failed
+- Symptom: "Make B a copy of A" then Compare showed "Cannot read properties of null (reading 'length')".
+- Cause: with no differing checklist items, `Comparison.Items` was a nil slice, which JSON encodes as `null`; the UI read `.length`.
+- Fix: `report.Compare` returns `[]` (`report/compare.go`).
+- Guard: `TestCompare` checks that `"items":[]` is encoded for a design compared with itself.
+
 ## 2026-12-01: A deep stretcher car failed the ADA car size
 - Symptom: a 1,400 × 2,400 mm car (the usual stretcher car) failed "Accessible passenger cars are at least 68 × 51 in", although the rule's own text says Table 407.4.1 also allows 54 × 80 in.
 - Cause: the rule engine could only AND conditions (or OR single ones), so the rule checked the side-door size alone. Its text promised more than it checked, the reverse of the IBC two-car trap.
