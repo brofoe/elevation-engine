@@ -34,6 +34,7 @@
   .uv { font-size: 10px; font-weight: 700; color: var(--input); }
   .note { color: var(--ink2); font-size: 12px; }
   .print { position: fixed; top: 12px; right: 12px; padding: 8px 14px; border: 0; border-radius: 6px; background: #257de0; color: #fff; font-weight: 600; cursor: pointer; }
+  @media (max-width: 520px) { main { padding: 20px 12px 32px; } th, td { padding: 4px 3px; } td.n { white-space: normal; } }
   @media print { .print { display: none; } main { padding: 0; max-width: none; } body { font-size: 11px; } @page { margin: 16mm; } }
 </style>
 </head>

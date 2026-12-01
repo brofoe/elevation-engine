@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-01: The report overflowed a phone screen
+- Symptom: in the Report tab at 390 px, the report was 389 px wide inside a 343 px frame and scrolled sideways.
+- Cause: the print-oriented template kept 24 px page padding and did not let numbers wrap, so the four-column design table could not shrink.
+- Fix: below 520 px the template tightens its padding and lets numbers wrap (`report/report.html.tmpl`); the Report tab refits the frame when its width changes.
+- Guard: the HTML golden has the rule; checked in Chrome at 390 px.
+
 ## 2026-12-01: Comparing two identical designs failed
 - Symptom: "Make B a copy of A" then Compare showed "Cannot read properties of null (reading 'length')".
 - Cause: with no differing checklist items, `Comparison.Items` was a nil slice, which JSON encodes as `null`; the UI read `.length`.
