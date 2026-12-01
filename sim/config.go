@@ -16,6 +16,12 @@ type Config struct {
 	CarCapacity int     // persons per car
 	FloorHeight float64 // meters between consecutive floors
 
+	// LowestServed is the lowest floor above the lobby the cars serve. In a
+	// zoned building, a high-rise group serves the lobby and floors
+	// LowestServed..Floors; the floors between pass in an express zone with
+	// no landing doors. 0 means 2: every floor is served.
+	LowestServed int
+
 	Motion MotionLimits
 
 	DoorOpenTicks   int // ticks spent in DoorsOpening
@@ -66,6 +72,8 @@ func (c Config) Validate() error {
 		return fmt.Errorf("car capacity must be at least 1 person, got %d", c.CarCapacity)
 	case c.FloorHeight <= 0:
 		return fmt.Errorf("floor height must be positive, got %v", c.FloorHeight)
+	case c.LowestServed != 0 && (c.LowestServed < 2 || c.LowestServed > c.Floors):
+		return fmt.Errorf("lowest served floor must be between 2 and %d, got %d", c.Floors, c.LowestServed)
 	case c.Motion.MaxSpeed <= 0 || c.Motion.MaxAccel <= 0 || c.Motion.MaxJerk <= 0:
 		return fmt.Errorf("motion limits must be positive, got %+v", c.Motion)
 	case c.DoorOpenTicks < 1 || c.DoorCloseTicks < 1 || c.TransferTicks < 1:

@@ -37,7 +37,7 @@ func New(cfg Config) (*Simulation, error) {
 	}
 	s := &Simulation{
 		Config:     cfg,
-		Building:   Building{Floors: cfg.Floors, FloorHeight: cfg.FloorHeight},
+		Building:   Building{Floors: cfg.Floors, FloorHeight: cfg.FloorHeight, LowestServed: cfg.LowestServed},
 		Cars:       make([]Car, cfg.Cars),
 		Dispatcher: Collective{},
 		Rand:       rand.New(rand.NewPCG(cfg.Seed, 0)),
@@ -99,8 +99,8 @@ func (s *Simulation) Step() {
 // its doors) before returning, where A17.1 has it reverse at the next
 // available floor, so recall times are slightly pessimistic.
 func (s *Simulation) StartRecall(floor int) error {
-	if floor < 1 || floor > s.Building.Floors {
-		return fmt.Errorf("recall floor %d outside floors 1..%d", floor, s.Building.Floors)
+	if floor < 1 || floor > s.Building.Floors || !s.Building.Serves(floor) {
+		return fmt.Errorf("recall floor %d is not a served floor", floor)
 	}
 	if s.recallFloor != 0 {
 		return fmt.Errorf("recall to floor %d is already active", s.recallFloor)
@@ -179,6 +179,15 @@ func (s *Simulation) Release(id int) error {
 	s.emit(Event{Kind: Released, Car: id, Floor: c.Floor, Load: len(c.Riders)})
 	nearest := 1 + int(math.Round(c.Position/s.Building.FloorHeight))
 	nearest = max(1, min(s.Building.Floors, nearest))
+	if !s.Building.Serves(nearest) {
+		// Stuck in an express zone: level to the closer served floor.
+		low := max(2, s.Building.LowestServed)
+		if c.Position-s.Building.FloorPosition(1) < s.Building.FloorPosition(low)-c.Position {
+			nearest = 1
+		} else {
+			nearest = low
+		}
+	}
 	c.Target, c.ServiceDir = nearest, None
 	delta := s.Building.FloorPosition(nearest) - c.Position
 	if delta == 0 {
@@ -217,8 +226,8 @@ func (s *Simulation) apply(cmd Command) {
 	if c.State != Idle {
 		panic(fmt.Sprintf("dispatcher %s: car %d is %v, not Idle", s.Dispatcher.Name(), cmd.Car, c.State))
 	}
-	if cmd.Floor < 1 || cmd.Floor > s.Building.Floors {
-		panic(fmt.Sprintf("dispatcher %s: floor %d out of range", s.Dispatcher.Name(), cmd.Floor))
+	if !s.Building.Serves(cmd.Floor) {
+		panic(fmt.Sprintf("dispatcher %s: floor %d is not served", s.Dispatcher.Name(), cmd.Floor))
 	}
 	c.command(s, cmd.Floor, cmd.ServiceDir)
 }

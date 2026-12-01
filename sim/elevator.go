@@ -9,6 +9,15 @@ import (
 type Building struct {
 	Floors      int
 	FloorHeight float64
+	// LowestServed is the lowest floor above the lobby with landing doors
+	// for this group; see Config.LowestServed. 0 means 2.
+	LowestServed int
+}
+
+// Serves reports whether the group has a landing at floor f: the lobby and
+// every floor from the lowest served to the top.
+func (b Building) Serves(f int) bool {
+	return f == 1 || f >= max(2, b.LowestServed) && f <= b.Floors
 }
 
 // FloorPosition returns the height in meters of floor f (floor 1 is at 0 m).

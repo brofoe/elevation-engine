@@ -34,8 +34,8 @@ type Traffic interface {
 }
 
 // UpPeak is morning arrival traffic: Poisson arrivals at the lobby, each
-// going to a floor chosen uniformly from those above, as in the up-peak
-// sizing method (equal floor populations).
+// going to a floor chosen uniformly from those the group serves above it,
+// as in the up-peak sizing method (equal floor populations).
 type UpPeak struct {
 	PerSecond float64 // mean arrival rate
 }
@@ -43,7 +43,8 @@ type UpPeak struct {
 func (u UpPeak) NextGap(r *rand.Rand) float64 { return r.ExpFloat64() / u.PerSecond }
 
 func (UpPeak) Trip(r *rand.Rand, b Building) (int, int) {
-	return 1, 2 + r.IntN(b.Floors-1)
+	low := max(2, b.LowestServed)
+	return 1, low + r.IntN(b.Floors-low+1)
 }
 
 // waitQueue holds waiting passenger IDs at one landing, one queue per
@@ -65,6 +66,10 @@ func (s *Simulation) AddPassenger(origin, dest int) error {
 	}
 	if origin == dest {
 		return fmt.Errorf("trip %d -> %d goes nowhere", origin, dest)
+	}
+	if !s.Building.Serves(origin) || !s.Building.Serves(dest) {
+		return fmt.Errorf("trip %d -> %d uses a floor in the express zone (served: 1 and %d..%d)",
+			origin, dest, max(2, s.Building.LowestServed), s.Building.Floors)
 	}
 	p := Passenger{ID: len(s.Passengers) + 1, Origin: origin, Dest: dest, ArriveTick: s.Tick, Car: NoCar}
 	s.Passengers = append(s.Passengers, p)
