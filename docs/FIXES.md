@@ -26,6 +26,12 @@ Format:
 - Fix: removed the dead rule; the box uses the class `.overall` (`server/static/style.css`, `app.js`).
 - Guard: grep `style.css` for a class name before reusing it; delete CSS when its markup goes.
 
+## 2026-11-30: Scripted edits lost backslashes
+- Symptom: Python heredoc edits run through the Bash tool failed to match (or would have written wrong code) wherever the Go source had `\n` inside a string.
+- Cause: the shell layer collapsed `\\` to `\`, so the Python search string held a real newline instead of backslash-n.
+- Fix: made those edits with the Edit tool.
+- Guard: for text containing backslashes, use the Edit tool rather than a scripted replace.
+
 ## 2026-11-30: UI buttons needed several clicks
 - Symptom: Play/pause and other live controls often ignored a click; the UI felt slow. Measured with real mouse presses: 0 of 6 clicks on Play registered.
 - Cause: every simulation frame (30 per second) rewrote the button's `innerHTML`, replacing the icon under the pointer between mouse-down and mouse-up, so the browser dropped the click. The car menu did the same whenever a car started or stopped moving.
