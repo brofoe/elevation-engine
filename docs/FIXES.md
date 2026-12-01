@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-11-30: Shaft view flashed blank when the layout changed
+- Symptom: a screenshot during a 100× evacuation caught the shaft canvas empty; it came back on the next frame.
+- Cause: setting a canvas's size clears it, and `ResizeObserver` callbacks run after that frame's `requestAnimationFrame` draw. When the car chips re-wrapped (shorter status text), the canvas was resized and painted blank for one frame.
+- Fix: `resize()` redraws immediately after resizing (`server/static/shafts.js`).
+- Guard: comment at the redraw; any canvas resized from a `ResizeObserver` must redraw in the same callback.
+
 ## 2026-11-30: Verdict box laid out as a row of columns
 - Symptom: the new overall verdict in the safety card showed its headline, action list and buttons side by side in narrow columns.
 - Cause: a stale `.verdict { display: flex }` rule, left over from the design check's pill (which now uses the id `#verdict`), matched the new class.

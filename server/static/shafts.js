@@ -87,7 +87,10 @@ export class Shafts {
     this.canvas.width = Math.round(w * dpr);
     this.canvas.height = Math.round(h * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Setting the canvas size clears it, and ResizeObserver runs after this
+    // frame's draw, so redraw now or the shafts flash blank for a frame.
     this.dirty = true;
+    this.draw(performance.now());
     this.scrollToLobby();
     requestAnimationFrame(() => this.scrollToLobby());
   }
