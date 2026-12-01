@@ -5,6 +5,9 @@ import (
 	"html/template"
 	"io"
 	"strconv"
+
+	"elevatorsim/design"
+	"elevatorsim/study"
 )
 
 //go:embed report.html.tmpl
@@ -29,9 +32,24 @@ type htmlData struct {
 	System      string
 	Floor       string // floor height with unit
 	Top         string // top floor height with unit
-	Load        string
-	Speed       string
+	Load        string // single group
+	Speed       string // single group
+	D           design.ZoneCandidate
+	Sim         ZoneSimulation
+	Zones       []htmlZone // zoned buildings
 	Evacuations []namedEvac
+}
+
+// htmlZone is one row of a zoned building's tables.
+type htmlZone struct {
+	design.ZoneCandidate
+	Sim       ZoneSimulation
+	OneCarOut study.OneCarOut
+	Evac      study.Evacuation
+	First     int
+	Load      string
+	Speed     string
+	Express   string // express run, or "" for the lowest zone
 }
 
 // HTML writes the report as a printable page: the browser's Print → Save as
@@ -45,14 +63,37 @@ func HTML(w io.Writer, r Report, system string) error {
 		x, u := convert(v, unit, system)
 		return strconv.FormatFloat(x, 'f', digitsFor(u, digits), 64) + " " + u
 	}
-	d := r.Design
-	return htmlTemplate.Execute(w, htmlData{
+	b := r.Project.Building
+	data := htmlData{
 		Report:      r,
 		System:      system,
-		Floor:       f(d.FloorHeight, "m", 2),
-		Top:         f(float64(d.Floors-1)*d.FloorHeight, "m", 1),
-		Load:        f(float64(d.RatedLoadKg), "kg", 0),
-		Speed:       f(d.Speed, "m/s", 2),
+		Floor:       f(b.FloorHeight, "m", 2),
+		Top:         f(float64(b.Floors-1)*b.FloorHeight, "m", 1),
 		Evacuations: evacuations(r.Safety),
-	})
+	}
+	if len(r.Design.Zones) > 0 {
+		data.D = r.Design.Zones[0]
+		data.Load = f(float64(data.D.RatedLoadKg), "kg", 0)
+		data.Speed = f(data.D.Speed, "m/s", 2)
+	}
+	if len(r.Simulation.Zones) > 0 {
+		data.Sim = r.Simulation.Zones[0]
+	}
+	if r.Design.Zoned() {
+		for i, z := range r.Design.Zones {
+			hz := htmlZone{ZoneCandidate: z, First: max(2, z.LowestServed),
+				Load: f(float64(z.RatedLoadKg), "kg", 0), Speed: f(z.Speed, "m/s", 2)}
+			if i < len(r.Simulation.Zones) {
+				hz.Sim = r.Simulation.Zones[i]
+			}
+			if i < len(r.Safety.Zones) {
+				hz.OneCarOut, hz.Evac = r.Safety.Zones[i].OneCarOut, r.Safety.Zones[i].Evacuation
+			}
+			if e := z.ExpressFloors(); e > 0 {
+				hz.Express = f(float64(e)*z.FloorHeight, "m", 1)
+			}
+			data.Zones = append(data.Zones, hz)
+		}
+	}
+	return htmlTemplate.Execute(w, data)
 }

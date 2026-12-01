@@ -48,7 +48,7 @@ type Report struct {
 	Title      string               `json:"title"`
 	Project    scenario.File        `json:"project"`
 	Verdict    Verdict              `json:"verdict"`
-	Design     design.Candidate     `json:"design"`
+	Design     design.Plan          `json:"design"`
 	Simulation Simulation           `json:"simulation"`
 	Safety     study.Safety         `json:"safety"`
 	Checklist  compliance.Checklist `json:"checklist"`
@@ -58,9 +58,16 @@ type Report struct {
 	Options    study.Options        `json:"options"`
 }
 
-// Simulation is the Monte Carlo validation of the design, without the
-// per-run detail.
+// Simulation is the Monte Carlo validation of the design, zone by zone,
+// without the per-run detail.
 type Simulation struct {
+	Zones []ZoneSimulation `json:"zones"` // one for a single group
+	Pass  bool             `json:"pass"`  // every zone passes
+}
+
+// ZoneSimulation is one zone's (or the single group's) validation.
+type ZoneSimulation struct {
+	Name        string      `json:"name,omitempty"`
 	Capacity    study.Check `json:"capacity"`    // arrivals at the design's calculated capacity
 	Requirement study.Check `json:"requirement"` // arrivals at the target demand
 	IntervalOK  bool        `json:"intervalOk"`
@@ -77,13 +84,32 @@ var Notes = []string{
 	"Targets are design guidance (CIBSE Guide D), not code requirements.",
 }
 
+// ZonedNote is added to Notes for a zoned building.
+const ZonedNote = "Zones are separate groups serving the main lobby, sized and simulated independently and combined for the building (evacuation, recall). Lobby crowding, sky lobbies and transfers between zones are not modeled."
+
 // Build combines the parts into a report. a must be the assessment of the
-// same design, and v its validation.
-func Build(f scenario.File, v study.Validation, a compliance.Assessment) Report {
-	sim := Simulation{Capacity: stripRuns(v.Capacity), Requirement: stripRuns(v.Requirement)}
-	sim.IntervalOK = v.Requirement.IntervalOK(a.Criteria)
-	sim.DeliveredOK = v.Requirement.DeliveredOK()
-	sim.Pass = sim.IntervalOK && sim.DeliveredOK
+// same design, and vs its validation, one per zone.
+func Build(f scenario.File, vs []study.Validation, a compliance.Assessment) Report {
+	sim := Simulation{Pass: true}
+	for i, v := range vs {
+		z := ZoneSimulation{Capacity: stripRuns(v.Capacity), Requirement: stripRuns(v.Requirement)}
+		if i < len(a.Design.Zones) {
+			z.Name = a.Design.Zones[i].Name
+		}
+		z.IntervalOK = v.Requirement.IntervalOK(a.Criteria)
+		z.DeliveredOK = v.Requirement.DeliveredOK()
+		z.Pass = z.IntervalOK && z.DeliveredOK
+		sim.Pass = sim.Pass && z.Pass
+		sim.Zones = append(sim.Zones, z)
+	}
+	notes := Notes
+	if a.Design.Zoned() {
+		notes = append(append([]string(nil), Notes...), ZonedNote)
+	}
+	var opts study.Options
+	if len(vs) > 0 {
+		opts = vs[0].Options
+	}
 
 	name := f.Name
 	if name == "" {
@@ -98,9 +124,9 @@ func Build(f scenario.File, v study.Validation, a compliance.Assessment) Report 
 		Safety:     a.Safety,
 		Checklist:  a.Checklist,
 		Facts:      a.Facts,
-		Notes:      Notes,
+		Notes:      notes,
 		Disclaimer: compliance.Disclaimer,
-		Options:    v.Options,
+		Options:    opts,
 	}
 	r.Verdict = verdict(r, a.Criteria)
 	return r
@@ -109,23 +135,23 @@ func Build(f scenario.File, v study.Validation, a compliance.Assessment) Report 
 // Run computes everything for a project file: evaluation, validation,
 // safety scenarios and checklist.
 func Run(f scenario.File, o study.Options) (Report, error) {
-	cand, err := f.Evaluate()
+	plan, err := f.Evaluate()
 	if err != nil {
 		return Report{}, err
 	}
-	v, err := study.Validate(cand.Result, f.Criteria, o)
+	vs, err := study.ValidatePlan(plan.Results(), f.Criteria, o)
 	if err != nil {
 		return Report{}, err
 	}
-	s, err := compliance.Simulate(f.Compliance, cand.Result, f.Criteria, o)
+	s, err := compliance.Simulate(f.Compliance, plan, f.Criteria, o)
 	if err != nil {
 		return Report{}, err
 	}
-	a, err := compliance.Assess(f.Compliance, cand, f.Criteria, s)
+	a, err := compliance.Assess(f.Compliance, plan, f.Criteria, s)
 	if err != nil {
 		return Report{}, err
 	}
-	return Build(f, v, a), nil
+	return Build(f, vs, a), nil
 }
 
 func stripRuns(c study.Check) study.Check {
@@ -148,23 +174,28 @@ func verdict(r Report, c design.Criteria) Verdict {
 		}
 		fix("Capacity (formula)", capFirst(f)+".", capFirst(do)+".")
 	}
-	if len(d.Fixes) > len(d.Failures) { // e.g. "split the building into zones"
+	if len(d.Fixes) > len(d.Failures) && len(v.Actions) > 0 { // e.g. "split the building into zones"
 		for _, extra := range d.Fixes[len(d.Failures):] {
 			v.Actions[len(v.Actions)-1].Do += " " + capFirst(extra) + "."
 		}
 	}
 
 	if d.Pass { // a failing formula already says what to change
-		req := r.Simulation.Requirement
-		if !r.Simulation.IntervalOK {
-			fix("Capacity (simulation)",
-				fmt.Sprintf("Simulated interval %.1f s exceeds the %.0f s target.", req.Interval.Mean, c.MaxInterval),
-				"Add a car or use faster cars; the formula is optimistic for this design.")
-		}
-		if !r.Simulation.DeliveredOK {
-			fix("Capacity (simulation)",
-				fmt.Sprintf("Simulation carries %.0f of the %.0f people arriving per 5 minutes; the lobby queue grows.", req.HC5.Mean, req.ArrivalsPer5m),
-				"Add a car or use larger cars; the formula is optimistic for this design.")
+		for _, z := range r.Simulation.Zones {
+			req, in := z.Requirement, ""
+			if z.Name != "" {
+				in = " in the " + strings.ToLower(z.Name) + " zone"
+			}
+			if !z.IntervalOK {
+				fix("Capacity (simulation)",
+					fmt.Sprintf("Simulated interval%s %.1f s exceeds the %.0f s target.", in, req.Interval.Mean, c.MaxInterval),
+					"Add a car or use faster cars; the formula is optimistic for this design.")
+			}
+			if !z.DeliveredOK {
+				fix("Capacity (simulation)",
+					fmt.Sprintf("Simulation%s carries %.0f of the %.0f people arriving per 5 minutes; the lobby queue grows.", in, req.HC5.Mean, req.ArrivalsPer5m),
+					"Add a car or use larger cars; the formula is optimistic for this design.")
+			}
 		}
 	}
 
@@ -221,8 +252,12 @@ func verdict(r Report, c design.Criteria) Verdict {
 	if v.Actions == nil {
 		v.Actions = []Action{}
 	}
+	capacity := "Capacity: up-peak formulas (CIBSE Guide D) and Monte Carlo simulation at the target demand."
+	if d.Zoned() {
+		capacity = fmt.Sprintf("Capacity: up-peak formulas (CIBSE Guide D) and Monte Carlo simulation at the target demand, for each of the %d zones.", len(d.Zones))
+	}
 	v.Basis = []string{
-		"Capacity: up-peak formulas (CIBSE Guide D) and Monte Carlo simulation at the target demand.",
+		capacity,
 		"Safety: one car out of service, Phase I fire recall and evacuation by elevator, simulated.",
 		"Code: " + r.Checklist.CodeName + " (clauses UNVERIFIED).",
 	}

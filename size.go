@@ -47,16 +47,32 @@ func sizeCmd(args []string) error {
 	if err != nil {
 		return err
 	}
+	// When one group can't serve the building, find the zoning plan
+	// (unless the search was narrowed to one car count).
+	var zr *design.ZoneRecommendation
+	if rec.Best == nil && *cars == 0 {
+		z, err := design.RecommendZones(in, crit, space, design.MaxZones)
+		if err != nil {
+			return err
+		}
+		zr = &z
+	}
 	if *asJSON {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
+		if zr != nil {
+			return enc.Encode(struct {
+				design.Recommendation
+				Zoning *design.ZoneRecommendation `json:"zoning"`
+			}{rec, zr})
+		}
 		return enc.Encode(rec)
 	}
-	printRecommendation(os.Stdout, in, rec)
+	printRecommendation(os.Stdout, in, rec, zr)
 	return nil
 }
 
-func printRecommendation(w io.Writer, in design.Inputs, rec design.Recommendation) {
+func printRecommendation(w io.Writer, in design.Inputs, rec design.Recommendation, zr *design.ZoneRecommendation) {
 	c := rec.Criteria
 	fmt.Fprintf(w, "Building: %d floors (%d above the lobby), %.2f m floor height, %d people\n",
 		in.Floors, in.Floors-1, in.FloorHeight, in.Population)
@@ -68,8 +84,20 @@ func printRecommendation(w io.Writer, in design.Inputs, rec design.Recommendatio
 		printMetrics(w, rec.Best)
 	} else {
 		fmt.Fprintf(w, "NO SINGLE GROUP OF UP TO %d CARS MEETS THE TARGETS.\n", design.MaxCarsPerGroup)
-		fmt.Fprintln(w, "Consider splitting the building into zones (separate low-rise and high-rise groups),")
-		fmt.Fprintln(w, "or revisit the population or targets.")
+		if zr != nil && zr.Best != nil {
+			b := zr.Best
+			fmt.Fprintf(w, "\nRECOMMENDED: %d zones, %d cars; each zone is a group serving the lobby and its floors:\n", len(b.Zones), b.Cars)
+			for _, z := range b.Zones {
+				c := z.Candidate
+				fmt.Fprintf(w, "  %-9s floors %d-%d, %d people: %s\n", z.Name, max(2, z.LowestServed), z.Floors, z.Population, describe(&c))
+				fmt.Fprintf(w, "            interval %.1f s | handling capacity %.1f%% | average wait %.1f s | average ride %.1f s\n",
+					z.Interval, z.HC5Percent, z.AWT, z.ATT)
+			}
+			fmt.Fprintln(w, "\nFor comparison, the strongest single group:")
+		} else {
+			fmt.Fprintln(w, "Consider splitting the building into zones (separate low-rise and high-rise groups),")
+			fmt.Fprintln(w, "or revisit the population or targets.")
+		}
 		fmt.Fprintf(w, "\nClosest design: %s\n", describe(rec.Closest))
 		printMetrics(w, rec.Closest)
 		for _, f := range rec.Closest.Failures {

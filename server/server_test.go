@@ -46,9 +46,9 @@ func TestAPI(t *testing.T) {
 	ts := testServer(t)
 	f := scenario.Defaults()
 
-	var cand design.Candidate
-	if code := post(t, ts, "/api/evaluate", f, &cand); code != 200 || cand.Interval <= 0 {
-		t.Errorf("evaluate: %d %+v", code, cand)
+	var ev Evaluation
+	if code := post(t, ts, "/api/evaluate", f, &ev); code != 200 || len(ev.Zones) != 1 || ev.Zones[0].Interval <= 0 {
+		t.Errorf("evaluate: %d %+v", code, ev)
 	}
 	var rec Recommendation
 	if code := post(t, ts, "/api/recommend", f, &rec); code != 200 || !rec.Pass || len(rec.PerCarCount) != design.MaxCarsPerGroup {
@@ -173,5 +173,33 @@ func TestLiveSession(t *testing.T) {
 				return
 			}
 		}
+	}
+}
+
+// TestZonedBuilding: the supertall preset gets a zoned recommendation that
+// meets the targets, and its assessment covers every zone.
+func TestZonedBuilding(t *testing.T) {
+	ts := testServer(t)
+	f := scenario.Defaults()
+	for _, p := range design.Presets() {
+		if p.ID == "office-supertall-60" {
+			f.Building = scenario.Building{Floors: p.Floors, FloorHeight: p.FloorHeight, Population: p.Population}
+			f.Criteria = p.Criteria
+		}
+	}
+	var rec Recommendation
+	if code := post(t, ts, "/api/recommend", f, &rec); code != 200 || !rec.Pass || !rec.Design.Zoned() || len(rec.ByZones) < 3 || rec.ByZones[0].Pass {
+		t.Fatalf("recommend: %d pass=%v zones=%d byZones=%d", code, rec.Pass, len(rec.Design.Zones), len(rec.ByZones))
+	}
+	f.Design.Zones = rec.Design.Designs()
+
+	var ev Evaluation
+	if code := post(t, ts, "/api/evaluate", f, &ev); code != 200 || !ev.Pass || len(ev.Zones) != len(f.Design.Zones) {
+		t.Fatalf("evaluate zoned: %d %+v", code, ev.Plan)
+	}
+
+	var a Assessed
+	if code := post(t, ts, "/api/assess", f, &a); code != 200 || len(a.Safety.Zones) != len(f.Design.Zones) || a.Safety.Evacuation.People != f.Building.Population {
+		t.Fatalf("assess zoned: %d, %d zones, %d people", code, len(a.Safety.Zones), a.Safety.Evacuation.People)
 	}
 }

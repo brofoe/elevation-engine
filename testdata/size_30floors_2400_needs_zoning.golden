@@ -2,8 +2,14 @@ Building: 30 floors (29 above the lobby), 3.50 m floor height, 2400 people
 Targets:  interval <= 30 s, 5-minute handling capacity >= 12% of population
 
 NO SINGLE GROUP OF UP TO 8 CARS MEETS THE TARGETS.
-Consider splitting the building into zones (separate low-rise and high-rise groups),
-or revisit the population or targets.
+
+RECOMMENDED: 2 zones, 12 cars; each zone is a group serving the lobby and its floors:
+  Low-rise  floors 2-15, 1155 people: 6 cars x 1600 kg (21 persons) at 1.6 m/s
+            interval 29.0 s | handling capacity 15.0% | average wait 24.6 s | average ride 68.8 s
+  High-rise floors 16-30, 1245 people: 6 cars x 1600 kg (21 persons) at 6.0 m/s
+            interval 29.7 s | handling capacity 13.6% | average wait 25.2 s | average ride 80.4 s
+
+For comparison, the strongest single group:
 
 Closest design: 8 cars x 1600 kg (21 persons) at 6.0 m/s
   Interval 25.7 s | handling capacity 8.2% (196 people per 5 min) | round trip 205.9 s (textbook 189.5 s)

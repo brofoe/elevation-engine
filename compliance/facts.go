@@ -55,7 +55,7 @@ var Catalog = map[string]FactInfo{
 	"stretcherShortSideMm": {Label: "longest car interior, short side", Unit: "mm"},
 
 	// Core layout.
-	"carsPerHoistwayAllowed": {Label: "cars allowed in one hoistway (at most four, and at least two hoistways)"},
+	"carsPerHoistwayAllowed": {Label: "cars allowed in one hoistway (at most four, and at least two hoistways for a group of four or more)"},
 
 	// From the safety simulations.
 	"oneCarOutIntervalS":        {Label: "simulated interval with one car out of service", Unit: "s"},
@@ -158,26 +158,37 @@ func FirefighterCars(p Project, groupCars int) int {
 
 // Simulate runs the safety scenarios for a design, including the
 // evacuation with the project's fire service cars in firefighter use.
-func Simulate(p Project, r design.Result, c design.Criteria, o study.Options) (study.Safety, error) {
-	s, err := study.SafetyScenarios(r, c, o)
+func Simulate(p Project, plan design.Plan, c design.Criteria, o study.Options) (study.Safety, error) {
+	s, err := study.PlanSafety(plan.Results(), c, o)
 	if err != nil {
 		return s, err
 	}
-	AddFirefighterEvacuation(&s, p, r)
+	AddFirefighterEvacuation(&s, p, plan)
 	return s, nil
 }
 
 // AddFirefighterEvacuation fills the firefighter evacuation scenario. It
 // depends on the code and the fire service cars, so it is computed apart
-// from the design-only scenarios (which the server caches).
-func AddFirefighterEvacuation(s *study.Safety, p Project, r design.Result) {
-	k := FirefighterCars(p, r.Cars)
+// from the design-only scenarios (which the server caches). In a zoned
+// building firefighters take the cars of the zone with the fire; the
+// slowest case is used.
+func AddFirefighterEvacuation(s *study.Safety, p Project, plan design.Plan) {
+	k := FirefighterCars(p, LargestGroup(plan))
 	s.FirefighterCars = k
 	if k == 0 {
 		s.EvacuationFirefighters = s.Evacuation // no group car is taken
 		return
 	}
-	s.EvacuationFirefighters = study.EvacuateReserving(r, k)
+	s.EvacuationFirefighters = study.EvacuatePlanReserving(plan.Results(), k)
+}
+
+// LargestGroup returns the most cars in any zone.
+func LargestGroup(plan design.Plan) int {
+	n := 0
+	for _, z := range plan.Zones {
+		n = max(n, z.Cars)
+	}
+	return n
 }
 
 // Project is what the architect provides beyond the sizing inputs.
@@ -272,27 +283,98 @@ func (p Project) Validate() error {
 }
 
 // BuildFacts gathers the facts rules read from the design, the safety
-// simulations and the architect's declarations.
-func BuildFacts(p Project, r design.Result, c design.Criteria, s study.Safety) Facts {
+// simulations and the architect's declarations. In a zoned building each
+// fact takes the zone that is worst for the rules reading it, so a rule
+// passes only if every zone does (ADR-0011).
+func BuildFacts(p Project, plan design.Plan, c design.Criteria, s study.Safety) Facts {
 	f := Facts{Values: map[string]float64{}, Assumed: map[string]bool{}}
 	set := func(name string, v float64) { f.Values[name] = v }
+	// from names the zone a worst-case fact comes from, in a zoned building.
+	zones := plan.Results()
+	// differ reports whether the zones differ in v; a fact shared by every
+	// zone names none.
+	differ := func(v func(design.Result) float64) bool {
+		for _, r := range zones {
+			if v(r) != v(zones[0]) {
+				return true
+			}
+		}
+		return false
+	}
+	loadsDiffer := differ(func(r design.Result) float64 { return float64(r.RatedLoadKg) })
+	carsDiffer := differ(func(r design.Result) float64 { return float64(r.Cars) })
+	from := func(zone int, names ...string) {
+		if !plan.Zoned() {
+			return
+		}
+		if f.Zone == nil {
+			f.Zone = map[string]string{}
+		}
+		for _, n := range names {
+			f.Zone[n] = plan.Zones[zone].Name
+		}
+	}
+	high := zones[len(zones)-1]
+	top := high.Floors
 
-	set("floors", float64(r.Floors))
+	set("floors", float64(top))
 	// Assumes the fire service access level is the main lobby (floor 1).
-	set("topFloorHeightM", float64(r.Floors-1)*r.FloorHeight)
-	set("cars", float64(r.Cars))
-	set("ratedLoadKg", float64(r.RatedLoadKg))
-	set("intervalS", r.Interval)
-	set("hc5Pct", r.HC5Percent)
+	set("topFloorHeightM", float64(top-1)*high.FloorHeight)
 	set("targetIntervalS", c.MaxInterval)
 	set("targetHC5Pct", c.MinHC5Percent)
 
-	car, assumed := fillSize(p.Car, r.RatedLoadKg)
+	// Capacity and layout: the worst zone. One entered car size applies to
+	// every zone; blank sizes are typical for each zone's rated load.
+	cars, total, minCars, smallest := 0, 0, math.MaxInt, math.MaxInt
+	interval, hc5, areaRatio := 0.0, math.Inf(1), -1.0
+	var car CarSize
+	var assumed []string
+	for i, r := range zones {
+		total += r.Cars
+		if r.Cars > cars {
+			cars = r.Cars
+			if carsDiffer {
+				from(i, "cars")
+			}
+		}
+		if r.Cars < minCars {
+			minCars = r.Cars
+			if carsDiffer {
+				from(i, "fireCarCount")
+			}
+		}
+		if r.Interval > interval {
+			interval = r.Interval
+			from(i, "intervalS")
+		}
+		if r.HC5Percent < hc5 {
+			hc5 = r.HC5Percent
+			from(i, "hc5Pct")
+		}
+		size, as := fillSize(p.Car, r.RatedLoadKg)
+		if r.RatedLoadKg < smallest { // the smallest car is the hardest to make accessible
+			smallest, car, assumed = r.RatedLoadKg, size, as
+			if loadsDiffer {
+				from(i, "ratedLoadKg", "carWidthMm", "carDepthMm", "doorWidthMm")
+			}
+		}
+		limit := MaxCarAreaM2(p.Code, r.RatedLoadKg)
+		if area := float64(size.WidthMm*size.DepthMm) / 1e6; area/limit > areaRatio {
+			areaRatio = area / limit
+			set("carAreaM2", area)
+			set("carAreaMaxM2", limit)
+			if loadsDiffer {
+				from(i, "carAreaM2", "carAreaMaxM2")
+			}
+		}
+	}
+	set("cars", float64(cars))
+	set("ratedLoadKg", float64(smallest))
+	set("intervalS", interval)
+	set("hc5Pct", hc5)
 	set("carWidthMm", float64(car.WidthMm))
 	set("carDepthMm", float64(car.DepthMm))
 	set("doorWidthMm", float64(car.DoorMm))
-	set("carAreaM2", float64(car.WidthMm*car.DepthMm)/1e6)
-	set("carAreaMaxM2", MaxCarAreaM2(p.Code, r.RatedLoadKg))
 	for _, name := range assumed {
 		f.Assumed[map[string]string{"width": "carWidthMm", "depth": "carDepthMm", "door": "doorWidthMm"}[name]] = true
 		if name == "width" {
@@ -300,7 +382,10 @@ func BuildFacts(p Project, r design.Result, c design.Criteria, s study.Safety) F
 		}
 	}
 
-	fireLoad, fireSpeed, fireSize, fireAssumed := r.RatedLoadKg, r.Speed, car, assumed
+	// Fire service cars: the separate ones, or else the group's (when
+	// zoned, the smallest car, and the high-rise zone's speed for the run
+	// to the top).
+	fireLoad, fireSpeed, fireSize, fireAssumed := smallest, high.Speed, car, assumed
 	if fc := p.FireServiceCar; fc != nil {
 		fireLoad = fc.RatedLoadKg
 		if fc.Speed > 0 {
@@ -327,17 +412,25 @@ func BuildFacts(p Project, r design.Result, c design.Criteria, s study.Safety) F
 		}
 	}
 	// IBC §3007.1: two fire service access elevators, or every elevator if
-	// fewer. With separate fire service cars their count is what's provided;
-	// otherwise every group car is a candidate (the load rule checks them).
-	set("fireCarCount", float64(r.Cars))
+	// fewer. With separate fire service cars their count is what's
+	// provided; a zoned group's cars serve only their zone, so each zone
+	// counts its own (the fewest is what is provided).
+	set("fireCarCount", float64(minCars))
 	if p.FireServiceCar != nil {
 		set("fireCarCount", float64(p.FireServiceCar.Cars()))
+		delete(f.Zone, "fireCarCount")
 	}
-	set("fireCarsRequired", float64(min(2, r.Cars+p.FireServiceCar.Cars())))
+	set("fireCarsRequired", float64(min(2, total+p.FireServiceCar.Cars())))
 
 	// IBC §3002.4 asks for any one car that takes a stretcher: the car with
 	// the longest interior.
-	strLong, strShort, strAssumed := max(car.WidthMm, car.DepthMm), min(car.WidthMm, car.DepthMm), len(assumed) > 0
+	strLong, strShort, strAssumed := 0, 0, false
+	for _, r := range zones {
+		size, as := fillSize(p.Car, r.RatedLoadKg)
+		if l := max(size.WidthMm, size.DepthMm); l > strLong {
+			strLong, strShort, strAssumed = l, min(size.WidthMm, size.DepthMm), len(as) > 0
+		}
+	}
 	if fl := max(fireSize.WidthMm, fireSize.DepthMm); p.FireServiceCar != nil && fl > strLong {
 		strLong, strShort, strAssumed = fl, min(fireSize.WidthMm, fireSize.DepthMm), len(fireAssumed) > 0
 	}
@@ -347,19 +440,34 @@ func BuildFacts(p Project, r design.Result, c design.Criteria, s study.Safety) F
 		f.Assumed["stretcherLongSideMm"], f.Assumed["stretcherShortSideMm"] = true, true
 	}
 
-	// IBC §3002.2: four or more cars need at least two hoistways, with at
-	// most four cars in any one.
-	set("carsPerHoistwayAllowed", float64(min(4, max(1, r.Cars-1))))
+	// IBC §3002.2: four or more cars serving the same floors need at least
+	// two hoistways, with at most four cars in any one. With zones, the
+	// strictest zone of four or more sets the limit.
+	allowed := 4
+	for i, r := range zones {
+		if r.Cars >= 4 && r.Cars-1 < allowed {
+			allowed = r.Cars - 1
+			if carsDiffer {
+				from(i, "carsPerHoistwayAllowed")
+			}
+		}
+	}
+	set("carsPerHoistwayAllowed", float64(allowed))
 
-	rise := float64(r.Floors-1) * r.FloorHeight
-	limits := sim.MotionLimits{MaxSpeed: fireSpeed, MaxAccel: r.MaxAccel, MaxJerk: r.MaxJerk}
-	set("fireCarTravelS", r.StartDelay+sim.PlanTrip(rise, limits).Duration)
+	rise := float64(top-1) * high.FloorHeight
+	limits := sim.MotionLimits{MaxSpeed: fireSpeed, MaxAccel: high.MaxAccel, MaxJerk: high.MaxJerk}
+	set("fireCarTravelS", high.StartDelay+sim.PlanTrip(rise, limits).Duration)
 
 	if out := s.OneCarOut; out.Requirement != nil {
 		set("oneCarOutIntervalS", out.Requirement.Interval.Mean)
 		set("oneCarOutDeliveredPct", out.DeliveredPercent)
 	} else if out.CarsInService == 0 && !out.Pass {
 		set("oneCarOutDeliveredPct", 0)
+	}
+	for i, z := range plan.Zones {
+		if s.OneCarOut.Zone != "" && z.Name == s.OneCarOut.Zone {
+			from(i, "oneCarOutIntervalS", "oneCarOutDeliveredPct")
+		}
 	}
 	if ev := s.Evacuation; ev.People > 0 {
 		set("evacuationMin", ev.Minutes100) // the time limit if it never finished
@@ -393,16 +501,16 @@ func fillSize(c CarSize, ratedLoadKg int) (CarSize, []string) {
 // Assessment is everything the architect needs to judge one design: its
 // sizing, safety simulations and the code checklist.
 type Assessment struct {
-	Design    design.Candidate `json:"design"`
-	Criteria  design.Criteria  `json:"criteria"`
-	Project   Project          `json:"project"`
-	Safety    study.Safety     `json:"safety"`
-	Facts     Facts            `json:"facts"`
-	Checklist Checklist        `json:"checklist"`
+	Design    design.Plan     `json:"design"`
+	Criteria  design.Criteria `json:"criteria"`
+	Project   Project         `json:"project"`
+	Safety    study.Safety    `json:"safety"`
+	Facts     Facts           `json:"facts"`
+	Checklist Checklist       `json:"checklist"`
 }
 
 // Assess builds the facts for a design and evaluates the project's code.
-func Assess(p Project, d design.Candidate, c design.Criteria, s study.Safety) (Assessment, error) {
+func Assess(p Project, d design.Plan, c design.Criteria, s study.Safety) (Assessment, error) {
 	if err := p.Validate(); err != nil {
 		return Assessment{}, err
 	}
@@ -410,7 +518,7 @@ func Assess(p Project, d design.Candidate, c design.Criteria, s study.Safety) (A
 	if err != nil {
 		return Assessment{}, err
 	}
-	f := BuildFacts(p, d.Result, c, s)
+	f := BuildFacts(p, d, c, s)
 	return Assessment{
 		Design: d, Criteria: c, Project: p, Safety: s, Facts: f,
 		Checklist: Evaluate(set, f),

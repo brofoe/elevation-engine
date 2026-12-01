@@ -29,13 +29,23 @@ type clientMsg struct {
 
 // started describes the building being simulated; sent once per start.
 type started struct {
-	Type        string  `json:"type"` // "started"
-	Mode        string  `json:"mode"`
-	Seed        uint64  `json:"seed"`
-	Floors      int     `json:"floors"`
-	FloorHeight float64 `json:"floorHeight"`
-	Cars        int     `json:"cars"`
-	Capacity    int     `json:"capacity"`
+	Type        string     `json:"type"` // "started"
+	Mode        string     `json:"mode"`
+	Seed        uint64     `json:"seed"`
+	Floors      int        `json:"floors"`
+	FloorHeight float64    `json:"floorHeight"`
+	Cars        int        `json:"cars"` // in all zones
+	Zones       []zoneInfo `json:"zones"`
+}
+
+// zoneInfo describes one zone's group (the single group has no name).
+// Cars are numbered across the zones from the lowest.
+type zoneInfo struct {
+	Name     string `json:"name"`
+	Cars     int    `json:"cars"`
+	Capacity int    `json:"capacity"`
+	Lowest   int    `json:"lowest"` // lowest floor served above the lobby
+	Top      int    `json:"top"`
 }
 
 // frame is the state of the run, sent about 30 times a second while it
@@ -55,7 +65,8 @@ type frame struct {
 }
 
 type carFrame struct {
-	ID           int     `json:"id"`
+	ID           int     `json:"id"`       // across all zones
+	Zone         int     `json:"zone"`     // index into started.zones
 	Position     float64 `json:"position"` // m above the lobby
 	Floor        int     `json:"floor"`
 	Target       int     `json:"target"`
@@ -166,11 +177,14 @@ func (ses *session) handle(m clientMsg) (out []any, errText string) {
 			return nil, err.Error()
 		}
 		ses.player, ses.playing, ses.carry, ses.nActions = p, true, 0, -1
-		c := p.Sim.Config
-		out = append(out, started{
-			Type: "started", Mode: p.Mode, Seed: c.Seed, Floors: c.Floors,
-			FloorHeight: c.FloorHeight, Cars: c.Cars, Capacity: c.CarCapacity,
-		})
+		st := started{Type: "started", Mode: p.Mode, Seed: m.Project.Run.Seed, Cars: p.Cars()}
+		for i, g := range p.Groups {
+			c := g.Config
+			st.Floors, st.FloorHeight = max(st.Floors, c.Floors), c.FloorHeight
+			st.Zones = append(st.Zones, zoneInfo{Name: p.Names[i], Cars: c.Cars, Capacity: c.CarCapacity,
+				Lowest: max(2, c.LowestServed), Top: c.Floors})
+		}
+		out = append(out, st)
 	case "play":
 		ses.playing = ses.player != nil && !ses.player.Finished()
 	case "pause":
@@ -228,22 +242,24 @@ func (ses *session) advance(dt float64) (frame, bool) {
 
 func (ses *session) frame(withMetrics bool) frame {
 	p := ses.player
-	s := p.Sim
+	tick := p.Tick()
 	f := frame{
-		Type: "frame", Tick: s.Tick, Seconds: float64(s.Tick) * sim.TickSeconds,
-		Playing: ses.playing, Speed: ses.speed, Finished: p.Finished(), Recall: s.RecallFloor(),
+		Type: "frame", Tick: tick, Seconds: float64(tick) * sim.TickSeconds,
+		Playing: ses.playing, Speed: ses.speed, Finished: p.Finished(), Recall: p.RecallFloor(),
 	}
-	for i := range s.Cars {
-		c := &s.Cars[i]
+	floors := 0
+	for i := range p.Cars() {
+		c, zone, s := p.Car(i)
+		floors = max(floors, s.Building.Floors)
 		f.Cars = append(f.Cars, carFrame{
-			ID: c.ID, Position: c.Position, Floor: c.Floor, Target: c.Target, State: c.State.String(),
+			ID: i, Zone: zone, Position: c.Position, Floor: c.Floor, Target: c.Target, State: c.State.String(),
 			Direction: int(c.Direction), Doors: c.DoorFraction(s.Config), Load: len(c.Riders),
 			OutOfService: c.OutOfService, Stuck: c.State == sim.Halted, Armed: c.StickArmed, Recalled: c.Recalled,
 		})
 	}
-	f.Waiting = make([][2]int, s.Building.Floors)
-	for fl := 1; fl <= s.Building.Floors; fl++ {
-		up, down := s.WaitingAt(fl)
+	f.Waiting = make([][2]int, floors)
+	for fl := 1; fl <= floors; fl++ {
+		up, down := p.WaitingAt(fl)
 		f.Waiting[fl-1] = [2]int{up, down}
 	}
 	if withMetrics {

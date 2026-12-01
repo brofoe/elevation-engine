@@ -71,8 +71,16 @@ func TestSizeReportGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			var zr *design.ZoneRecommendation
+			if rec.Best == nil {
+				z, err := design.RecommendZones(in, design.OfficeCriteria(), design.DefaultSearchSpace(), design.MaxZones)
+				if err != nil {
+					t.Fatal(err)
+				}
+				zr = &z
+			}
 			var buf bytes.Buffer
-			printRecommendation(&buf, in, rec)
+			printRecommendation(&buf, in, rec, zr)
 			checkGolden(t, tc.name, buf.Bytes())
 		})
 	}

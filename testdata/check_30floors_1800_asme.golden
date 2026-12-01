@@ -1,19 +1,27 @@
-Design: 8 cars x 1600 kg (21 persons) at 6.0 m/s (does NOT meet the capacity targets)
+Design: 2 zones, 10 cars (recommended)
+  Low-rise, lobby and floors 2-16: 5 cars x 1000 kg (13 persons) at 2.5 m/s; interval 26.3 s, capacity 12.8%
+  High-rise, lobby and floors 17-30: 5 cars x 1000 kg (13 persons) at 5.0 m/s; interval 28.6 s, capacity 12.5%
 Building: 30 floors, 1800 people, top floor 101.5 m above the lobby.
 
 SAFETY SCENARIOS (simulated)
-  One car out of service (7 cars left, target demand): FAIL
-    interval 34.4 ± 1.5 s (target 30 s), carries 80% of demand, avg wait 160.5 s
-    - interval 34.4 s exceeds 30 s
-    - carries 173 of the 216 people arriving per 5 minutes; the lobby queue grows
+  One car out of service, low-rise zone (4 cars left, target demand): FAIL
+    interval 38.7 ± 2.2 s (target 30 s), carries 88% of demand, avg wait 120.2 s
+    - interval 38.7 s exceeds 30 s
+    - carries 99 of the 112 people arriving per 5 minutes; the lobby queue grows
+  One car out of service, high-rise zone (4 cars left, target demand): FAIL
+    interval 42.4 ± 1.5 s (target 30 s), carries 87% of demand, avg wait 123.8 s
+    - interval 42.4 s exceeds 30 s
+    - carries 91 of the 104 people arriving per 5 minutes; the lobby queue grows
   Phase I fire recall to floor 1, alarm after 5 min of up-peak:
-    all cars recalled in 36.8 ± 1.2 s (worst 38.5 s); 59.5 riders returned, 32.8 people left at landings for the stairs
-  Evacuation by elevator, 1800 people, 8 cars, everyone ready at once:
-    upper floors first (judged): top floor out in 1.7 min, 50% in 9.9, 90% in 15.8, everyone in 17.1 min; longest wait 16.5 min
-    collective control (comparison): top floor out in 18.2 min, 50% in 7.9, 90% in 14.9, everyone in 18.2 min; longest wait 17.3 min
+    all cars recalled in 36.8 ± 0.7 s (worst 37.4 s); 53.2 riders returned, 14.0 people left at landings for the stairs
+  Evacuation by elevator, 1800 people, 10 cars, everyone ready at once:
+    upper floors first (judged): top floor out in 1.7 min, 50% in 10.4, 90% in 17.1, everyone in 20.0 min; longest wait 19.4 min
+    collective control (comparison): top floor out in 20.3 min, 50% in 8.6, 90% in 16.4, everyone in 20.3 min; longest wait 19.6 min
+    Low-rise zone alone: 930 people, 5 cars, everyone out in 17.3 min
+    High-rise zone alone: 870 people, 5 cars, everyone out in 20.0 min
 
 COMPLIANCE CHECKLIST: ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction)
-3 fail, 2 advisory warnings, 5 need input, 9 pass, 1 not applicable. All clauses UNVERIFIED.
+5 fail, 3 advisory warnings, 5 need input, 6 pass, 1 not applicable. All clauses UNVERIFIED.
 
 FAIL  Fire service access elevators: Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, at least two elevators (or every elevator, if fewer) are fire service access elevators.
       [IBC 2021 §3007.1, UNVERIFIED]
@@ -25,20 +33,37 @@ FAIL  Hoistway and lobbies: In a high-rise, elevator hoistway openings are prote
       Hoistway openings protected (enclosed lobby, extra rated doors or pressurization): no.
       Fix: Choose a hoistway protection method (enclosed elevator lobbies, additional smoke-tight doors, or pressurization) and show it on the plans.
 
-FAIL  Capacity: At morning up-peak the group meets the interval and 5-minute handling capacity targets.
-      [Design guidance: CIBSE Guide D (not a code requirement), UNVERIFIED]
-      5-minute handling capacity is 10.9 %; needs at least 12 %.
-      Fix: Use the recommended design from `size`, or add cars, larger cars or faster cars; above about 8 cars, split the building into zones.
+FAIL  Accessibility: Accessible passenger cars are at least 68 × 51 in (1,727 × 1,295 mm) inside for a side door (Table 407.4.1 also allows 80 × 51 in with a centered door, or 54 × 80 in / 60 × 60 in with other doors).
+      [ICC A117.1-2017 §407.4.1; 2010 ADA Standards §407.4.1, UNVERIFIED]
+      Car interior width is 1600 mm; needs at least 1727 mm.
+      Assumed, not entered: car interior depth; car interior width.
+      Fix: Use a larger car (about 1,250 kg / 2,000 × 1,400 mm meets the side-door size) or enter the actual car size if it differs from the typical size assumed.
+
+FAIL  Accessibility: Car and hoistway doors give at least 36 in (915 mm) clear width.
+      [ICC A117.1-2017 §407.3.6, UNVERIFIED]
+      Car door clear width is 900 mm; needs at least 915 mm.
+      Assumed, not entered: car door clear width.
+      Fix: Specify doors with at least 915 mm (36 in) clear opening.
+
+FAIL  Occupant evacuation: Everyone above the lobby can be evacuated by elevator within the time the fire strategy allows. Codes set no single limit; the target comes from the fire engineer.
+      [Fire strategy: IBC 2021 §3008 and CEN/TS 81-76 permit evacuation by lift but set no time, UNVERIFIED]
+      Simulated time to evacuate everyone by elevator (upper floors first) is 20 min; needs at most 20 min.
+      Fix: Add cars or speed, evacuate in phases (the fire floor and the floors above first), or have the lower floors use the stairs.
 
 WARN  Redundancy: With one car out of service (maintenance or breakdown), the remaining cars still carry the target demand.
       [Design guidance: good practice for high-rise groups (not a code requirement), UNVERIFIED]
-      Share of the target demand carried with one car out of service is 79.9 %; needs at least 98 %.
+      Share of the target demand carried with one car out of service (High-rise zone) is 87.3 %; needs at least 98 %.
       Fix: Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours.
 
 WARN  Redundancy: With one car out of service, the interval stays within the target.
       [Design guidance: good practice for high-rise groups (not a code requirement), UNVERIFIED]
-      Simulated interval with one car out of service is 34.4 s; needs at most 30 s.
+      Simulated interval with one car out of service (High-rise zone) is 42.4 s; needs at most 30 s.
       Fix: Add a car or increase speed if waits with one car out are not acceptable to the owner.
+
+WARN  Occupant evacuation: Evacuation by elevator still meets the target while firefighters use the fire service cars, assuming they take them from the start.
+      [Fire strategy: conservative case; firefighters take the fire service elevators (IBC 2021 §3007, EN 81-72) and they are then unavailable to occupants, UNVERIFIED]
+      Simulated time to evacuate everyone by elevator with the fire service cars in firefighter use is 20 min; needs at most 20 min.
+      Fix: Provide separate fire service cars outside the passenger group, add a car, or agree with the fire engineer how long elevator evacuation continues before firefighters arrive.
 
 INPUT Fire service access elevators: Each fire service access elevator opens into an enclosed lobby of at least 150 sq ft (13.9 m²), at least 8 ft (2.44 m) in every direction, with direct access to an exit stair.
       [IBC 2021 §3007.6, UNVERIFIED]
@@ -83,26 +108,12 @@ pass  Stretcher car: A building of four or more stories needs at least one eleva
 
 pass  Car size and load: The car's floor area is no more than the code allows for its rated load, so a car full of people cannot be overloaded (A17.1 Table 2.16.1.1).
       [ASME A17.1-2019 §2.16.1, UNVERIFIED]
-      Car floor area is 3.4 m² (at most 3.6 m²); fire service car floor area is 3.4 m² (at most 3.6 m²).
+      Car floor area is 2.2 m² (at most 2.4 m²); fire service car floor area is 3.4 m² (at most 3.6 m²).
       Assumed, not entered: car floor area.
 
-pass  Accessibility: Accessible passenger cars are at least 68 × 51 in (1,727 × 1,295 mm) inside for a side door (Table 407.4.1 also allows 80 × 51 in with a centered door, or 54 × 80 in / 60 × 60 in with other doors).
-      [ICC A117.1-2017 §407.4.1; 2010 ADA Standards §407.4.1, UNVERIFIED]
-      Car interior width is 2100 mm (at least 1727 mm); car interior depth is 1600 mm (at least 1295 mm).
-      Assumed, not entered: car interior depth; car interior width.
-
-pass  Accessibility: Car and hoistway doors give at least 36 in (915 mm) clear width.
-      [ICC A117.1-2017 §407.3.6, UNVERIFIED]
-      Car door clear width is 1100 mm (at least 915 mm).
-      Assumed, not entered: car door clear width.
-
-pass  Occupant evacuation: Everyone above the lobby can be evacuated by elevator within the time the fire strategy allows. Codes set no single limit; the target comes from the fire engineer.
-      [Fire strategy: IBC 2021 §3008 and CEN/TS 81-76 permit evacuation by lift but set no time, UNVERIFIED]
-      Simulated time to evacuate everyone by elevator (upper floors first) is 17.1 min (at most 20 min).
-
-pass  Occupant evacuation: Evacuation by elevator still meets the target while firefighters use the fire service cars, assuming they take them from the start.
-      [Fire strategy: conservative case; firefighters take the fire service elevators (IBC 2021 §3007, EN 81-72) and they are then unavailable to occupants, UNVERIFIED]
-      Simulated time to evacuate everyone by elevator with the fire service cars in firefighter use is 17.1 min (at most 20 min).
+pass  Capacity: At morning up-peak the group meets the interval and 5-minute handling capacity targets.
+      [Design guidance: CIBSE Guide D (not a code requirement), UNVERIFIED]
+      Up-peak interval (High-rise zone) is 28.6 s (at most 30 s); 5-minute handling capacity (High-rise zone) is 12.5 % (at least 12 %).
 
 n/a   Occupant evacuation: A building more than 420 ft (128 m) tall needs an additional exit stairway or occupant evacuation elevators.
       [IBC 2021 §403.5.2, §403.6.2, §3008, UNVERIFIED]

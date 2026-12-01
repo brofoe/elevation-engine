@@ -50,28 +50,53 @@
 
   <h2>Building and design</h2>
   <table>
-    <tr><td>Floors (including the lobby)</td><td class="n">{{.Design.Floors}}</td><td>Floor height</td><td class="n">{{.Floor}}</td></tr>
-    <tr><td>Population above the lobby</td><td class="n">{{.Design.Population}}</td><td>Top floor above the lobby</td><td class="n">{{.Top}}</td></tr>
-    <tr><td>Cars</td><td class="n">{{.Design.Cars}}</td><td>Rated load</td><td class="n">{{.Load}} ({{.Design.Persons}} persons)</td></tr>
+    <tr><td>Floors (including the lobby)</td><td class="n">{{.Project.Building.Floors}}</td><td>Floor height</td><td class="n">{{.Floor}}</td></tr>
+    <tr><td>Population above the lobby</td><td class="n">{{.Project.Building.Population}}</td><td>Top floor above the lobby</td><td class="n">{{.Top}}</td></tr>
+    {{- if .Zones}}
+    <tr><td>Zones</td><td class="n">{{len .Zones}}</td><td>Cars in all zones</td><td class="n">{{.Design.Cars}}</td></tr>
+  </table>
+  <table>
+    <tr><th>Zone</th><th>Floors served</th><th class="n">People</th><th class="n">Cars</th><th class="n">Rated load</th><th class="n">Speed</th><th class="n">Express run</th></tr>
+    {{- range .Zones}}
+    <tr><td>{{.Name}}</td><td>lobby and {{.First}}–{{.Floors}}</td><td class="n">{{.Population}}</td><td class="n">{{.Cars}}</td><td class="n">{{.Load}} ({{.Persons}} persons)</td><td class="n">{{.Speed}}</td><td class="n">{{if .Express}}{{.Express}}{{else}}–{{end}}</td></tr>
+    {{- end}}
+  </table>
+
+  <h2>Capacity: formula and simulation, by zone</h2>
+  <table>
+    <tr><th>Zone</th><th class="n">Interval, formula</th><th class="n">Simulated</th><th class="n">Capacity, formula</th><th class="n">Simulated carried</th><th class="n">Result</th></tr>
+    {{- range .Zones}}
+    <tr><td>{{.Name}}</td><td class="n">{{s .Interval}} s</td><td class="n">{{s .Sim.Requirement.Interval.Mean}} ± {{s .Sim.Requirement.Interval.CI95}} s</td><td class="n">{{pct .HC5Percent}}%</td><td class="n">{{s .Sim.Requirement.HC5.Mean}} of {{s .Sim.Requirement.ArrivalsPer5m}} per 5 min</td><td class="n"><span class="st {{if and .Pass .Sim.Pass}}pass{{else}}fail{{end}}">{{if and .Pass .Sim.Pass}}Pass{{else}}Fail{{end}}</span></td></tr>
+    {{- end}}
+  </table>
+  <p class="note">Targets: interval at most {{s .Project.Criteria.MaxInterval}} s and at least {{pct .Project.Criteria.MinHC5Percent}}% of each zone's people per 5 min.</p>
+    {{- else}}
+    <tr><td>Cars</td><td class="n">{{.D.Cars}}</td><td>Rated load</td><td class="n">{{.Load}} ({{.D.Persons}} persons)</td></tr>
     <tr><td>Rated speed</td><td class="n">{{.Speed}}</td><td></td><td></td></tr>
   </table>
 
   <h2>Capacity: formula and simulation</h2>
   <table>
     <tr><th></th><th>Target</th><th class="n">Formula (CIBSE Guide D)</th><th class="n">Simulated at target demand</th></tr>
-    <tr><td>Interval</td><td>at most {{s .Project.Criteria.MaxInterval}} s</td><td class="n">{{s .Design.Interval}} s</td><td class="n">{{s .Simulation.Requirement.Interval.Mean}} ± {{s .Simulation.Requirement.Interval.CI95}} s</td></tr>
-    <tr><td>Handling capacity</td><td>at least {{pct .Project.Criteria.MinHC5Percent}}% per 5 min</td><td class="n">{{pct .Design.HC5Percent}}%</td><td class="n">carries {{s .Simulation.Requirement.HC5.Mean}} of {{s .Simulation.Requirement.ArrivalsPer5m}} per 5 min</td></tr>
-    <tr><td>Average wait</td><td></td><td class="n">{{s .Design.AWT}} s</td><td class="n">{{s .Simulation.Requirement.AvgWait.Mean}} s</td></tr>
-    <tr><td>95th percentile wait</td><td></td><td class="n"></td><td class="n">{{s .Simulation.Requirement.P95Wait.Mean}} s</td></tr>
-    <tr><td>Result</td><td></td><td class="n"><span class="st {{if .Design.Pass}}pass{{else}}fail{{end}}">{{if .Design.Pass}}Pass{{else}}Fail{{end}}</span></td><td class="n"><span class="st {{if .Simulation.Pass}}pass{{else}}fail{{end}}">{{if .Simulation.Pass}}Pass{{else}}Fail{{end}}</span></td></tr>
+    <tr><td>Interval</td><td>at most {{s .Project.Criteria.MaxInterval}} s</td><td class="n">{{s .D.Interval}} s</td><td class="n">{{s .Sim.Requirement.Interval.Mean}} ± {{s .Sim.Requirement.Interval.CI95}} s</td></tr>
+    <tr><td>Handling capacity</td><td>at least {{pct .Project.Criteria.MinHC5Percent}}% per 5 min</td><td class="n">{{pct .D.HC5Percent}}%</td><td class="n">carries {{s .Sim.Requirement.HC5.Mean}} of {{s .Sim.Requirement.ArrivalsPer5m}} per 5 min</td></tr>
+    <tr><td>Average wait</td><td></td><td class="n">{{s .D.AWT}} s</td><td class="n">{{s .Sim.Requirement.AvgWait.Mean}} s</td></tr>
+    <tr><td>95th percentile wait</td><td></td><td class="n"></td><td class="n">{{s .Sim.Requirement.P95Wait.Mean}} s</td></tr>
+    <tr><td>Result</td><td></td><td class="n"><span class="st {{if .D.Pass}}pass{{else}}fail{{end}}">{{if .D.Pass}}Pass{{else}}Fail{{end}}</span></td><td class="n"><span class="st {{if .Sim.Pass}}pass{{else}}fail{{end}}">{{if .Sim.Pass}}Pass{{else}}Fail{{end}}</span></td></tr>
   </table>
+    {{- end}}
   <p class="note">Simulation: {{.Options.Seeds}} runs × {{.Options.Minutes}} min of morning up-peak; ± is a 95% confidence interval.</p>
 
   <h2>Safety scenarios (simulated)</h2>
   <table>
-    {{with .Safety.OneCarOut}}<tr><td>One car out of service</td><td>{{if .Requirement}}{{.CarsInService}} cars left: interval {{s .Requirement.Interval.Mean}} s, carries {{pct .DeliveredPercent}}% of the target demand{{else}}{{range .Failures}}{{.}}{{end}}{{end}}</td><td class="n"><span class="st {{if .Pass}}pass{{else}}fail{{end}}">{{if .Pass}}Pass{{else}}Fail{{end}}</span></td></tr>{{end}}
+    {{if .Zones}}{{range .Zones}}{{with .OneCarOut}}
+    <tr><td>One car out of service, {{.Zone}} zone</td><td>{{if .Requirement}}{{.CarsInService}} cars left: interval {{s .Requirement.Interval.Mean}} s, carries {{pct .DeliveredPercent}}% of the zone's target demand{{else}}{{range .Failures}}{{.}}{{end}}{{end}}</td><td class="n"><span class="st {{if .Pass}}pass{{else}}warn{{end}}">{{if .Pass}}Pass{{else}}Warn{{end}}</span></td></tr>{{end}}{{end}}
+    {{else}}{{with .Safety.OneCarOut}}<tr><td>One car out of service</td><td>{{if .Requirement}}{{.CarsInService}} cars left: interval {{s .Requirement.Interval.Mean}} s, carries {{pct .DeliveredPercent}}% of the target demand{{else}}{{range .Failures}}{{.}}{{end}}{{end}}</td><td class="n"><span class="st {{if .Pass}}pass{{else}}fail{{end}}">{{if .Pass}}Pass{{else}}Fail{{end}}</span></td></tr>{{end}}{{end}}
     {{with .Safety.FireRecall}}<tr><td>Phase I fire recall</td><td>All cars at the lobby with doors open in {{s .AllRecalled.Mean}} s on average (worst {{s .WorstRecalled}} s); {{s .LeftWaiting.Mean}} people left at landings use the stairs.</td><td class="n">{{if .Complete}}Measured{{else}}<span class="st fail">Fail</span>{{end}}</td></tr>{{end}}
     {{range .Evacuations}}<tr><td>Evacuation: {{.Name}}</td><td>{{with .Ev}}{{.People}} people, {{.Cars}} cars: top floor out in {{min .TopFloor}} min, half in {{min .Minutes50}}, 90% in {{min .Minutes90}}, everyone in {{min .Minutes100}} min{{end}}</td><td class="n">{{if .Ev.Complete}}Measured{{else}}<span class="st fail">Fail</span>{{end}}</td></tr>{{end}}
+    {{- range .Zones}}
+    <tr><td>Evacuation: {{.Name}} zone alone</td><td>{{with .Evac}}{{.People}} people, {{.Cars}} cars: everyone out in {{min .Minutes100}} min{{end}}</td><td class="n">{{if .Evac.Complete}}Measured{{else}}<span class="st fail">Fail</span>{{end}}</td></tr>
+    {{- end}}
   </table>
 
   <h2>Code checklist</h2>

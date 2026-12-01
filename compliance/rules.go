@@ -121,6 +121,17 @@ const Disclaimer = "Screening aid only, not a compliance certification. Clause r
 type Facts struct {
 	Values  map[string]float64 `json:"values"`
 	Assumed map[string]bool    `json:"assumed,omitempty"` // defaulted rather than entered
+	// Zone names the zone a fact was taken from, in a zoned building where
+	// the fact is the worst zone's (ADR-0011).
+	Zone map[string]string `json:"zone,omitempty"`
+}
+
+// label is a fact's label, naming its zone when it has one.
+func (f Facts) label(name string) string {
+	if z := f.Zone[name]; z != "" {
+		return Catalog[name].Label + " (" + z + " zone)"
+	}
+	return Catalog[name].Label
 }
 
 // LoadRules returns the rules for code, followed by the design-guidance
@@ -325,9 +336,9 @@ func describe(r condResult, f Facts, withLimit bool) string {
 	info := Catalog[r.cond.Fact]
 	v := f.Values[r.cond.Fact]
 	if info.YesNo {
-		return fmt.Sprintf("%s: %s", info.Label, yesNo(v))
+		return fmt.Sprintf("%s: %s", f.label(r.cond.Fact), yesNo(v))
 	}
-	s := fmt.Sprintf("%s is %s", info.Label, withUnit(v, info.Unit))
+	s := fmt.Sprintf("%s is %s", f.label(r.cond.Fact), withUnit(v, info.Unit))
 	limit := r.cond.Value
 	if r.cond.ValueFact != "" {
 		limit = f.Values[r.cond.ValueFact]

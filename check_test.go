@@ -28,20 +28,16 @@ func TestCheckReportGolden(t *testing.T) {
 			in := design.DefaultInputs()
 			in.Floors, in.Population = tc.floors, tc.population
 			crit := design.OfficeCriteria()
-			rec, err := design.Recommend(in, crit, design.DefaultSearchSpace())
+			plan, err := chooseDesign(in, crit, design.DefaultSearchSpace(), false)
 			if err != nil {
 				t.Fatal(err)
-			}
-			chosen := rec.Best
-			if chosen == nil {
-				chosen = rec.Closest
 			}
 			o := study.Options{Seeds: 4, FirstSeed: 1, WarmupMinutes: 5, Minutes: 15, DrainMinutes: 15}
-			s, err := compliance.Simulate(tc.project, chosen.Result, crit, o)
+			s, err := compliance.Simulate(tc.project, plan, crit, o)
 			if err != nil {
 				t.Fatal(err)
 			}
-			a, err := compliance.Assess(tc.project, *chosen, crit, s)
+			a, err := compliance.Assess(tc.project, plan, crit, s)
 			if err != nil {
 				t.Fatal(err)
 			}

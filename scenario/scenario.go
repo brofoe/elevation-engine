@@ -38,11 +38,14 @@ type Building struct {
 	Population  int     `json:"population"`
 }
 
-// CarDesign is the elevator group being evaluated.
+// CarDesign is the elevator system being evaluated: one group, or zones.
 type CarDesign struct {
 	Cars        int     `json:"cars"`
 	RatedLoadKg int     `json:"ratedLoadKg"`
 	Speed       float64 `json:"speed"` // m/s
+	// Zones splits the building into zones, from the lowest (ADR-0011).
+	// When present it replaces Cars, RatedLoadKg and Speed.
+	Zones []design.Zone `json:"zones,omitempty"`
 }
 
 // Modes a run can use.
@@ -99,7 +102,8 @@ func Defaults() File {
 	}
 }
 
-// Inputs returns the sizing inputs for the file's building and design.
+// Inputs returns the sizing inputs for the file's building and its single
+// group design (ignoring any zones).
 func (f File) Inputs() design.Inputs {
 	in := design.DefaultInputs()
 	in.Floors, in.FloorHeight, in.Population = f.Building.Floors, f.Building.FloorHeight, f.Building.Population
@@ -107,24 +111,34 @@ func (f File) Inputs() design.Inputs {
 	return in
 }
 
-// Evaluate computes the analytical up-peak result for the file's design.
-func (f File) Evaluate() (design.Candidate, error) {
+// Zones returns the design as zones: the file's zones, or its single group
+// as one zone.
+func (f File) Zones() []design.Zone {
+	if len(f.Design.Zones) > 0 {
+		return f.Design.Zones
+	}
+	d := f.Design
+	return []design.Zone{{Top: f.Building.Floors, Cars: d.Cars, RatedLoadKg: d.RatedLoadKg, Speed: d.Speed}}
+}
+
+// Evaluate computes the analytical up-peak result for every zone of the
+// file's design.
+func (f File) Evaluate() (design.Plan, error) {
 	if f.Criteria.MaxInterval <= 0 || f.Criteria.MinHC5Percent <= 0 {
-		return design.Candidate{}, fmt.Errorf("targets must be positive")
+		return design.Plan{}, fmt.Errorf("targets must be positive")
 	}
-	r, err := design.UpPeak(f.Inputs())
-	if err != nil {
-		return design.Candidate{}, err
-	}
-	return design.Evaluate(r, f.Criteria), nil
+	return design.EvaluatePlan(f.Inputs(), f.Zones(), f.Criteria)
 }
 
 // MaxRunMinutes caps a live run so memory stays bounded.
 const MaxRunMinutes = 4 * 60
 
-// Player runs a file's simulation and records or replays its actions.
+// Player runs a file's simulation and records or replays its actions. A
+// zoned building runs one simulation per zone, stepped together; cars are
+// numbered across the zones from the lowest (ADR-0011).
 type Player struct {
-	Sim     *sim.Simulation
+	Groups  []*sim.Simulation // one per zone, lowest first
+	Names   []string          // zone names; "" for a single group
 	Mode    string
 	pending []Action // from the file, not yet applied, by tick
 	applied []Action // applied so far, in order
@@ -133,53 +147,106 @@ type Player struct {
 // NewPlayer builds the simulation for f. Actions in f.Run are replayed as
 // the simulation reaches their ticks.
 func NewPlayer(f File) (*Player, error) {
-	cand, err := f.Evaluate()
+	plan, err := f.Evaluate()
 	if err != nil {
 		return nil, err
 	}
-	cfg := study.SimConfig(cand.Result)
-	cfg.Seed = f.Run.Seed
 	p := &Player{Mode: f.Run.Mode}
-	switch f.Run.Mode {
-	case UpPeak, "":
+	if p.Mode == "" {
 		p.Mode = UpPeak
-		if p.Sim, err = sim.New(cfg); err != nil {
-			return nil, err
-		}
-		if f.Run.DemandPercent < 0 {
-			return nil, fmt.Errorf("demand must not be negative")
-		}
-		per5m := float64(f.Building.Population) * f.Criteria.MinHC5Percent / 100 * f.Run.DemandPercent / 100
-		if per5m > 0 {
-			if err := p.Sim.SetTraffic(sim.UpPeak{PerSecond: per5m / 300}); err != nil {
+	}
+	if f.Run.DemandPercent < 0 {
+		return nil, fmt.Errorf("demand must not be negative")
+	}
+	var d sim.Dispatcher
+	switch f.Run.Dispatch {
+	case EvacuationDispatch:
+		d = sim.Evacuation{}
+	case CollectiveDispatch, "":
+	default:
+		return nil, fmt.Errorf("unknown evacuation dispatch %q", f.Run.Dispatch)
+	}
+	cars := 0
+	for i, z := range plan.Zones {
+		cfg := study.SimConfig(z.Result)
+		cfg.Seed = f.Run.Seed + uint64(i) // zone 0 keeps the file's seed, so single groups replay as before
+		var s *sim.Simulation
+		switch p.Mode {
+		case UpPeak:
+			if s, err = sim.New(cfg); err != nil {
 				return nil, err
 			}
-		}
-	case Evacuation:
-		if p.Sim, err = study.EvacuationSim(cfg, f.Building.Population); err != nil {
-			return nil, err
-		}
-		switch f.Run.Dispatch {
-		case EvacuationDispatch:
-			p.Sim.Dispatcher = sim.Evacuation{}
-		case CollectiveDispatch, "":
+			per5m := float64(z.Population) * f.Criteria.MinHC5Percent / 100 * f.Run.DemandPercent / 100
+			if per5m > 0 {
+				if err := s.SetTraffic(sim.UpPeak{PerSecond: per5m / 300}); err != nil {
+					return nil, err
+				}
+			}
+		case Evacuation:
+			if s, err = study.EvacuationSim(cfg, z.Population); err != nil {
+				return nil, err
+			}
+			if d != nil {
+				s.Dispatcher = d
+			}
 		default:
-			return nil, fmt.Errorf("unknown evacuation dispatch %q", f.Run.Dispatch)
+			return nil, fmt.Errorf("unknown run mode %q", f.Run.Mode)
 		}
-	default:
-		return nil, fmt.Errorf("unknown run mode %q", f.Run.Mode)
+		p.Groups = append(p.Groups, s)
+		p.Names = append(p.Names, z.Name)
+		cars += cfg.Cars
 	}
 	for i, a := range f.Run.Actions {
 		if i > 0 && a.Tick < f.Run.Actions[i-1].Tick {
 			return nil, fmt.Errorf("actions must be in tick order")
 		}
-		if err := checkAction(a, cfg.Cars); err != nil {
+		if err := checkAction(a, cars); err != nil {
 			return nil, err
 		}
 	}
 	p.pending = append(p.pending, f.Run.Actions...)
 	p.applyDue()
 	return p, nil
+}
+
+// Tick returns the current tick (the same in every zone).
+func (p *Player) Tick() int { return p.Groups[0].Tick }
+
+// Cars returns the number of cars in all zones.
+func (p *Player) Cars() int {
+	n := 0
+	for _, s := range p.Groups {
+		n += len(s.Cars)
+	}
+	return n
+}
+
+// Car returns car i (numbered across the zones), its zone and its
+// simulation.
+func (p *Player) Car(i int) (car *sim.Car, zone int, s *sim.Simulation) {
+	for z, g := range p.Groups {
+		if i < len(g.Cars) {
+			return &g.Cars[i], z, g
+		}
+		i -= len(g.Cars)
+	}
+	return nil, -1, nil
+}
+
+// RecallFloor returns the recall level while Phase I recall is active,
+// else 0.
+func (p *Player) RecallFloor() int { return p.Groups[0].RecallFloor() }
+
+// WaitingAt returns how many passengers wait at floor to go up and down,
+// in all zones (at the lobby, each zone has its own queue).
+func (p *Player) WaitingAt(floor int) (up, down int) {
+	for _, s := range p.Groups {
+		if floor <= s.Building.Floors {
+			u, d := s.WaitingAt(floor)
+			up, down = up+u, down+d
+		}
+	}
+	return up, down
 }
 
 func checkAction(a Action, cars int) error {
@@ -197,11 +264,11 @@ func checkAction(a Action, cars int) error {
 
 // Do applies a what-if now and records it with the current tick.
 func (p *Player) Do(kind string, car int) error {
-	a := Action{Tick: p.Sim.Tick, Kind: kind, Car: car}
+	a := Action{Tick: p.Tick(), Kind: kind, Car: car}
 	if kind == Recall {
 		a.Car = 0
 	}
-	if err := checkAction(a, len(p.Sim.Cars)); err != nil {
+	if err := checkAction(a, p.Cars()); err != nil {
 		return err
 	}
 	if err := p.apply(a); err != nil {
@@ -212,17 +279,31 @@ func (p *Player) Do(kind string, car int) error {
 
 func (p *Player) apply(a Action) error {
 	var err error
+	if a.Kind == Recall {
+		if p.RecallFloor() != 0 {
+			return fmt.Errorf("recall to floor %d is already active", p.RecallFloor())
+		}
+		for _, s := range p.Groups { // every zone's cars return together
+			if err := s.StartRecall(1); err != nil {
+				return err
+			}
+		}
+		p.applied = append(p.applied, a)
+		return nil
+	}
+	car, _, s := p.Car(a.Car)
+	if car == nil {
+		return fmt.Errorf("no car %d", a.Car+1)
+	}
 	switch a.Kind {
-	case Recall:
-		err = p.Sim.StartRecall(1)
 	case OutOfService:
-		err = p.Sim.SetOutOfService(a.Car, true)
+		err = s.SetOutOfService(car.ID, true)
 	case InService:
-		err = p.Sim.SetOutOfService(a.Car, false)
+		err = s.SetOutOfService(car.ID, false)
 	case Stick:
-		err = p.Sim.Stick(a.Car)
+		err = s.Stick(car.ID)
 	case Release:
-		err = p.Sim.Release(a.Car)
+		err = s.Release(car.ID)
 	}
 	if err == nil {
 		p.applied = append(p.applied, a)
@@ -232,7 +313,7 @@ func (p *Player) apply(a Action) error {
 
 // applyDue applies replayed actions whose tick has been reached.
 func (p *Player) applyDue() {
-	for len(p.pending) > 0 && p.pending[0].Tick <= p.Sim.Tick {
+	for len(p.pending) > 0 && p.pending[0].Tick <= p.Tick() {
 		_ = p.apply(p.pending[0]) // a replayed action that fails (e.g. a second recall) is skipped, as it was live
 		p.pending = p.pending[1:]
 	}
@@ -240,7 +321,9 @@ func (p *Player) applyDue() {
 
 // Step advances one tick, then applies any replayed actions now due.
 func (p *Player) Step() {
-	p.Sim.Step()
+	for _, s := range p.Groups {
+		s.Step()
+	}
 	p.applyDue()
 }
 
@@ -250,10 +333,18 @@ func (p *Player) Actions() []Action { return append([]Action(nil), p.applied...)
 // Finished reports whether the run has nothing more to show: an evacuation
 // is complete, or the time cap is reached.
 func (p *Player) Finished() bool {
-	if p.Sim.Tick >= MaxRunMinutes*int(60/sim.TickSeconds) {
+	if p.Tick() >= MaxRunMinutes*int(60/sim.TickSeconds) {
 		return true
 	}
-	return p.Mode == Evacuation && p.Sim.Done()
+	if p.Mode != Evacuation {
+		return false
+	}
+	for _, s := range p.Groups {
+		if !s.Done() {
+			return false
+		}
+	}
+	return true
 }
 
 // Live is the running summary the UI shows next to the animation. Totals
@@ -267,31 +358,50 @@ type Live struct {
 
 	AvgWait   float64 `json:"avgWait"`   // s, rolling (whole run for evacuation), passengers who boarded
 	MaxWait   float64 `json:"maxWait"`   // s, same window
-	Interval  float64 `json:"interval"`  // s, rolling, lobby departures
+	Interval  float64 `json:"interval"`  // s, rolling, lobby departures (the longest zone's, when zoned)
 	HC5       float64 `json:"hc5"`       // rolling delivered per 5 min
 	AvgLoad   float64 `json:"avgLoad"`   // rolling persons per lobby departure
 	Evacuated float64 `json:"evacuated"` // % of occupants at the lobby (evacuation only)
 }
 
 // LiveMetrics measures the run so far from its passengers and event log.
+// Zones are combined: counts add up, waits and loads are averaged over
+// passengers and departures, and the interval is the longest zone's.
 func (p *Player) LiveMetrics() Live {
-	s := p.Sim
-	l := Live{Seconds: float64(s.Tick) * sim.TickSeconds, Waiting: s.Waiting()}
-	for i := range s.Cars {
-		l.Riding += len(s.Cars[i].Riders)
-	}
-	for _, ps := range s.Passengers {
-		if ps.AlightTick != 0 {
-			l.Delivered++
-		}
-	}
-	l.Arrived = len(s.Passengers)
-	from := max(0, s.Tick-5*int(60/sim.TickSeconds))
+	tick := p.Tick()
+	l := Live{Seconds: float64(tick) * sim.TickSeconds}
+	from := max(0, tick-5*int(60/sim.TickSeconds))
 	if p.Mode == Evacuation {
 		from = 0 // everyone arrived at tick 0
 	}
-	m := metrics.Compute(s, metrics.Window{From: from, To: s.Tick + 1})
-	l.AvgWait, l.MaxWait, l.Interval, l.HC5, l.AvgLoad = m.AvgWait, m.MaxWait, m.Interval, m.HC5, m.AvgLoad
+	var waitSum, loadSum float64
+	var served, departures int
+	for _, s := range p.Groups {
+		l.Waiting += s.Waiting()
+		for i := range s.Cars {
+			l.Riding += len(s.Cars[i].Riders)
+		}
+		for _, ps := range s.Passengers {
+			if ps.AlightTick != 0 {
+				l.Delivered++
+			}
+		}
+		l.Arrived += len(s.Passengers)
+		m := metrics.Compute(s, metrics.Window{From: from, To: tick + 1})
+		waitSum += m.AvgWait * float64(m.Served)
+		served += m.Served
+		loadSum += m.AvgLoad * float64(m.Departures)
+		departures += m.Departures
+		l.MaxWait = max(l.MaxWait, m.MaxWait)
+		l.Interval = max(l.Interval, m.Interval)
+		l.HC5 += m.HC5
+	}
+	if served > 0 {
+		l.AvgWait = waitSum / float64(served)
+	}
+	if departures > 0 {
+		l.AvgLoad = loadSum / float64(departures)
+	}
 	if p.Mode == Evacuation && l.Arrived > 0 {
 		l.Evacuated = 100 * float64(l.Delivered) / float64(l.Arrived)
 	}

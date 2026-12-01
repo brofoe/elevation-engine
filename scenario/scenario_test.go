@@ -3,6 +3,8 @@ package scenario
 import (
 	"reflect"
 	"testing"
+
+	"elevatorsim/design"
 )
 
 // TestReplayIsExact: what-ifs applied live, saved and loaded again give the
@@ -19,8 +21,8 @@ func TestReplayIsExact(t *testing.T) {
 		2100: {Release, 2},
 		2400: {Recall, 0},
 	}
-	for live.Sim.Tick < 4000 {
-		if a, ok := do[live.Sim.Tick]; ok {
+	for live.Tick() < 4000 {
+		if a, ok := do[live.Tick()]; ok {
 			if err := live.Do(a[0].(string), a[1].(int)); err != nil {
 				t.Fatal(err)
 			}
@@ -39,10 +41,10 @@ func TestReplayIsExact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for replay.Sim.Tick < 4000 {
+	for replay.Tick() < 4000 {
 		replay.Step()
 	}
-	if !reflect.DeepEqual(live.Sim.Events, replay.Sim.Events) {
+	if !reflect.DeepEqual(live.Groups[0].Events, replay.Groups[0].Events) {
 		t.Error("replayed event log differs from the live run")
 	}
 	if !reflect.DeepEqual(replay.Actions(), f.Run.Actions) {
@@ -81,5 +83,65 @@ func TestBadFilesRejected(t *testing.T) {
 		if _, err := NewPlayer(f); err == nil {
 			t.Errorf("%s: bad file accepted", name)
 		}
+	}
+}
+
+// TestZonedRun: a zoned file runs one group per zone in step, numbers cars
+// across zones (car 3 is the high-rise zone's first), keeps each zone's
+// passengers on its own floors, replays exactly, and evacuates everyone.
+func TestZonedRun(t *testing.T) {
+	f := Defaults()
+	f.Building = Building{Floors: 16, FloorHeight: 3.5, Population: 450}
+	f.Design.Zones = []design.Zone{{Top: 8, Cars: 3, RatedLoadKg: 1000, Speed: 2.5}, {Cars: 3, RatedLoadKg: 1000, Speed: 3.5}}
+	f.Run.Dispatch = ""
+	live, err := NewPlayer(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(live.Groups) != 2 || live.Cars() != 6 || live.Names[1] != "High-rise" {
+		t.Fatalf("groups %d, cars %d, names %v", len(live.Groups), live.Cars(), live.Names)
+	}
+	for live.Tick() < 3000 {
+		if live.Tick() == 600 {
+			if err := live.Do(OutOfService, 3); err != nil {
+				t.Fatal(err)
+			}
+		}
+		live.Step()
+	}
+	if car, zone, _ := live.Car(3); zone != 1 || !car.OutOfService {
+		t.Errorf("car 3 should be the high-rise zone's first car, out of service: zone %d, %+v", zone, car)
+	}
+	for z, g := range live.Groups {
+		for _, p := range g.Passengers {
+			if z == 1 && p.Dest < 9 || z == 0 && p.Dest > 8 {
+				t.Fatalf("zone %d passenger going to floor %d", z, p.Dest)
+			}
+		}
+	}
+	f.Run.Actions = live.Actions()
+	replay, err := NewPlayer(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for replay.Tick() < 3000 {
+		replay.Step()
+	}
+	for z := range live.Groups {
+		if !reflect.DeepEqual(live.Groups[z].Events, replay.Groups[z].Events) {
+			t.Errorf("zone %d: replayed event log differs", z)
+		}
+	}
+
+	f.Run = Run{Mode: Evacuation, Seed: 1, Dispatch: EvacuationDispatch}
+	ev, err := NewPlayer(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for !ev.Finished() {
+		ev.Step()
+	}
+	if l := ev.LiveMetrics(); l.Delivered != 450 || l.Evacuated != 100 {
+		t.Errorf("zoned evacuation: %+v", l)
 	}
 }

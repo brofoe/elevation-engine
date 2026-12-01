@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"elevatorsim/compliance"
+	"elevatorsim/design"
 	"elevatorsim/study"
 )
 
@@ -65,6 +66,15 @@ func evacuations(sf study.Safety) []namedEvac {
 	return out
 }
 
+// zonePrefix names a zone at the start of a report item, e.g.
+// "High-rise (floors 41-60): "; empty for a single group.
+func zonePrefix(z design.ZoneCandidate) string {
+	if z.Name == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s (floors %d-%d): ", z.Name, max(2, z.LowestServed), z.Floors)
+}
+
 // digitsFor returns the decimals to show for a converted unit: fpm is
 // quoted in whole feet per minute.
 func digitsFor(unit string, digits int) int {
@@ -117,37 +127,58 @@ func CSV(w io.Writer, r Report, system string) error {
 	row("Verdict", "Problems to fix", strconv.Itoa(v.Fails), "", "0", "", "", "")
 	row("Verdict", "Questions to answer", strconv.Itoa(v.Open), "", "0", "", "", "")
 
-	q("Building", "Floors including the lobby", float64(p.Building.Floors), "", 0, "", "", "", "")
+	top := p.Building.Floors
+	q("Building", "Floors including the lobby", float64(top), "", 0, "", "", "", "")
 	q("Building", "Floor height", p.Building.FloorHeight, "m", 2, "", "", "", "")
-	q("Building", "Top floor above the lobby", float64(d.Floors-1)*d.FloorHeight, "m", 1, "", "", "", "")
+	q("Building", "Top floor above the lobby", float64(top-1)*p.Building.FloorHeight, "m", 1, "", "", "", "")
 	q("Building", "Population above the lobby", float64(p.Building.Population), "people", 0, "", "", "", "")
 
-	q("Design", "Cars", float64(d.Cars), "", 0, "", "", "", "")
-	q("Design", "Rated load", float64(d.RatedLoadKg), "kg", 0, "", "", "", fmt.Sprintf("%d persons", d.Persons))
-	q("Design", "Rated speed", d.Speed, "m/s", 2, "", "", "", "")
-	q("Design (formula)", "Interval", d.Interval, "s", 1, fmt.Sprintf("<= %g", crit.MaxInterval), pf(d.Interval <= crit.MaxInterval), "CIBSE Guide D up-peak", "")
-	q("Design (formula)", "5-minute handling capacity", d.HC5Percent, "%", 1, fmt.Sprintf(">= %g", crit.MinHC5Percent), pf(d.HC5Percent >= crit.MinHC5Percent), "CIBSE Guide D up-peak", fmt.Sprintf("%.0f people per 5 min", d.HC5))
-	q("Design (formula)", "Average wait", d.AWT, "s", 1, "", "", "", "")
-	q("Design (formula)", "Average ride", d.ATT, "s", 1, "", "", "", "")
-	q("Design (formula)", "Round trip", d.RTT, "s", 1, "", "", "", "")
+	if d.Zoned() {
+		q("Design", "Zones", float64(len(d.Zones)), "", 0, "", "", "", "each zone is a group serving the lobby and its floors")
+		q("Design", "Cars in all zones", float64(d.Cars), "", 0, "", "", "", "")
+	}
+	for i, z := range d.Zones {
+		in := zonePrefix(z)
+		q("Design", in+"Cars", float64(z.Cars), "", 0, "", "", "", "")
+		q("Design", in+"Rated load", float64(z.RatedLoadKg), "kg", 0, "", "", "", fmt.Sprintf("%d persons", z.Persons))
+		q("Design", in+"Rated speed", z.Speed, "m/s", 2, "", "", "", "")
+		if e := z.ExpressFloors(); e > 0 {
+			q("Design", in+"Express zone", float64(e)*z.FloorHeight, "m", 1, "", "", "", fmt.Sprintf("floors 2-%d passed without stopping", z.LowestServed-1))
+		}
+		q("Design (formula)", in+"Interval", z.Interval, "s", 1, fmt.Sprintf("<= %g", crit.MaxInterval), pf(z.Interval <= crit.MaxInterval), "CIBSE Guide D up-peak", "")
+		q("Design (formula)", in+"5-minute handling capacity", z.HC5Percent, "%", 1, fmt.Sprintf(">= %g", crit.MinHC5Percent), pf(z.HC5Percent >= crit.MinHC5Percent), "CIBSE Guide D up-peak", fmt.Sprintf("%.0f people per 5 min", z.HC5))
+		q("Design (formula)", in+"Average wait", z.AWT, "s", 1, "", "", "", "")
+		q("Design (formula)", in+"Average ride", z.ATT, "s", 1, "", "", "", "")
+		q("Design (formula)", in+"Round trip", z.RTT, "s", 1, "", "", "", "")
 
-	s := r.Simulation
-	req := s.Requirement
-	note := fmt.Sprintf("%d runs x %d min at the target demand", r.Options.Seeds, r.Options.Minutes)
-	stat("Simulation", "Interval", req.Interval, "s", fmt.Sprintf("<= %g", crit.MaxInterval), pf(s.IntervalOK), note)
-	stat("Simulation", "Carried per 5 min", req.HC5, "people", fmt.Sprintf(">= %.0f (98%% of %.0f)", 0.98*req.ArrivalsPer5m, req.ArrivalsPer5m), pf(s.DeliveredOK), note)
-	stat("Simulation", "Average wait", req.AvgWait, "s", "", "", note)
-	stat("Simulation", "95th percentile wait", req.P95Wait, "s", "", "", note)
-	stat("Simulation", "Average ride", req.AvgRide, "s", "", "", note)
-	stat("Simulation", "Round trip at design capacity", s.Capacity.RTT, "s", "", "", fmt.Sprintf("formula %.1f s", d.RTT))
+		if i >= len(r.Simulation.Zones) {
+			continue
+		}
+		s := r.Simulation.Zones[i]
+		req := s.Requirement
+		note := fmt.Sprintf("%d runs x %d min at the target demand", r.Options.Seeds, r.Options.Minutes)
+		stat("Simulation", in+"Interval", req.Interval, "s", fmt.Sprintf("<= %g", crit.MaxInterval), pf(s.IntervalOK), note)
+		stat("Simulation", in+"Carried per 5 min", req.HC5, "people", fmt.Sprintf(">= %.0f (98%% of %.0f)", 0.98*req.ArrivalsPer5m, req.ArrivalsPer5m), pf(s.DeliveredOK), note)
+		stat("Simulation", in+"Average wait", req.AvgWait, "s", "", "", note)
+		stat("Simulation", in+"95th percentile wait", req.P95Wait, "s", "", "", note)
+		stat("Simulation", in+"Average ride", req.AvgRide, "s", "", "", note)
+		stat("Simulation", in+"Round trip at design capacity", s.Capacity.RTT, "s", "", "", fmt.Sprintf("formula %.1f s", z.RTT))
+	}
 
 	sf := r.Safety
-	one := sf.OneCarOut
-	if one.Requirement != nil {
-		stat("Safety", "One car out: interval", one.Requirement.Interval, "s", fmt.Sprintf("<= %g", crit.MaxInterval), pf(one.Requirement.IntervalOK(crit)), fmt.Sprintf("%d cars in service", one.CarsInService))
-		q("Safety", "One car out: share of demand carried", one.DeliveredPercent, "%", 0, ">= 98", pf(one.Requirement.DeliveredOK()), "Design guidance", "")
-	} else {
-		row("Safety", "One car out", "", "", "", "fail", "", strings.Join(one.Failures, "; "))
+	oneCarOut := func(prefix string, one study.OneCarOut) {
+		if one.Requirement != nil {
+			stat("Safety", prefix+"interval", one.Requirement.Interval, "s", fmt.Sprintf("<= %g", crit.MaxInterval), pf(one.Requirement.IntervalOK(crit)), fmt.Sprintf("%d cars in service", one.CarsInService))
+			q("Safety", prefix+"share of demand carried", one.DeliveredPercent, "%", 0, ">= 98", pf(one.Requirement.DeliveredOK()), "Design guidance", "")
+		} else {
+			row("Safety", strings.TrimSuffix(prefix, ": "), "", "", "", "fail", "", strings.Join(one.Failures, "; "))
+		}
+	}
+	if len(sf.Zones) == 0 {
+		oneCarOut("One car out: ", sf.OneCarOut)
+	}
+	for _, z := range sf.Zones {
+		oneCarOut("One car out, "+strings.ToLower(z.Name)+" zone: ", z.OneCarOut)
 	}
 	fr := sf.FireRecall
 	stat("Safety", "Fire recall: all cars at the lobby", fr.AllRecalled, "s", "", map[bool]string{true: "measured", false: "fail"}[fr.Complete],
@@ -165,6 +196,10 @@ func CSV(w io.Writer, r Report, system string) error {
 		q("Safety", name+": 90% out", ev.Minutes90, "min", 1, "", "", "", note)
 		q("Safety", name+": everyone out", ev.Minutes100, "min", 1, "", status, "", note)
 		q("Safety", name+": longest wait", ev.MaxWait/60, "min", 1, "", "", "", note)
+	}
+	for _, z := range sf.Zones {
+		ev := z.Evacuation
+		q("Safety", "Evacuation, "+strings.ToLower(z.Name)+" zone alone: everyone out", ev.Minutes100, "min", 1, "", map[bool]string{true: "measured", false: "fail"}[ev.Complete], "", fmt.Sprintf("%d people, %d cars", ev.People, ev.Cars))
 	}
 
 	for _, it := range r.Checklist.Items {

@@ -75,12 +75,12 @@ func TestEvaluateStatuses(t *testing.T) {
 func assessed(t *testing.T, floors int, p Project) map[string]Item {
 	t.Helper()
 	in := design.DefaultInputs()
-	in.Floors, in.Population, in.Cars, in.RatedLoadKg, in.Speed = floors, 100*floors, 4, 1250, 3.5
-	r, err := design.UpPeak(in)
+	in.Floors, in.Population = floors, 100*floors
+	plan, err := design.EvaluatePlan(in, []design.Zone{{Cars: 4, RatedLoadKg: 1250, Speed: 3.5}}, design.OfficeCriteria())
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := Assess(p, design.Candidate{Result: r}, design.OfficeCriteria(), study.Safety{})
+	a, err := Assess(p, plan, design.OfficeCriteria(), study.Safety{})
 	if err != nil {
 		t.Fatal(err)
 	}

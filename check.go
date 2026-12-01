@@ -47,6 +47,7 @@ func checkCmd(args []string) error {
 	if in.Population <= 0 {
 		return fmt.Errorf("-population is required, e.g. -population 1200")
 	}
+	var err error
 	if *cars > 0 {
 		space.Cars = []int{*cars}
 	}
@@ -56,7 +57,6 @@ func checkCmd(args []string) error {
 	if *speed > 0 {
 		space.Speeds = []float64{*speed}
 	}
-	var err error
 	if *carSize != "" {
 		if p.Car.WidthMm, p.Car.DepthMm, err = parseSize(*carSize); err != nil {
 			return fmt.Errorf("-car: %w", err)
@@ -74,19 +74,15 @@ func checkCmd(args []string) error {
 		return err
 	}
 
-	rec, err := design.Recommend(in, crit, space)
+	plan, err := chooseDesign(in, crit, space, *cars > 0 || *load > 0 || *speed > 0)
 	if err != nil {
 		return err
 	}
-	chosen := rec.Best
-	if chosen == nil {
-		chosen = rec.Closest
-	}
-	safety, err := compliance.Simulate(p, chosen.Result, crit, opts)
+	safety, err := compliance.Simulate(p, plan, crit, opts)
 	if err != nil {
 		return err
 	}
-	a, err := compliance.Assess(p, *chosen, crit, safety)
+	a, err := compliance.Assess(p, plan, crit, safety)
 	if err != nil {
 		return err
 	}
@@ -97,6 +93,31 @@ func checkCmd(args []string) error {
 	}
 	printAssessment(os.Stdout, a)
 	return nil
+}
+
+// chooseDesign returns the recommended design: zoned when one group can't
+// serve the building (ADR-0011), unless the design is constrained to one
+// group by -cars, -load or -speed. With nothing passing it returns the
+// closest design.
+func chooseDesign(in design.Inputs, crit design.Criteria, space design.SearchSpace, singleGroup bool) (design.Plan, error) {
+	if !singleGroup {
+		zr, err := design.RecommendZones(in, crit, space, design.MaxZones)
+		if err != nil {
+			return design.Plan{}, err
+		}
+		if zr.Best != nil {
+			return *zr.Best, nil
+		}
+	}
+	rec, err := design.Recommend(in, crit, space)
+	if err != nil {
+		return design.Plan{}, err
+	}
+	chosen := rec.Best
+	if chosen == nil {
+		chosen = rec.Closest
+	}
+	return design.EvaluatePlan(in, []design.Zone{{Cars: chosen.Cars, RatedLoadKg: chosen.RatedLoadKg, Speed: chosen.Speed}}, crit)
 }
 
 func parseSize(s string) (w, d int, err error) {
@@ -170,22 +191,43 @@ func printAssessment(w io.Writer, a compliance.Assessment) {
 	if !d.Pass {
 		status = "does NOT meet the capacity targets"
 	}
-	fmt.Fprintf(w, "Design: %s (%s)\n", describe(&d), status)
+	top, people := d.Zones[len(d.Zones)-1], 0
+	for _, z := range d.Zones {
+		people += z.Population
+	}
+	if d.Zoned() {
+		fmt.Fprintf(w, "Design: %d zones, %d cars (%s)\n", len(d.Zones), d.Cars, status)
+		for _, z := range d.Zones {
+			c := z.Candidate
+			fmt.Fprintf(w, "  %s, lobby and floors %d-%d: %s; interval %.1f s, capacity %.1f%%\n",
+				z.Name, max(2, z.LowestServed), z.Floors, describe(&c), z.Interval, z.HC5Percent)
+		}
+	} else {
+		c := d.Zones[0].Candidate
+		fmt.Fprintf(w, "Design: %s (%s)\n", describe(&c), status)
+	}
 	fmt.Fprintf(w, "Building: %d floors, %d people, top floor %.1f m above the lobby.\n\n",
-		d.Floors, d.Population, float64(d.Floors-1)*d.FloorHeight)
+		top.Floors, people, float64(top.Floors-1)*top.FloorHeight)
 
 	fmt.Fprintln(w, "SAFETY SCENARIOS (simulated)")
-	out := s.OneCarOut
-	if out.Requirement == nil {
-		fmt.Fprintf(w, "  One car out of service: FAIL - %s.\n", strings.Join(out.Failures, "; "))
-	} else {
-		fmt.Fprintf(w, "  One car out of service (%d cars left, target demand): %s\n", out.CarsInService, passFail(out.Pass))
+	oneCarOut := func(name string, out study.OneCarOut) {
+		if out.Requirement == nil {
+			fmt.Fprintf(w, "  One car out of service%s: FAIL - %s.\n", name, strings.Join(out.Failures, "; "))
+			return
+		}
+		fmt.Fprintf(w, "  One car out of service%s (%d cars left, target demand): %s\n", name, out.CarsInService, passFail(out.Pass))
 		fmt.Fprintf(w, "    interval %.1f ± %.1f s (target %.0f s), carries %.0f%% of demand, avg wait %.1f s\n",
 			out.Requirement.Interval.Mean, out.Requirement.Interval.CI95, a.Criteria.MaxInterval,
 			out.DeliveredPercent, out.Requirement.AvgWait.Mean)
 		for _, f := range out.Failures {
 			fmt.Fprintf(w, "    - %s\n", f)
 		}
+	}
+	if len(s.Zones) == 0 {
+		oneCarOut("", s.OneCarOut)
+	}
+	for _, z := range s.Zones {
+		oneCarOut(", "+strings.ToLower(z.Name)+" zone", z.OneCarOut)
 	}
 	fr := s.FireRecall
 	fmt.Fprintf(w, "  Phase I fire recall to floor %d, alarm after %d min of up-peak:\n", fr.RecallFloor, fr.AlarmMinute)
@@ -210,6 +252,9 @@ func printAssessment(w io.Writer, a compliance.Assessment) {
 		}
 		fmt.Fprintf(w, "    %s: top floor out in %.1f min, 50%% in %.1f, 90%% in %.1f, everyone in %.1f min; longest wait %.1f min\n",
 			e.name, e.ev.TopFloor, e.ev.Minutes50, e.ev.Minutes90, e.ev.Minutes100, e.ev.MaxWait/60)
+	}
+	for _, z := range s.Zones {
+		fmt.Fprintf(w, "    %s zone alone: %d people, %d cars, everyone out in %.1f min\n", z.Name, z.Evacuation.People, z.Evacuation.Cars, z.Evacuation.Minutes100)
 	}
 	fmt.Fprintln(w)
 

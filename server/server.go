@@ -68,8 +68,8 @@ type server struct {
 
 // simulated is everything simulated for one design.
 type simulated struct {
-	safety     study.Safety
-	validation study.Validation
+	safety      study.Safety
+	validations []study.Validation // one per zone
 }
 
 // maxCached bounds the simulation cache; it is cleared when full.
@@ -79,8 +79,8 @@ const maxCached = 64
 // a design. Both are deterministic and depend only on the design and the
 // targets, not on the code, declarations or car size, so they are cached:
 // changing a declaration re-checks the checklist instantly.
-func (s *server) simulate(cand design.Candidate, c design.Criteria) (simulated, error) {
-	k, _ := json.Marshal([]any{cand.Result, c})
+func (s *server) simulate(plan design.Plan, c design.Criteria) (simulated, error) {
+	k, _ := json.Marshal([]any{plan.Results(), c})
 	key := string(k)
 	s.mu.Lock()
 	out, ok := s.cache[key]
@@ -89,10 +89,10 @@ func (s *server) simulate(cand design.Candidate, c design.Criteria) (simulated, 
 		return out, nil
 	}
 	var err error
-	if out.safety, err = study.SafetyScenarios(cand.Result, c, s.opts.Assess); err != nil {
+	if out.safety, err = study.PlanSafety(plan.Results(), c, s.opts.Assess); err != nil {
 		return out, err
 	}
-	if out.validation, err = study.Validate(cand.Result, c, s.opts.Assess); err != nil {
+	if out.validations, err = study.ValidatePlan(plan.Results(), c, s.opts.Assess); err != nil {
 		return out, err
 	}
 	s.mu.Lock()
@@ -107,20 +107,20 @@ func (s *server) simulate(cand design.Candidate, c design.Criteria) (simulated, 
 // safetyFor returns the project's safety scenarios: the cached design
 // scenarios plus the evacuation with the project's fire service cars in
 // firefighter use (cached by design and number of cars taken).
-func (s *server) safetyFor(f scenario.File, cand design.Candidate, sims simulated) study.Safety {
+func (s *server) safetyFor(f scenario.File, plan design.Plan, sims simulated) study.Safety {
 	sf := sims.safety
-	k := compliance.FirefighterCars(f.Compliance, cand.Cars)
+	k := compliance.FirefighterCars(f.Compliance, compliance.LargestGroup(plan))
 	if k == 0 {
-		compliance.AddFirefighterEvacuation(&sf, f.Compliance, cand.Result)
+		compliance.AddFirefighterEvacuation(&sf, f.Compliance, plan)
 		return sf
 	}
-	kb, _ := json.Marshal([]any{cand.Result, k})
+	kb, _ := json.Marshal([]any{plan.Results(), k})
 	key := string(kb)
 	s.mu.Lock()
 	ev, ok := s.firefighters[key]
 	s.mu.Unlock()
 	if !ok {
-		ev = study.EvacuateReserving(cand.Result, k)
+		ev = study.EvacuatePlanReserving(plan.Results(), k)
 		s.mu.Lock()
 		if len(s.firefighters) >= maxCached {
 			clear(s.firefighters)
@@ -188,26 +188,34 @@ func (s *server) evaluate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	cand, err := f.Evaluate()
+	plan, err := f.Evaluate()
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, Evaluation{Candidate: cand, TypicalCar: compliance.TypicalCarSize(cand.RatedLoadKg)})
+	smallest := plan.Zones[0].RatedLoadKg
+	for _, z := range plan.Zones {
+		smallest = min(smallest, z.RatedLoadKg)
+	}
+	writeJSON(w, Evaluation{Plan: plan, TypicalCar: compliance.TypicalCarSize(smallest)})
 }
 
-// Evaluation is what /api/evaluate returns: the analytical result and the
-// typical car size the checklist assumes until the architect enters one.
+// Evaluation is what /api/evaluate returns: the analytical result for
+// every zone, and the typical car size the checklist assumes until the
+// architect enters one (the smallest zone's).
 type Evaluation struct {
-	design.Candidate
+	design.Plan
 	TypicalCar compliance.CarSize `json:"typicalCar"`
 }
 
-// Recommendation is what /api/recommend returns: the chosen design and the
-// best design for each car count, to show the trade-off.
+// Recommendation is what /api/recommend returns: the recommended design
+// (zoned only when one group can't serve the building), the best plan for
+// each number of zones, and for a single group the best design for each
+// car count, to show the trade-offs.
 type Recommendation struct {
 	Pass        bool               `json:"pass"` // a design meets the targets
-	Design      design.Candidate   `json:"design"`
+	Design      design.Plan        `json:"design"`
+	ByZones     []design.Plan      `json:"byZones"`
 	PerCarCount []design.Candidate `json:"perCarCount"`
 }
 
@@ -220,16 +228,23 @@ func (s *server) recommend(w http.ResponseWriter, r *http.Request) {
 		writeError(w, errors.New("targets must be positive"))
 		return
 	}
-	rec, err := design.Recommend(f.Inputs(), f.Criteria, design.DefaultSearchSpace())
+	space := design.DefaultSearchSpace()
+	rec, err := design.Recommend(f.Inputs(), f.Criteria, space)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	out := Recommendation{Pass: rec.Best != nil}
-	if rec.Best != nil {
-		out.Design = *rec.Best
-	} else {
-		out.Design = *rec.Closest
+	zr, err := design.RecommendZones(f.Inputs(), f.Criteria, space, design.MaxZones)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	out := Recommendation{Pass: zr.Best != nil, ByZones: zr.ByZones}
+	switch {
+	case zr.Best != nil:
+		out.Design = *zr.Best
+	case len(zr.ByZones) > 0:
+		out.Design = zr.ByZones[len(zr.ByZones)-1] // the most zones tried comes closest
 	}
 	seen := map[int]bool{}
 	for _, c := range rec.Candidates {
@@ -303,19 +318,19 @@ func (s *server) buildReport(f scenario.File) (report.Report, compliance.Assessm
 	if err := f.Compliance.Validate(); err != nil {
 		return report.Report{}, compliance.Assessment{}, err
 	}
-	cand, err := f.Evaluate()
+	plan, err := f.Evaluate()
 	if err != nil {
 		return report.Report{}, compliance.Assessment{}, err
 	}
-	sims, err := s.simulate(cand, f.Criteria)
+	sims, err := s.simulate(plan, f.Criteria)
 	if err != nil {
 		return report.Report{}, compliance.Assessment{}, err
 	}
-	a, err := compliance.Assess(f.Compliance, cand, f.Criteria, s.safetyFor(f, cand, sims))
+	a, err := compliance.Assess(f.Compliance, plan, f.Criteria, s.safetyFor(f, plan, sims))
 	if err != nil {
 		return report.Report{}, compliance.Assessment{}, err
 	}
-	return report.Build(f, sims.validation, a), a, nil
+	return report.Build(f, sims.validations, a), a, nil
 }
 
 // slug makes a safe file name from a project name.

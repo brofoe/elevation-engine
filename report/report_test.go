@@ -90,7 +90,7 @@ func TestReportGolden(t *testing.T) {
 // on a design the formula passes counts as a problem.
 func TestVerdictStatus(t *testing.T) {
 	crit := design.OfficeCriteria()
-	passing := design.Candidate{Pass: true}
+	passing := design.Plan{Pass: true, Zones: []design.ZoneCandidate{{Candidate: design.Candidate{Pass: true}}}}
 	simOK := study.Validation{Requirement: study.Check{ArrivalsPer5m: 100,
 		Interval: study.Stat{Mean: 25}, HC5: study.Stat{Mean: 100}}}
 	simShort := simOK
@@ -114,7 +114,7 @@ func TestVerdictStatus(t *testing.T) {
 		{"simulation short", simShort, items(compliance.Pass), NotReady},
 	} {
 		a := compliance.Assessment{Design: passing, Criteria: crit, Checklist: tc.cl}
-		r := Build(scenario.Defaults(), tc.v, a)
+		r := Build(scenario.Defaults(), []study.Validation{tc.v}, a)
 		if r.Verdict.Status != tc.want {
 			t.Errorf("%s: got %s (%s)", tc.name, r.Verdict.Status, r.Verdict.Headline)
 		}
