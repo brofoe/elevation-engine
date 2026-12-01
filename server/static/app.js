@@ -321,6 +321,7 @@ async function evaluate() {
     renderCheck();
     renderZones();
     renderCarPlaceholders();
+    renderCarChoices();
     renderDeclarations();
     renderComplianceSummary();
   } catch (e) {
@@ -533,10 +534,102 @@ function renderCompliance() {
     el.step = sys === "imperial" ? fd.imperialStep : fd.si[2];
     el.closest(".input").classList.remove("invalid");
   }
-  $("fireCarOn").checked = !!c.fireServiceCar;
   $("fireCarFields").hidden = !c.fireServiceCar;
   renderCarPlaceholders();
+  renderCarChoices();
   renderComplianceSummary();
+}
+
+// carOptions are the server's ready-made cars for this building and code:
+// a stretcher shape for the group's load and the code-minimum fire service
+// car (compliance.CarOptions). After a safety check, the assessment's.
+function carOptions() {
+  return state.evaluation?.options || state.assessment?.options;
+}
+
+const sameSize = (a, b) => !!a && !!b && a.widthMm === b.widthMm && a.depthMm === b.depthMm && a.doorMm === b.doorMm;
+const dims = (w, d) => `${U.toDisplay("mm", w).toLocaleString()} × ${U.fmt("mm", d)}`;
+const sizeText = (s) => `${dims(s.widthMm, s.depthMm)}, door ${U.fmt("mm", s.doorMm)}`;
+function fireCarText(fc) {
+  const n = fc.count || 1;
+  return `${n} × ${U.fmt("mass", fc.ratedLoadKg)}, ${sizeText(fc.size)}`;
+}
+function sameFireCar(a, b) {
+  return !!a && !!b && (a.count || 1) === (b.count || 1) && a.ratedLoadKg === b.ratedLoadKg && (a.speed || 0) === (b.speed || 0) && sameSize(a.size, b.size);
+}
+
+// carShape names the car size choice: typical (nothing entered), the
+// stretcher option, or custom.
+function carShape() {
+  const car = comp().car;
+  if (!car.widthMm && !car.depthMm && !car.doorMm) return "typical";
+  return !state.customCar && sameSize(car, carOptions()?.stretcher) ? "stretcher" : "custom";
+}
+
+// renderCarChoices shows which car shape and fire service option is chosen,
+// and what each one-click choice is.
+function renderCarChoices() {
+  const c = comp();
+  const opt = carOptions();
+  const shape = carShape();
+  for (const b of $("carShapeSeg").children) b.setAttribute("aria-pressed", String(b.dataset.shape === shape));
+  $("carShapeSeg").querySelector("[data-shape=stretcher]").disabled = !opt?.stretcher;
+  const load = opt ? U.fmt("mass", opt.ratedLoadKg) : "";
+  const code = codeInfo()?.short || "";
+  let hint = "";
+  if (!opt) hint = "";
+  else if (opt.stretcher) hint = `Stretcher: a deep car, ${sizeText(opt.stretcher)}. It takes an ambulance stretcher lying flat and meets the ${code} accessibility and area limits for ${load}.`;
+  else hint = `No standard stretcher car fits ${load} under ${code}: a deep car is narrower than the accessibility minimum, and a wider one is too large for its load. Use separate fire service cars, or a larger rated load.`;
+  if (shape === "typical") hint = `Typical: the ISO 4190-1 car for ${load}, assumed until you enter a size. ` + hint;
+  setText($("carShapeHint"), hint);
+
+  const fc = c.fireServiceCar;
+  for (const b of $("fireCarSeg").children) b.setAttribute("aria-pressed", String(b.dataset.fc === (fc ? "separate" : "group")));
+  const min = opt?.fireCar;
+  setText($("fireCarHint"), fc
+    ? (min && sameFireCar(fc, min) ? `The ${code} minimum: ${fireCarText(min)}, taking a stretcher. Edit below if yours differ.` : "Your fire service cars, outside the passenger group.")
+    : `The passenger cars are the fire service cars (${c.code === "en81" ? "one firefighters lift under EN 81-72" : "two under IBC §3007"}), so they must meet the fire service size and serve every floor.${min ? ` Separate cars start at the ${code} minimum: ${fireCarText(min)}.` : ""}`);
+  $("fcMinimum").hidden = !fc || !min || sameFireCar(fc, min);
+}
+
+// applyRemedy makes a one-click change from the car options: the stretcher
+// car size, the code-minimum fire service cars, or the typical car.
+function applyRemedy(id) {
+  const c = comp();
+  const opt = carOptions();
+  state.customCar = false;
+  if (id === "stretcherCar" && opt?.stretcher) {
+    c.car = { ...opt.stretcher };
+    toast(`Passenger cars: stretcher size, ${sizeText(opt.stretcher)}.`);
+  } else if (id === "fireCar" && opt?.fireCar) {
+    c.fireServiceCar = structuredClone(opt.fireCar);
+    toast(`Separate fire service cars: ${fireCarText(opt.fireCar)}.`);
+  } else if (id === "typicalCar") {
+    c.car = { widthMm: 0, depthMm: 0, doorMm: 0 };
+    toast("Passenger cars: the typical size for the rated load.");
+  } else return;
+  renderCompliance();
+  onComplianceChanged();
+}
+
+// remedyLabel is the button text for a one-click fix.
+function remedyLabel(id) {
+  const opt = carOptions();
+  const c = comp();
+  if (id === "stretcherCar") return `Use stretcher cars (${dims(opt.stretcher.widthMm, opt.stretcher.depthMm)})`;
+  if (id === "fireCar") {
+    const n = opt.fireCar.count || 1;
+    return c.fireServiceCar ? "Use the code-minimum fire service cars" : `Add ${n} fire service car${n === 1 ? "" : "s"} (${U.fmt("mass", opt.fireCar.ratedLoadKg)}, stretcher)`;
+  }
+  if (id === "typicalCar") return "Use the typical car";
+  return id;
+}
+
+function remedyButtons(ids) {
+  const opt = carOptions();
+  const ok = (id) => id === "typicalCar" || (id === "stretcherCar" ? !!opt?.stretcher : !!opt?.fireCar);
+  return (ids || []).filter(ok).map((id) =>
+    `<button type="button" class="btn small" data-remedy="${esc(id)}">${icon("check")}${esc(remedyLabel(id))}</button>`).join("");
 }
 
 // relevantDeclarations splits the code's questions into those that matter
@@ -602,12 +695,13 @@ function renderComplianceSummary() {
   const mm = (v) => U.fmt("mm", v);
   const car = c.car;
   const entered = car.widthMm > 0 && car.depthMm > 0;
-  let carText = entered ? `${mm(car.widthMm)} × ${mm(car.depthMm)}` : "typical for the rated load";
+  let carText = entered ? dims(car.widthMm, car.depthMm) : "typical for the rated load";
   if (car.doorMm > 0) carText += `, door ${mm(car.doorMm)}`;
   else if (entered) carText += ", typical door";
   setText($("carSizeSummary"), carText);
   const fc = c.fireServiceCar;
   setText($("fireCarSummary"), fc ? `${fc.count || 1} separate, ${U.fmt("mass", fc.ratedLoadKg)}` : "the group's cars");
+  if (carShape() === "stretcher") setText($("carSizeSummary"), `stretcher, ${dims(car.widthMm, car.depthMm)}`);
 }
 
 function onOptFieldInput(fd, el) {
@@ -631,6 +725,7 @@ function onOptFieldInput(fd, el) {
 }
 
 function onComplianceChanged() {
+  renderCarChoices();
   renderComplianceSummary();
   // Re-check only an up-to-date assessment; a stale one waits for the button.
   if (state.assessment && state.assessKey === designKey()) {
@@ -690,19 +785,39 @@ function wireCompliance() {
     const el = $(fd.id);
     el.addEventListener("input", () => onOptFieldInput(fd, el));
   }
-  $("fireCarOn").addEventListener("change", (e) => {
+  $("fireCarSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-fc]");
     const c = comp();
-    // IBC §3007.1 asks for two fire service access elevators; EN for one
-    // firefighters lift per firefighting shaft.
-    c.fireServiceCar = e.target.checked
-      ? { count: c.code === "en81" ? 1 : 2, ratedLoadKg: 1600, speed: 0, size: { widthMm: 0, depthMm: 0, doorMm: 0 } }
-      : undefined;
+    if (!b || (b.dataset.fc === "separate") === !!c.fireServiceCar) return;
+    if (b.dataset.fc === "group") c.fireServiceCar = undefined;
+    else {
+      // Start from the code minimum (IBC §3007: two 1,600 kg cars; EN
+      // 81-72: one stretcher lift), checked by the server.
+      const min = carOptions()?.fireCar;
+      c.fireServiceCar = min ? structuredClone(min)
+        : { count: c.code === "en81" ? 1 : 2, ratedLoadKg: 1600, speed: 0, size: { widthMm: 0, depthMm: 0, doorMm: 0 } };
+    }
     renderCompliance();
     onComplianceChanged();
+  });
+  $("fcMinimum").addEventListener("click", () => applyRemedy("fireCar"));
+  $("carShapeSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-shape]");
+    if (!b || b.disabled || b.dataset.shape === carShape()) return;
+    const c = comp();
+    state.customCar = b.dataset.shape === "custom";
+    if (b.dataset.shape === "typical") c.car = { widthMm: 0, depthMm: 0, doorMm: 0 };
+    else if (b.dataset.shape === "stretcher") c.car = { ...carOptions().stretcher };
+    else if (!c.car.widthMm && state.evaluation?.typicalCar) c.car = { ...state.evaluation.typicalCar }; // start from the car assumed now
+    renderCompliance();
+    onComplianceChanged();
+    if (b.dataset.shape === "custom") $("carWidth").focus();
   });
   $("safetyOut").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-answer]");
     if (b) openDeclaration(b.dataset.answer);
+    const r = e.target.closest("button[data-remedy]");
+    if (r) applyRemedy(r.dataset.remedy);
   });
 }
 
@@ -1098,7 +1213,15 @@ function renderVerdict(v) {
   const [st, label] = VERDICT[v.status] || VERDICT.incomplete;
   const fixes = v.actions.filter((x) => x.kind === "fix");
   const shown = fixes.slice(0, 4);
-  let list = shown.map((x) => `<li><b>${esc(x.area)}:</b> <span>${esc(x.do)}</span></li>`).join("");
+  const offered = new Set(); // one change often fixes several items: offer it once
+  let list = shown.map((x) => {
+    const ids = x.remedies || [];
+    const fresh = ids.filter((id) => !offered.has(id));
+    fresh.forEach((id) => offered.add(id));
+    const btns = remedyButtons(fresh);
+    const same = !btns && remedyButtons(ids) ? `<div class="remedies"><small>The one-click change above fixes this too.</small></div>` : "";
+    return `<li><b>${esc(x.area)}:</b> <span>${esc(x.do)}</span>${btns ? `<div class="remedies">${btns}</div>` : same}</li>`;
+  }).join("");
   if (fixes.length > shown.length) list += `<li><span>${fixes.length - shown.length} more in the checklist below.</span></li>`;
   if (v.open) list += `<li><span>Answer ${v.open} question${v.open === 1 ? "" : "s"} in <b>Code &amp; fire strategy</b>.</span></li>`;
   if (v.advisories) list += `<li><span>${v.advisories} advisory warning${v.advisories === 1 ? "" : "s"} (good practice, not code): fix, or have the owner accept ${v.advisories === 1 ? "it" : "them"}.</span></li>`;
@@ -1154,7 +1277,11 @@ function openReportMenu() {
 // fixOrAnswer shows a failed item's fix, or for a needs-input item a button
 // that opens the input it needs.
 function fixOrAnswer(it) {
-  if (it.status !== "needs-input") return it.fix ? `<div class="fix"><b>${it.advisory ? "Fix, or have the owner accept it" : "Fix"}:</b> ${esc(it.fix)}</div>` : "";
+  if (it.status !== "needs-input") {
+    const btns = remedyButtons(it.remedies);
+    return (it.fix ? `<div class="fix"><b>${it.advisory ? "Fix, or have the owner accept it" : "Fix"}:</b> ${esc(it.fix)}</div>` : "")
+      + (btns ? `<div class="fix answer remedies"><span>One click:</span>${btns}</div>` : "");
+  }
   const decl = new Set(codeInfo()?.declarable.map((d) => d.name));
   const names = (it.needs || []).filter((n) => decl.has(n));
   if (!names.length) return it.fix ? `<div class="fix">${esc(it.fix)}</div>` : "";
@@ -1183,6 +1310,7 @@ function save() {
 }
 
 async function load(file) {
+  state.customCar = false;
   let f;
   try {
     f = JSON.parse(await file.text());

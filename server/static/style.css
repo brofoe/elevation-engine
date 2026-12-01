@@ -335,6 +335,9 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .grid3.fc-top { grid-template-columns: minmax(0, 0.6fr) minmax(0, 1.25fr) minmax(0, 1.15fr); }
 .grid3 .input input { padding: 0 4px 0 8px; }
 .grid3 .input .unit { padding-right: 7px; }
+/* Compact fields: the number spinner would clip four-digit values. */
+.grid3 .input input { -moz-appearance: textfield; appearance: textfield; }
+.grid3 .input input::-webkit-inner-spin-button, .grid3 .input input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .disclose { border-top: 1px solid var(--line); padding-top: 10px; }
 .disclose > summary {
   display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none;
@@ -523,3 +526,11 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation-duration: 0.01ms !important; }
 }
+
+/* One-click car choices and checklist remedies */
+.hint button.link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+#carShapeSeg { margin-bottom: 6px; }
+.overall li .remedies { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.overall li .remedies small { color: var(--ink-3); font-size: 11.5px; }
+.remedies .btn { max-width: 100%; height: auto; min-height: 28px; white-space: normal; text-align: left; line-height: 1.3; padding-top: 4px; padding-bottom: 4px; }
+.check-detail .fix.remedies span { color: var(--ink-3); }

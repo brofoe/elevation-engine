@@ -20,6 +20,12 @@ Format:
 - Fix: rules can list alternative groups (`or`); `a117-car-size` accepts 54 × 80 in and 60 × 60 in with any door (`compliance/rules.go`, `compliance/rules/asme-ibc.json`). The centered-door size needs the door position and is still not checked; the text says so.
 - Guard: `TestCarOptions` (the deep car passes); `TestRuleFilesAreWellFormed` checks the facts in `or`.
 
+## 2026-12-01: Four-digit sizes were clipped in the compact fields
+- Symptom: car width "1200 mm" showed as "120" in the three-across fields (desktop and phone).
+- Cause: Chrome reserves room for the number spinner, leaving about 39 px for the text.
+- Fix: no spinner in `.grid3` fields (`server/static/style.css`).
+- Guard: checked in Chrome at 1500 px and 390 px.
+
 ## 2026-11-30: The lobby scrolled out of view after the car chips re-wrapped
 - Symptom: choosing the 60-floor preset (three zones, three rows of car chips) opened the shaft view with the lobby hidden below the fold (`scrollTop` 306 of 362).
 - Cause: `resize()` scrolled to the bottom, then the new chips shrank the view before the browser fired the resulting scroll event. The listener saw "not at the bottom", decided the user had scrolled away and stopped following the lobby. The earlier fix (follow after every resize) didn't cover a scroll event arriving late.

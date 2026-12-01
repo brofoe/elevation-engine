@@ -166,6 +166,12 @@
         </details>
         <details class="disclose" id="carSizeBox">
           <summary><span>Car size</span><small id="carSizeSummary"></small></summary>
+          <div class="seg block" role="group" aria-label="Car shape" id="carShapeSeg">
+            <button type="button" data-shape="typical">Typical</button>
+            <button type="button" data-shape="stretcher">Stretcher</button>
+            <button type="button" data-shape="custom">Custom</button>
+          </div>
+          <small class="hint"><span id="carShapeHint"></span> <button class="help" data-help="carShape"></button></small>
           <div class="grid3">
             <label class="field"><span>Width</span><div class="input"><input id="carWidth" type="number" inputmode="decimal"><span class="unit" data-unit="mm">mm</span></div></label>
             <label class="field"><span>Depth</span><div class="input"><input id="carDepth" type="number" inputmode="decimal"><span class="unit" data-unit="mm">mm</span></div></label>
@@ -175,7 +181,13 @@
         </details>
         <details class="disclose" id="fireCarBox">
           <summary><span>Fire service car</span><small id="fireCarSummary"></small></summary>
-          <label class="check"><input type="checkbox" id="fireCarOn"><span>A separate fire service car, outside the passenger group <button class="help" data-help="fireCar"></button></span></label>
+          <div class="field"><span>Fire service cars <button class="help" data-help="fireCar"></button></span>
+            <div class="seg block" role="group" aria-label="Fire service cars" id="fireCarSeg">
+              <button type="button" data-fc="group">The group's cars</button>
+              <button type="button" data-fc="separate">Separate cars</button>
+            </div>
+          </div>
+          <small class="hint" id="fireCarHint"></small>
           <div id="fireCarFields" class="stack" hidden>
             <div class="grid3 fc-top">
               <label class="field"><span>Cars</span><div class="input"><input id="fcCount" type="number" inputmode="numeric"></div></label>
@@ -187,7 +199,7 @@
               <label class="field"><span>Depth</span><div class="input"><input id="fcDepth" type="number" inputmode="decimal" placeholder="auto"><span class="unit" data-unit="mm">mm</span></div></label>
               <label class="field"><span>Door</span><div class="input"><input id="fcDoor" type="number" inputmode="decimal" placeholder="auto"><span class="unit" data-unit="mm">mm</span></div></label>
             </div>
-            <small class="hint">Blank size fields (auto) use the typical car for this load; blank speed uses the group's speed (the high-rise zone's, when zoned). Separate fire service cars are taken to serve every floor.</small>
+            <small class="hint">Blank size fields (auto) use the typical car for this load; blank speed uses the group's speed (the high-rise zone's, when zoned). Separate fire service cars are taken to serve every floor. <button type="button" class="link" id="fcMinimum" hidden>Reset to the code minimum</button></small>
           </div>
         </details>
       </div>
