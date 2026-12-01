@@ -23,11 +23,23 @@ type Safety struct {
 	// means it was not computed.
 	FirefighterCars        int        `json:"firefighterCars"`
 	EvacuationFirefighters Evacuation `json:"evacuationFirefighters"`
+	// Zones breaks the scenarios down by zone in a zoned building (nil for
+	// a single group). The fields above are then building-wide: the worst
+	// zone with one car out, every car recalled, everyone evacuated.
+	Zones []ZoneSafety `json:"zones,omitempty"`
+}
+
+// ZoneSafety is one zone's own scenarios.
+type ZoneSafety struct {
+	Name       string     `json:"name"`
+	OneCarOut  OneCarOut  `json:"oneCarOut"`
+	Evacuation Evacuation `json:"evacuation"` // this zone's occupants, upper floors first
 }
 
 // OneCarOut is the redundancy check: the design with one car out of service
 // (maintenance or breakdown), at the target demand.
 type OneCarOut struct {
+	Zone                 string   `json:"zone,omitempty"` // in a zoned building, the zone this describes (the worst)
 	CarsInService        int      `json:"carsInService"`
 	AnalyticalInterval   float64  `json:"analyticalInterval"`    // s; 0 when no car remains
 	AnalyticalHC5Percent float64  `json:"analyticalHC5Percent"`  // % of population per 5 min
@@ -130,12 +142,18 @@ func OneCarOutCheck(r design.Result, c design.Criteria, o Options) (OneCarOut, e
 // Recall runs up-peak at per5m arrivals for o.WarmupMinutes, then starts
 // Phase I recall to the lobby, once per seed.
 func Recall(cfg sim.Config, per5m float64, o Options) FireRecall {
-	type run struct {
-		seconds        float64
-		returned, left int
-		complete       bool
-	}
-	runs := forSeeds(o.Seeds, func(i int) run {
+	return summarizeRecall(recallRuns(cfg, per5m, o), o)
+}
+
+// recallRun is one seed of the recall scenario.
+type recallRun struct {
+	seconds        float64
+	returned, left int
+	complete       bool
+}
+
+func recallRuns(cfg sim.Config, per5m float64, o Options) []recallRun {
+	return forSeeds(o.Seeds, func(i int) recallRun {
 		c := cfg
 		c.Seed = o.FirstSeed + uint64(i)
 		s, err := sim.New(c)
@@ -151,7 +169,7 @@ func Recall(cfg sim.Config, per5m float64, o Options) FireRecall {
 		for s.Tick < o.WarmupMinutes*perMinute {
 			s.Step()
 		}
-		var rv run
+		var rv recallRun
 		rv.left = s.Waiting()
 		for i := range s.Cars {
 			rv.returned += len(s.Cars[i].Riders)
@@ -168,7 +186,25 @@ func Recall(cfg sim.Config, per5m float64, o Options) FireRecall {
 		rv.seconds = float64(s.Tick-alarm) * sim.TickSeconds
 		return rv
 	})
+}
 
+// mergeRecall combines the zones' runs of the same seed: the building is
+// recalled when its last car is.
+func mergeRecall(zones [][]recallRun) []recallRun {
+	out := make([]recallRun, len(zones[0]))
+	for i := range out {
+		out[i].complete = true
+		for _, z := range zones {
+			out[i].seconds = math.Max(out[i].seconds, z[i].seconds)
+			out[i].returned += z[i].returned
+			out[i].left += z[i].left
+			out[i].complete = out[i].complete && z[i].complete
+		}
+	}
+	return out
+}
+
+func summarizeRecall(runs []recallRun, o Options) FireRecall {
 	fr := FireRecall{RecallFloor: 1, AlarmMinute: o.WarmupMinutes, Complete: true}
 	secs := make([]float64, len(runs))
 	returned := make([]float64, len(runs))
@@ -191,14 +227,27 @@ func allRecalled(s *sim.Simulation) bool {
 	return true
 }
 
-// Evacuate places population people evenly on the floors above the lobby,
-// all ready at once, and simulates every car taking them down to the lobby
-// under dispatcher d. No randomness is involved, so one run is exact for
-// the model.
+// Evacuate places population people evenly on the floors the group serves
+// above the lobby, all ready at once, and simulates every car taking them
+// down to the lobby under dispatcher d. No randomness is involved, so one
+// run is exact for the model.
 //
 // Simplifications (ADR-0007): no pre-movement time, unlimited lobby
 // discharge, every car in service, and nobody uses the stairs.
 func Evacuate(cfg sim.Config, population int, d sim.Dispatcher) Evacuation {
+	return summarizeEvacuation(d.Name(), []evacRun{runEvacuation(cfg, population, d)})
+}
+
+// evacRun is one group's evacuation: when each person reached the lobby.
+type evacRun struct {
+	floors, people, cars int
+	alight               []float64 // min, for everyone delivered
+	waits                []float64 // s, landing waits of everyone delivered
+	topFloor             float64   // min until the top floor's last person is out
+	complete             bool
+}
+
+func runEvacuation(cfg sim.Config, population int, d sim.Dispatcher) evacRun {
 	s, err := EvacuationSim(cfg, population)
 	if err != nil {
 		panic(err) // validated by the caller
@@ -208,30 +257,50 @@ func Evacuate(cfg sim.Config, population int, d sim.Dispatcher) Evacuation {
 	for !s.Done() && s.Tick < limit {
 		s.Step()
 	}
-
-	ev := Evacuation{Dispatch: d.Name(), People: len(s.Passengers), Cars: cfg.Cars, Complete: s.Done()}
-	var done []float64
-	var waitSum float64
+	run := evacRun{floors: cfg.Floors, people: len(s.Passengers), cars: cfg.Cars, complete: s.Done()}
 	for _, p := range s.Passengers {
 		if p.AlightTick == 0 {
 			continue
 		}
-		done = append(done, float64(p.AlightTick)*sim.TickSeconds/60)
-		w := float64(p.BoardTick-p.ArriveTick) * sim.TickSeconds
-		waitSum += w
-		ev.MaxWait = math.Max(ev.MaxWait, w)
+		at := float64(p.AlightTick) * sim.TickSeconds / 60
+		run.alight = append(run.alight, at)
+		run.waits = append(run.waits, float64(p.BoardTick-p.ArriveTick)*sim.TickSeconds)
 		if p.Origin == cfg.Floors {
-			ev.TopFloor = math.Max(ev.TopFloor, float64(p.AlightTick)*sim.TickSeconds/60)
+			run.topFloor = math.Max(run.topFloor, at)
+		}
+	}
+	return run
+}
+
+// summarizeEvacuation combines the evacuations of a building's groups,
+// which run at the same time and independently (ADR-0011).
+func summarizeEvacuation(dispatch string, runs []evacRun) Evacuation {
+	ev := Evacuation{Dispatch: dispatch, Complete: true}
+	var done []float64
+	var waitSum float64
+	top := 0
+	for _, r := range runs {
+		ev.People += r.people
+		ev.Cars += r.cars
+		ev.Complete = ev.Complete && r.complete
+		done = append(done, r.alight...)
+		for _, w := range r.waits {
+			waitSum += w
+			ev.MaxWait = math.Max(ev.MaxWait, w)
+		}
+		if r.floors > top { // the building's top floor is in the highest zone
+			top, ev.TopFloor = r.floors, r.topFloor
 		}
 	}
 	if len(done) == 0 {
 		return ev
 	}
 	sort.Float64s(done)
+	limit := float64(evacLimitMinutes)
 	at := func(frac float64) float64 {
 		k := int(math.Ceil(frac*float64(ev.People))) - 1
 		if k >= len(done) {
-			return float64(limit) * sim.TickSeconds / 60 // not reached
+			return limit // not reached
 		}
 		return done[max(k, 0)]
 	}
@@ -259,14 +328,16 @@ func EvacuateReserving(r design.Result, reserved int) Evacuation {
 }
 
 // EvacuationSim returns a simulation with population people spread evenly
-// over the floors above the lobby, all waiting to go down to it.
+// over the floors the group serves above the lobby (the remainder on the
+// top floors), all waiting to go down to it.
 func EvacuationSim(cfg sim.Config, population int) (*sim.Simulation, error) {
 	s, err := sim.New(cfg)
 	if err != nil {
 		return nil, err
 	}
-	above := cfg.Floors - 1
-	for f := 2; f <= cfg.Floors; f++ {
+	low := max(2, cfg.LowestServed)
+	above := cfg.Floors - low + 1
+	for f := low; f <= cfg.Floors; f++ {
 		n := population / above
 		if f > cfg.Floors-population%above { // remainder goes to the top floors
 			n++

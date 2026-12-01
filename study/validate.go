@@ -67,6 +67,7 @@ func SimConfig(r design.Result) sim.Config {
 	ticks := func(s float64) int { return int(math.Round(s / sim.TickSeconds)) }
 	cfg := sim.DefaultConfig()
 	cfg.Floors = r.Floors
+	cfg.LowestServed = r.LowestServed
 	cfg.FloorHeight = r.FloorHeight
 	cfg.Cars = r.Cars
 	cfg.CarCapacity = r.Persons
