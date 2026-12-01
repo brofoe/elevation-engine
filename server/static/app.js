@@ -889,6 +889,8 @@ function onStarted(m) {
   closeMenu();
   const chips = $("carChips");
   chips.innerHTML = "";
+  chips.style.minHeight = "";
+  state.chipsH = 0;
   chips.classList.toggle("compact", m.cars > 10); // many cars: short chips, so the shafts keep their room
   let i = 0;
   for (const z of m.zones) {
@@ -979,6 +981,15 @@ function onFrame(fr) {
     const text = compact ? `${status2} · ${c.load}` : `${status} · ${c.load}/${capacity}${c.armed && !c.stuck ? " · fault armed" : ""}`;
     const meta = chip.querySelector(".meta");
     if (meta.textContent !== text) meta.textContent = text;
+  }
+  // The chips re-wrap as their text changes length. Let their area only
+  // grow during a run, so the view below doesn't jump up and down (a
+  // button there would move out from under the pointer).
+  const chipsEl = $("carChips");
+  const chipsH = chipsEl.offsetHeight;
+  if (chipsH > (state.chipsH || 0)) {
+    state.chipsH = chipsH;
+    chipsEl.style.minHeight = `${chipsH}px`;
   }
 
   // Fire recall banner.
@@ -1547,6 +1558,8 @@ function wireView() {
   const gone = () => $("view3dHint").classList.add("gone");
   $("view3d").addEventListener("pointerdown", gone, { once: true });
   $("view3d").addEventListener("wheel", gone, { once: true, passive: true });
+  // A new width may need fewer chip rows: let the chip area shrink again.
+  window.addEventListener("resize", () => { $("carChips").style.minHeight = ""; state.chipsH = 0; });
 }
 
 // ------------------------------------------------------------------- tabs

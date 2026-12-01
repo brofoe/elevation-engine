@@ -34,4 +34,5 @@ The audience is mainly the NovoPath review and the demo video. The 2D shaft view
 ## Consequences
 
 - No engine or API change.
+- Found during the build: the car chips re-wrapped as their text changed length and moved the view below them (`docs/FIXES.md`).
 - Verified in Chrome at 1500 px and 390 px (iframe), light and dark, with real clicks: the switch, a car menu from a 3D click, out of service, fire recall, the tour, and no rendering on other tabs or in 2D; no console errors.

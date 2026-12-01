@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-01: The live view jumped up and down during a zoned run
+- Symptom: in the 60-floor tower, a click on the 3D view's Camera tour button did nothing: between the screenshot and the click the button had moved 30 px.
+- Cause: the car chips' status text changes length every frame ("L · 0", "▲ 44 · 12"), so the chip rows re-wrapped and the view below them moved up and down by a row.
+- Fix: during a run the chip area's height only grows (reset on each start and on a window resize), so a re-wrap moves the view at most once, in the first seconds (`server/static/app.js`). Fixed chip widths were tried first and cost a row per zone.
+- Guard: comment at the code; checked in Chrome by sampling the view's position for 20 s at 10×.
+
 ## 2026-12-01: The report overflowed a phone screen
 - Symptom: in the Report tab at 390 px, the report was 389 px wide inside a 343 px frame and scrolled sideways.
 - Cause: the print-oriented template kept 24 px page padding and did not let numbers wrap, so the four-column design table could not shrink.
