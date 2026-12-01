@@ -6,7 +6,7 @@ Size, simulate and safety-check elevator systems for high-rise buildings. Built 
 
 ## Run it
 
-You need [Go 1.23 or newer](https://go.dev/dl/).
+You need [Go 1.26 or newer](https://go.dev/dl/).
 
 ```
 git clone <this repository>
