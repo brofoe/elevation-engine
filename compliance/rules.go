@@ -84,6 +84,7 @@ type Item struct {
 	Detail      string   `json:"detail"`            // what was found, in plain language
 	Fix         string   `json:"fix,omitempty"`     // fail: what to change; needs-input: what to declare
 	Assumed     []string `json:"assumed,omitempty"` // facts the result relies on that were assumed, not entered
+	Needs       []string `json:"needs,omitempty"`   // needs-input: the unknown facts, by name
 }
 
 // Summary counts items by status.
@@ -281,6 +282,7 @@ func needsInput(it Item, missing []string) Item {
 			continue
 		}
 		seen[name] = true
+		it.Needs = append(it.Needs, name)
 		info := Catalog[name]
 		labels = append(labels, info.Label)
 		hint := "a number"

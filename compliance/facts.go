@@ -16,6 +16,7 @@ type FactInfo struct {
 	Unit     string `json:"unit,omitempty"`
 	YesNo    bool   `json:"yesNo,omitempty"`    // 1 = yes, 0 = no
 	Declared bool   `json:"declared,omitempty"` // entered by the architect, not measured
+	Short    string `json:"short,omitempty"`    // short label for a declared fact's UI control
 }
 
 // Catalog lists every fact. Rule files may only name facts listed here.
@@ -48,18 +49,18 @@ var Catalog = map[string]FactInfo{
 	"evacuationMin":         {Label: "simulated time to evacuate everyone by elevator", Unit: "min"},
 
 	// Declared by the architect.
-	"evacuationTargetMin":         {Label: "evacuation time target agreed with the fire engineer", Unit: "min", Declared: true},
-	"standbyPower":                {Label: "standby power serves the elevators", YesNo: true, Declared: true},
-	"fireServiceOperation":        {Label: "Phase I recall and Phase II firefighter operation specified on every car, with designated and alternate recall levels", YesNo: true, Declared: true},
-	"recallDetectors":             {Label: "smoke detection in elevator lobbies, machine rooms and hoistways initiates recall", YesNo: true, Declared: true},
-	"fireServiceLobby":            {Label: "enclosed fire service elevator lobby next to an exit stair on every floor", YesNo: true, Declared: true},
-	"hoistwayProtection":          {Label: "hoistway openings protected (enclosed lobby, extra rated doors or pressurization)", YesNo: true, Declared: true},
-	"extraExitStair":              {Label: "additional exit stairway provided", YesNo: true, Declared: true},
-	"occupantEvacuationElevators": {Label: "passenger elevators are occupant evacuation elevators", YesNo: true, Declared: true},
-	"accessibleControls":          {Label: "accessible car controls, hall buttons and signals specified", YesNo: true, Declared: true},
-	"firefightingLobby":           {Label: "firefighters lift is in a firefighting shaft with a protected lobby", YesNo: true, Declared: true},
-	"landingDoorsFireRated":       {Label: "landing doors have the required fire resistance", YesNo: true, Declared: true},
-	"stretcherRequired":           {Label: "national rules require a stretcher-size firefighters lift", YesNo: true, Declared: true},
+	"evacuationTargetMin":         {Label: "evacuation time target agreed with the fire engineer", Unit: "min", Declared: true, Short: "Evacuation time target"},
+	"standbyPower":                {Label: "standby power serves the elevators", YesNo: true, Declared: true, Short: "Standby power for the elevators"},
+	"fireServiceOperation":        {Label: "Phase I recall and Phase II firefighter operation specified on every car, with designated and alternate recall levels", YesNo: true, Declared: true, Short: "Phase I and II fire service operation"},
+	"recallDetectors":             {Label: "smoke detection in elevator lobbies, machine rooms and hoistways initiates recall", YesNo: true, Declared: true, Short: "Smoke detectors trigger recall"},
+	"fireServiceLobby":            {Label: "enclosed fire service elevator lobby next to an exit stair on every floor", YesNo: true, Declared: true, Short: "Enclosed fire service elevator lobby"},
+	"hoistwayProtection":          {Label: "hoistway openings protected (enclosed lobby, extra rated doors or pressurization)", YesNo: true, Declared: true, Short: "Hoistway openings protected"},
+	"extraExitStair":              {Label: "additional exit stairway provided", YesNo: true, Declared: true, Short: "Additional exit stairway"},
+	"occupantEvacuationElevators": {Label: "passenger elevators are occupant evacuation elevators", YesNo: true, Declared: true, Short: "Occupant evacuation elevators"},
+	"accessibleControls":          {Label: "accessible car controls, hall buttons and signals specified", YesNo: true, Declared: true, Short: "Accessible controls and signals"},
+	"firefightingLobby":           {Label: "firefighters lift is in a firefighting shaft with a protected lobby", YesNo: true, Declared: true, Short: "Firefighting shaft with protected lobby"},
+	"landingDoorsFireRated":       {Label: "landing doors have the required fire resistance", YesNo: true, Declared: true, Short: "Fire-rated landing doors"},
+	"stretcherRequired":           {Label: "national rules require a stretcher-size firefighters lift", YesNo: true, Declared: true, Short: "National rules require a stretcher lift"},
 }
 
 // DeclaredFacts returns the names of facts the architect can declare.
@@ -72,6 +73,30 @@ func DeclaredFacts() []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// Declarable returns the facts the architect can declare that code's rules
+// (and the design guidance) read, in the order the rules first use them.
+func Declarable(code string) ([]string, error) {
+	set, err := LoadRules(code)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	seen := map[string]bool{}
+	add := func(name string) {
+		if name != "" && Catalog[name].Declared && !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	for _, r := range set.Rules {
+		for _, c := range append(append([]Cond(nil), r.When...), r.Require...) {
+			add(c.Fact)
+			add(c.ValueFact)
+		}
+	}
+	return out, nil
 }
 
 // CarSize is a car's interior and door. Zero values mean "not entered".
@@ -133,6 +158,9 @@ func (p Project) Validate() error {
 		}
 		if info.YesNo && v != 0 && v != 1 {
 			return fmt.Errorf("%s must be yes or no", name)
+		}
+		if !info.YesNo && !(v > 0 && v < 1e6) {
+			return fmt.Errorf("%s must be a positive number", name)
 		}
 	}
 	if fc := p.FireServiceCar; fc != nil && (fc.RatedLoadKg <= 0 || fc.Speed < 0) {

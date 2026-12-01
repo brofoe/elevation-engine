@@ -3,7 +3,7 @@
 // them and presents what comes back.
 import { Shafts } from "./shafts.js";
 import * as U from "./units.js";
-import { initHelp, helpButton as hb } from "./help.js";
+import { initHelp, helpButton as hb, HELP } from "./help.js";
 
 const $ = (id) => document.getElementById(id);
 const LOADS = [630, 800, 1000, 1250, 1600];
@@ -11,6 +11,7 @@ const SPEEDS = [1.0, 1.6, 2.5, 3.5, 5.0, 6.0];
 
 const state = {
   presets: [],
+  catalog: null,       // code families and their declarable facts
   file: null,          // the project (scenario.File), always SI units
   evaluation: null,    // design.Candidate for the current inputs
   recommendation: null,
@@ -171,6 +172,7 @@ async function evaluate() {
     if (seq !== evalSeq) return;
     state.evaluation = cand;
     renderCheck();
+    renderCarPlaceholders();
   } catch (e) {
     if (seq !== evalSeq) return;
     state.evaluation = null;
@@ -264,6 +266,203 @@ function renderTradeoff() {
       <td>${c.interval.toFixed(1)} s</td><td>${c.hc5Percent.toFixed(1)}%</td><td>${status}</td></tr>`;
   }).join("");
   box.querySelector("thead").innerHTML = `<tr><th>Cars</th><th>${U.label("mass")}</th><th>${U.label("speed")}</th><th>Interval</th><th>HC5</th><th></th></tr>`;
+}
+
+// ------------------------------------------------- code and fire strategy
+//
+// What the checklist needs beyond the sizing inputs: the code family, the
+// architect's declarations, the actual car size and an optional separate
+// fire service car. All of it lives in state.file.compliance (SI units) and
+// is saved with the project. Changing it re-runs the checklist; the server
+// caches the safety simulations, so that is instant.
+
+function comp() {
+  const c = state.file.compliance;
+  c.code ||= "asme-ibc";
+  c.car ||= { widthMm: 0, depthMm: 0, doorMm: 0 };
+  c.declared ||= {};
+  return c;
+}
+
+// Optional numeric fields: blank means "not entered" (0 in the file).
+const OPT_FIELDS = [
+  { id: "carWidth", kind: "mm", si: [600, 5000, 10], imperialStep: 0.5, get: (c) => c.car.widthMm, set: (c, v) => { c.car.widthMm = v; } },
+  { id: "carDepth", kind: "mm", si: [600, 5000, 10], imperialStep: 0.5, get: (c) => c.car.depthMm, set: (c, v) => { c.car.depthMm = v; } },
+  { id: "carDoor", kind: "mm", si: [500, 3000, 10], imperialStep: 0.5, get: (c) => c.car.doorMm, set: (c, v) => { c.car.doorMm = v; } },
+  { id: "fcLoad", kind: "mass", si: [100, 5000, 50], imperialStep: 100, required: true, get: (c) => c.fireServiceCar?.ratedLoadKg, set: (c, v) => { c.fireServiceCar.ratedLoadKg = v; } },
+  { id: "fcSpeed", kind: "speed", si: [0.25, 12, 0.1], imperialStep: 10, round: 1000, get: (c) => c.fireServiceCar?.speed, set: (c, v) => { c.fireServiceCar.speed = v; } },
+  { id: "fcWidth", kind: "mm", si: [600, 5000, 10], imperialStep: 0.5, get: (c) => c.fireServiceCar?.size.widthMm, set: (c, v) => { c.fireServiceCar.size.widthMm = v; } },
+  { id: "fcDepth", kind: "mm", si: [600, 5000, 10], imperialStep: 0.5, get: (c) => c.fireServiceCar?.size.depthMm, set: (c, v) => { c.fireServiceCar.size.depthMm = v; } },
+  { id: "fcDoor", kind: "mm", si: [500, 3000, 10], imperialStep: 0.5, get: (c) => c.fireServiceCar?.size.doorMm, set: (c, v) => { c.fireServiceCar.size.doorMm = v; } },
+];
+
+function codeInfo() {
+  return state.catalog?.codes.find((x) => x.id === comp().code) || state.catalog?.codes[0];
+}
+
+// renderCompliance redraws the whole card: on start, load, code or unit change.
+function renderCompliance() {
+  if (!state.catalog) return;
+  const c = comp();
+  const seg = $("codeSeg");
+  if (!seg.children.length) {
+    seg.innerHTML = state.catalog.codes.map((x) =>
+      `<button type="button" data-code="${esc(x.id)}" title="${esc(x.name)}">${esc(x.short)}</button>`).join("");
+  }
+  for (const b of seg.children) b.setAttribute("aria-pressed", String(b.dataset.code === c.code));
+
+  const info = codeInfo();
+  for (const d of info.declarable) HELP[`decl:${d.name}`] = [d.short, `${cap(d.label)}.${d.unit ? ` In ${d.unit}.` : ""}`];
+  $("declList").innerHTML = info.declarable.map((d) => {
+    const v = c.declared[d.name];
+    const help = `<button class="help" data-help="decl:${esc(d.name)}"></button>`;
+    if (!d.yesNo) {
+      const val = v === undefined ? "" : v;
+      return `<div class="decl-row" id="decl-${esc(d.name)}"><span class="decl-label">${esc(d.short)} ${help}</span>
+        <div class="input num"><input type="number" min="1" max="600" step="1" inputmode="decimal" data-decl-num="${esc(d.name)}" value="${val}" placeholder="not set" aria-label="${esc(d.short)}"><span class="unit">${esc(d.unit)}</span></div></div>`;
+    }
+    const opt = (val, text, label) => `<button type="button" data-v="${val}" aria-pressed="${String(v === undefined ? val === "" : String(v) === val)}" aria-label="${label}">${text}</button>`;
+    return `<div class="decl-row" id="decl-${esc(d.name)}"><span class="decl-label">${esc(d.short)} ${help}</span>
+      <div class="seg tri" role="group" aria-label="${esc(d.short)}" data-decl="${esc(d.name)}">${opt("", "–", "Not declared")}${opt("1", "Yes", "Yes")}${opt("0", "No", "No")}</div></div>`;
+  }).join("");
+
+  const sys = U.getSystem();
+  for (const fd of OPT_FIELDS) {
+    const el = $(fd.id);
+    const v = fd.get(c);
+    el.value = v > 0 ? U.toDisplay(fd.kind, v) : "";
+    el.min = Math.floor(U.toDisplay(fd.kind, fd.si[0]));
+    el.max = Math.ceil(U.toDisplay(fd.kind, fd.si[1]));
+    el.step = sys === "imperial" ? fd.imperialStep : fd.si[2];
+    el.closest(".input").classList.remove("invalid");
+  }
+  $("fireCarOn").checked = !!c.fireServiceCar;
+  $("fireCarFields").hidden = !c.fireServiceCar;
+  renderCarPlaceholders();
+  renderComplianceSummary();
+}
+
+// renderCarPlaceholders shows the typical car the checklist assumes for
+// blank size fields (from the server's evaluation).
+function renderCarPlaceholders() {
+  const t = state.evaluation?.typicalCar;
+  for (const [id, key] of [["carWidth", "widthMm"], ["carDepth", "depthMm"], ["carDoor", "doorMm"]]) {
+    $(id).placeholder = t ? String(U.toDisplay("mm", t[key])) : "typical";
+  }
+}
+
+function renderComplianceSummary() {
+  if (!state.catalog) return;
+  const c = comp();
+  const info = codeInfo();
+  const total = info.declarable.length;
+  const answered = info.declarable.filter((d) => c.declared[d.name] !== undefined).length;
+  const pill = $("declCount");
+  pill.className = `pill ${answered === total ? "st-pass" : "st-input"}`;
+  setText(pill, `${answered}/${total} declared`);
+  setText($("declSummary"), `${answered} of ${total} answered`);
+
+  const mm = (v) => U.fmt("mm", v);
+  const car = c.car;
+  const entered = car.widthMm > 0 && car.depthMm > 0;
+  let carText = entered ? `${mm(car.widthMm)} × ${mm(car.depthMm)}` : "typical for the rated load";
+  if (car.doorMm > 0) carText += `, door ${mm(car.doorMm)}`;
+  else if (entered) carText += ", typical door";
+  setText($("carSizeSummary"), carText);
+  const fc = c.fireServiceCar;
+  setText($("fireCarSummary"), fc ? `separate, ${U.fmt("mass", fc.ratedLoadKg)}` : "the group's cars");
+}
+
+function onOptFieldInput(fd, el) {
+  const box = el.closest(".input");
+  const c = comp();
+  if (el.value.trim() === "") {
+    box.classList.toggle("invalid", !!fd.required);
+    if (fd.required) return;
+    fd.set(c, 0);
+  } else {
+    const raw = parseFloat(el.value);
+    if (!isFinite(raw) || raw < parseFloat(el.min) || raw > parseFloat(el.max)) {
+      box.classList.add("invalid");
+      return;
+    }
+    box.classList.remove("invalid");
+    const si = U.fromDisplay(fd.kind, raw);
+    fd.set(c, fd.round ? Math.round(si * fd.round) / fd.round : Math.round(si));
+  }
+  onComplianceChanged();
+}
+
+function onComplianceChanged() {
+  renderComplianceSummary();
+  // Re-check only an up-to-date assessment; a stale one waits for the button.
+  if (state.assessment && state.assessKey === designKey()) {
+    clearTimeout(state.reassessTimer);
+    state.reassessTimer = setTimeout(() => assess({ quiet: true }), 150);
+  }
+}
+
+// openDeclaration reveals the input for a fact the checklist asked about.
+function openDeclaration(name) {
+  const row = $(`decl-${name}`);
+  if (!row) return;
+  $("declBox").open = true;
+  row.scrollIntoView({ block: "center", behavior: "smooth" });
+  row.classList.remove("flash");
+  void row.offsetWidth; // restart the animation
+  row.classList.add("flash");
+  row.querySelector("button[aria-pressed='true'], input")?.focus({ preventScroll: true });
+}
+
+function wireCompliance() {
+  $("codeSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-code]");
+    if (!b || b.dataset.code === comp().code) return;
+    comp().code = b.dataset.code;
+    renderCompliance();
+    onComplianceChanged();
+  });
+  $("declList").addEventListener("click", (e) => {
+    const b = e.target.closest(".seg[data-decl] button");
+    if (!b) return;
+    const name = b.parentElement.dataset.decl;
+    if (b.dataset.v === "") delete comp().declared[name];
+    else comp().declared[name] = +b.dataset.v;
+    for (const x of b.parentElement.children) x.setAttribute("aria-pressed", String(x === b));
+    onComplianceChanged();
+  });
+  $("declList").addEventListener("input", (e) => {
+    const el = e.target.closest("input[data-decl-num]");
+    if (!el) return;
+    const name = el.dataset.declNum;
+    const box = el.closest(".input");
+    if (el.value.trim() === "") {
+      box.classList.remove("invalid");
+      delete comp().declared[name];
+    } else {
+      const v = parseFloat(el.value);
+      if (!isFinite(v) || v < +el.min || v > +el.max) { box.classList.add("invalid"); return; }
+      box.classList.remove("invalid");
+      comp().declared[name] = v;
+    }
+    onComplianceChanged();
+  });
+  for (const fd of OPT_FIELDS) {
+    const el = $(fd.id);
+    el.addEventListener("input", () => onOptFieldInput(fd, el));
+  }
+  $("fireCarOn").addEventListener("change", (e) => {
+    const c = comp();
+    c.fireServiceCar = e.target.checked
+      ? { ratedLoadKg: 1600, speed: 0, size: { widthMm: 0, depthMm: 0, doorMm: 0 } }
+      : undefined;
+    renderCompliance();
+    onComplianceChanged();
+  });
+  $("safetyOut").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-answer]");
+    if (b) openDeclaration(b.dataset.answer);
+  });
 }
 
 // ------------------------------------------------------------------- live
@@ -478,21 +677,31 @@ function renderMenu() {
 
 // ----------------------------------------------------------- safety check
 
-async function assess() {
+// assess runs the safety check. quiet re-checks after a declaration change:
+// the simulations are cached server-side, so it needs no spinner.
+let assessSeq = 0;
+async function assess({ quiet = false } = {}) {
+  const seq = ++assessSeq;
   const btn = $("assessBtn");
-  btn.disabled = true;
-  btn.innerHTML = `<span class="spinner"></span>Simulating…`;
+  if (!quiet) {
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner"></span>Simulating…`;
+  }
   try {
     const key = designKey();
-    state.assessment = await api("/api/assess", state.file);
+    const a = await api("/api/assess", state.file);
+    if (seq !== assessSeq) return;
+    state.assessment = a;
     state.assessKey = key;
     renderSafety();
     renderStale();
   } catch (e) {
-    toast(e.message);
+    if (seq === assessSeq) toast(e.message);
   } finally {
-    btn.disabled = false;
-    btn.innerHTML = `${icon("shield")}Run safety check`;
+    if (!quiet) {
+      btn.disabled = false;
+      btn.innerHTML = `${icon("shield")}Run safety check`;
+    }
   }
 }
 
@@ -539,6 +748,7 @@ function renderSafety() {
   const items = [...cl.items].sort((x, y) => order.indexOf(x.status) - order.indexOf(y.status));
   const sm = cl.summary;
 
+
   out.innerHTML = `
     <h3>Scenarios (simulated)</h3>
     <div class="scenario"><div class="body">
@@ -554,7 +764,6 @@ function renderSafety() {
       ${statusPill("fail", `${sm.fail} fail`)}${statusPill("needs-input", `${sm.needsInput} need input`)}
       ${statusPill("pass", `${sm.pass} pass`)}${statusPill("not-applicable", `${sm.notApplicable} n/a`)}
     </div>
-    <p class="sub" style="margin-bottom:6px">Read-only for now. Declarations (standby power, lobbies, detectors…) can't be set in the UI yet, so items that need them show what to declare.</p>
     ${items.map((it) => `
       <details class="check-item">
         <summary>${statusPill(it.status)}<span class="what"><b>${esc(it.topic)}</b><span>${esc(it.requirement)}</span></span></summary>
@@ -562,10 +771,23 @@ function renderSafety() {
           <div class="clause">${esc(it.clause)}<span class="unverified" data-help="unverified" tabindex="0">UNVERIFIED</span></div>
           <div>${esc(it.detail)}</div>
           ${it.assumed && it.assumed.length ? `<div class="clause">Assumed, not entered: ${esc(it.assumed.join("; "))}. ${hb("assumed")}</div>` : ""}
-          ${it.fix ? `<div class="fix"><b>Fix:</b> ${esc(it.fix)}</div>` : ""}
+          ${fixOrAnswer(it)}
         </div>
       </details>`).join("")}
     <p class="disclaimer">${esc(cl.disclaimer)}</p>`;
+}
+
+// fixOrAnswer shows a failed item's fix, or for a needs-input item a button
+// that opens the input it needs.
+function fixOrAnswer(it) {
+  if (it.status !== "needs-input") return it.fix ? `<div class="fix"><b>Fix:</b> ${esc(it.fix)}</div>` : "";
+  const decl = new Set(codeInfo()?.declarable.map((d) => d.name));
+  const names = (it.needs || []).filter((n) => decl.has(n));
+  if (!names.length) return it.fix ? `<div class="fix">${esc(it.fix)}</div>` : "";
+  return `<div class="fix answer"><span>Answer in <b>Code &amp; fire strategy</b>:</span>${names.map((n) => {
+    const d = codeInfo().declarable.find((x) => x.name === n);
+    return `<button type="button" class="btn small" data-answer="${esc(n)}">${esc(d.short)}</button>`;
+  }).join("")}</div>`;
 }
 
 // ------------------------------------------------------- save, load, export
@@ -605,6 +827,7 @@ async function load(file) {
   renderSafety();
   renderTradeoff();
   renderInputs();
+  renderCompliance();
   setMode(state.file.run.mode || "upPeak");
   $("seed").value = state.file.run.seed || 1;
   $("demand").value = state.file.run.demandPercent || 100;
@@ -645,6 +868,7 @@ function setUnits(sys) {
   renderInputs();
   renderCheck();
   renderTradeoff();
+  renderCompliance();
   if (state.recommendation) {
     const d = state.recommendation.design;
     if ($("recNote").querySelector("b") && state.recommendation.pass) {
@@ -660,6 +884,7 @@ function setMode(mode) {
 // ------------------------------------------------------------------ wiring
 
 function wire() {
+  wireCompliance();
   for (const fd of FIELDS) {
     const el = $(fd.id);
     el.addEventListener("input", () => onFieldInput(fd, el));
@@ -739,7 +964,7 @@ function wire() {
     closeMenu();
   });
 
-  $("assessBtn").addEventListener("click", assess);
+  $("assessBtn").addEventListener("click", () => assess());
   $("saveBtn").addEventListener("click", save);
   $("loadBtn").addEventListener("click", () => $("loadFile").click());
   $("loadFile").addEventListener("change", (e) => {
@@ -780,8 +1005,9 @@ async function init() {
   state.shafts = new Shafts($("shafts"), $("canvasWrap"), (car, x, y) => openMenu(car, x + 8, y + 8));
   wire();
   try {
-    const [presets, defaults] = await Promise.all([api("/api/presets"), api("/api/defaults")]);
+    const [presets, defaults, catalog] = await Promise.all([api("/api/presets"), api("/api/defaults"), api("/api/catalog")]);
     state.presets = presets;
+    state.catalog = catalog;
     state.defaults = defaults;
     state.file = structuredClone(defaults);
     const p = presets.find((x) => x.id === defaults.presetId);
@@ -792,6 +1018,7 @@ async function init() {
   }
   $("seed").value = state.file.run.seed;
   renderInputs();
+  renderCompliance();
   await recommend({ restart: false });
   connect();
 }

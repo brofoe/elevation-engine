@@ -58,6 +58,39 @@ func TestAPI(t *testing.T) {
 	if code := post(t, ts, "/api/assess", f, &a); code != 200 || len(a.Checklist.Items) == 0 || a.Safety.Evacuation.People != 1200 {
 		t.Errorf("assess: %d, %d items", code, len(a.Checklist.Items))
 	}
+
+	// Declarations re-evaluate the checklist (safety results come from the cache).
+	var cat Catalog
+	resp, err := http.Get(ts.URL + "/api/catalog")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&cat)
+	resp.Body.Close()
+	if len(cat.Codes) != 2 || len(cat.Codes[0].Declarable) == 0 || cat.Codes[0].Declarable[0].Short == "" {
+		t.Fatalf("catalog: %+v", cat)
+	}
+	status := func(a compliance.Assessment, id string) compliance.Status {
+		for _, it := range a.Checklist.Items {
+			if it.ID == id {
+				return it.Status
+			}
+		}
+		t.Fatalf("no item %s", id)
+		return ""
+	}
+	if st := status(a, "ibc-standby-power"); st != compliance.NeedsInput {
+		t.Fatalf("undeclared standby power: %s", st)
+	}
+	for v, want := range map[float64]compliance.Status{1: compliance.Pass, 0: compliance.Fail} {
+		g := f
+		g.Compliance.Declared = map[string]float64{"standbyPower": v}
+		var b compliance.Assessment
+		if code := post(t, ts, "/api/assess", g, &b); code != 200 || status(b, "ibc-standby-power") != want {
+			t.Errorf("standbyPower=%v: %d %s", v, code, status(b, "ibc-standby-power"))
+		}
+	}
+
 	bad := f
 	bad.Building.Floors = 1
 	var e map[string]string
@@ -65,7 +98,7 @@ func TestAPI(t *testing.T) {
 		t.Errorf("bad building: %d %v", code, e)
 	}
 
-	resp, err := http.Get(ts.URL + "/")
+	resp, err = http.Get(ts.URL + "/")
 	if err != nil || resp.StatusCode != 200 {
 		t.Fatalf("index: %v %v", err, resp)
 	}

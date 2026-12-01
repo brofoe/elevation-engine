@@ -128,6 +128,47 @@
         </details>
       </div>
     </section>
+
+    <section class="card" aria-labelledby="codeTitle" id="codeCard">
+      <div class="card-head">
+        <h2 id="codeTitle">Code &amp; fire strategy <button class="help" data-help="codeCard"></button></h2>
+        <span class="pill st-na" id="declCount"></span>
+      </div>
+      <div class="stack">
+        <div class="field"><span>Code family <button class="help" data-help="code"></button></span>
+          <div class="seg block" role="group" aria-label="Code family" id="codeSeg"></div>
+        </div>
+        <details class="disclose" id="declBox">
+          <summary><span>Declarations</span><small id="declSummary"></small></summary>
+          <div class="decl-list" id="declList"></div>
+        </details>
+        <details class="disclose" id="carSizeBox">
+          <summary><span>Car size</span><small id="carSizeSummary"></small></summary>
+          <div class="grid3">
+            <label class="field"><span>Width</span><div class="input"><input id="carWidth" type="number" inputmode="decimal"><span class="unit" data-unit="mm">mm</span></div></label>
+            <label class="field"><span>Depth</span><div class="input"><input id="carDepth" type="number" inputmode="decimal"><span class="unit" data-unit="mm">mm</span></div></label>
+            <label class="field"><span>Door</span><div class="input"><input id="carDoor" type="number" inputmode="decimal"><span class="unit" data-unit="mm">mm</span></div></label>
+          </div>
+          <small class="hint">Interior width (side to side), depth (front to back) and door clear width. Blank fields use the typical car for the rated load (ISO 4190-1), shown in grey. <button class="help" data-help="carSize"></button></small>
+        </details>
+        <details class="disclose" id="fireCarBox">
+          <summary><span>Fire service car</span><small id="fireCarSummary"></small></summary>
+          <label class="check"><input type="checkbox" id="fireCarOn"><span>A separate fire service car, outside the passenger group <button class="help" data-help="fireCar"></button></span></label>
+          <div id="fireCarFields" class="stack" hidden>
+            <div class="grid2">
+              <label class="field"><span>Rated load</span><div class="input"><input id="fcLoad" type="number" inputmode="decimal"><span class="unit" data-unit="mass">kg</span></div></label>
+              <label class="field"><span>Speed</span><div class="input"><input id="fcSpeed" type="number" inputmode="decimal" placeholder="group's"><span class="unit" data-unit="speed">m/s</span></div></label>
+            </div>
+            <div class="grid3">
+              <label class="field"><span>Width</span><div class="input"><input id="fcWidth" type="number" inputmode="decimal" placeholder="auto"><span class="unit" data-unit="mm">mm</span></div></label>
+              <label class="field"><span>Depth</span><div class="input"><input id="fcDepth" type="number" inputmode="decimal" placeholder="auto"><span class="unit" data-unit="mm">mm</span></div></label>
+              <label class="field"><span>Door</span><div class="input"><input id="fcDoor" type="number" inputmode="decimal" placeholder="auto"><span class="unit" data-unit="mm">mm</span></div></label>
+            </div>
+            <small class="hint">Blank size fields (auto) use the typical car for this load; blank speed uses the group's speed.</small>
+          </div>
+        </details>
+      </div>
+    </section>
   </div>
 
   <!-- ============ center: live simulation ============ -->

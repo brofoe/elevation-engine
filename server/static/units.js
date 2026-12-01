@@ -1,14 +1,14 @@
 // Metric/imperial display. The engine and every file stay in SI units; this
 // only converts what is shown and what is typed.
 
-const FACTOR = { length: 3.28084, speed: 196.850394, mass: 2.20462262 };
+const FACTOR = { length: 3.28084, speed: 196.850394, mass: 2.20462262, mm: 1 / 25.4 };
 const LABEL = {
-  metric: { length: "m", speed: "m/s", mass: "kg" },
-  imperial: { length: "ft", speed: "fpm", mass: "lb" },
+  metric: { length: "m", speed: "m/s", mass: "kg", mm: "mm" },
+  imperial: { length: "ft", speed: "fpm", mass: "lb", mm: "in" },
 };
 const DIGITS = {
-  metric: { length: 2, speed: 2, mass: 0 },
-  imperial: { length: 2, speed: 0, mass: 0 },
+  metric: { length: 2, speed: 2, mass: 0, mm: 0 },
+  imperial: { length: 2, speed: 0, mass: 0, mm: 1 },
 };
 
 let system = "metric";

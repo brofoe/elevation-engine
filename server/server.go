@@ -13,6 +13,7 @@ import (
 	"io/fs"
 	"net/http"
 	"sort"
+	"sync"
 
 	"elevatorsim/compliance"
 	"elevatorsim/design"
@@ -38,12 +39,13 @@ func DefaultOptions() Options {
 
 // New returns the HTTP handler for the UI.
 func New(o Options) http.Handler {
-	s := &server{opts: o}
+	s := &server{opts: o, safety: map[string]study.Safety{}}
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(staticFiles, "static")
 	mux.Handle("GET /", http.FileServerFS(static))
 	mux.HandleFunc("GET /api/presets", s.presets)
 	mux.HandleFunc("GET /api/defaults", s.defaults)
+	mux.HandleFunc("GET /api/catalog", s.catalog)
 	mux.HandleFunc("POST /api/evaluate", s.evaluate)
 	mux.HandleFunc("POST /api/recommend", s.recommend)
 	mux.HandleFunc("POST /api/assess", s.assess)
@@ -53,6 +55,77 @@ func New(o Options) http.Handler {
 
 type server struct {
 	opts Options
+
+	mu     sync.Mutex
+	safety map[string]study.Safety // by design and targets; see safetyFor
+}
+
+// maxCachedSafety bounds the safety cache; it is cleared when full.
+const maxCachedSafety = 64
+
+// safetyFor returns the safety scenarios for a design. The simulations are
+// deterministic and depend only on the design and the targets, not on the
+// code, declarations or car size, so the result is cached: changing a
+// declaration re-checks the checklist instantly instead of re-simulating.
+func (s *server) safetyFor(cand design.Candidate, c design.Criteria) (study.Safety, error) {
+	k, _ := json.Marshal([]any{cand.Result, c})
+	key := string(k)
+	s.mu.Lock()
+	sf, ok := s.safety[key]
+	s.mu.Unlock()
+	if ok {
+		return sf, nil
+	}
+	sf, err := study.SafetyScenarios(cand.Result, c, s.opts.Assess)
+	if err != nil {
+		return sf, err
+	}
+	s.mu.Lock()
+	if len(s.safety) >= maxCachedSafety {
+		clear(s.safety)
+	}
+	s.safety[key] = sf
+	s.mu.Unlock()
+	return sf, nil
+}
+
+// Catalog is what /api/catalog returns: the code families and, for each,
+// the facts the architect can declare, in rule order.
+type Catalog struct {
+	Codes []CodeInfo `json:"codes"`
+}
+
+// CodeInfo is one selectable code family.
+type CodeInfo struct {
+	ID         string         `json:"id"`
+	Short      string         `json:"short"` // for the code switch
+	Name       string         `json:"name"`  // editions the rules were written against
+	Declarable []DeclaredFact `json:"declarable"`
+}
+
+// DeclaredFact is one fact the architect can declare.
+type DeclaredFact struct {
+	Name string `json:"name"`
+	compliance.FactInfo
+}
+
+func (s *server) catalog(w http.ResponseWriter, r *http.Request) {
+	var out Catalog
+	for _, code := range compliance.Codes {
+		set, err := compliance.LoadRules(code)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		names, _ := compliance.Declarable(code)
+		short := map[string]string{compliance.ASME: "ASME A17.1 / IBC", compliance.EN: "EN 81 / ISO 8100"}[code]
+		ci := CodeInfo{ID: code, Short: short, Name: set.Name}
+		for _, n := range names {
+			ci.Declarable = append(ci.Declarable, DeclaredFact{Name: n, FactInfo: compliance.Catalog[n]})
+		}
+		out.Codes = append(out.Codes, ci)
+	}
+	writeJSON(w, out)
 }
 
 func (s *server) presets(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +150,14 @@ func (s *server) evaluate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, cand)
+	writeJSON(w, Evaluation{Candidate: cand, TypicalCar: compliance.TypicalCarSize(cand.RatedLoadKg)})
+}
+
+// Evaluation is what /api/evaluate returns: the analytical result and the
+// typical car size the checklist assumes until the architect enters one.
+type Evaluation struct {
+	design.Candidate
+	TypicalCar compliance.CarSize `json:"typicalCar"`
 }
 
 // Recommendation is what /api/recommend returns: the chosen design and the
@@ -136,7 +216,7 @@ func (s *server) assess(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	safety, err := study.SafetyScenarios(cand.Result, f.Criteria, s.opts.Assess)
+	safety, err := s.safetyFor(cand, f.Criteria)
 	if err != nil {
 		writeError(w, err)
 		return
