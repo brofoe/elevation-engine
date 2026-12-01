@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-11-30: A fresh Windows checkout failed the report test
+- Symptom: in a new worktree (Windows, `core.autocrlf=true`), `TestReportGolden` failed on the HTML report, and `gofmt -l` listed unchanged Go files.
+- Cause: Git checked text files out with CRLF. The embedded report template then rendered CRLF lines, unlike its LF golden file; gofmt wants LF. The main working tree happened to have LF, so the problem only showed in fresh checkouts.
+- Fix: `.gitattributes` checks out every text file with LF (`* text=auto eol=lf`); golden files stay byte for byte (`-text`).
+- Guard: commits are verified in a fresh worktree; a clean checkout must pass `go test ./...` and `gofmt -l .`.
+
 ## 2026-11-30: Stretcher rule ignored deep passenger cars
 - Symptom: found in a rule audit. With a deep passenger group (1,400 × 2,400 mm) and a smaller separate fire service car, IBC §3002.4 (one car that takes a stretcher) failed.
 - Cause: the rule read the fire service car's dimensions, but the code asks for any one elevator.

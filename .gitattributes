@@ -1,2 +1,7 @@
+# Check out text files with LF on every platform: Go tooling (gofmt) and
+# the embedded report template expect LF, and a CRLF checkout on Windows
+# (core.autocrlf=true) broke the HTML report golden test.
+* text=auto eol=lf
+
 # Golden files are compared byte for byte; never convert their line endings.
 *.golden -text
