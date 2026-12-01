@@ -14,7 +14,7 @@ Reassessed on 2026-12-01 against the NovoPath brief and the cut line in CLAUDE.m
 | Traffic | Up-peak Poisson only. **Missing:** down-peak, lunch (two-way) and passenger traits (wheelchair, luggage) |
 | Dispatch | Collective plus the evacuation dispatcher. **Missing:** cost-based group control, destination dispatch, head-to-head comparison |
 | Physics | S-curve motion and door timing. **Missing:** energy and regeneration, rope sway and comfort |
-| UI | One screen, presets, Recommend, live shafts, what-ifs, save/load replay, help everywhere, phone layout, workspaces A/B with Compare (ADR-0013). **Missing:** Report and Inspector tabs |
+| UI | One screen, presets, Recommend, live shafts, what-ifs, save/load replay, help everywhere, phone layout, workspaces A/B with Compare (ADR-0013), tabs, 3D view, Inspector with captured runs as zoomable slides (ADR-0014–0017). **Missing:** the Report dashboard |
 | Process | 12 ADRs, a fix log, unit, determinism and golden tests. **Missing:** an up-to-date README or design doc, and the demo video |
 
 The architect path, from preset to recommended design to safety check to verdict to fixes to report, works end to end for every preset, including the supertall one. The biggest gaps against the brief are **energy and operating cost**, **traffic beyond up-peak** and **dispatch comparison**.
@@ -31,8 +31,8 @@ The audience is mainly the NovoPath review and the demo video, and first impress
 
    three.js is bundled into the binary so the app works offline (ADR when built). The 3D view follows the same frames, what-ifs and recall as 2D.
 3. **Report and Inspector tabs.**
-   - Report: a dashboard (verdict, key tiles, charts) above the full live report, with Print/PDF, CSV and JSON; a Compare section when B exists.
-   - Inspector: one car's log, one passenger's trip, and floors at a glance (a heat map of waits and queues).
+   - Report: a dashboard (verdict, key tiles, charts) above the full live report, with Print/PDF, CSV and JSON; a Compare section when B exists. *Cut to the verdict and a few tiles if time is short.*
+   - ~~Inspector~~ Done (ADR-0017), redirected with the user on 2026-12-01 to mirror a pathology LIS/IMS (the reviewer's domain): a captured run is a slide with an accession number and a hash, stored in SQLite, served as a Deep Zoom pyramid and opened in OpenSeadragon. Click any point for the floor's queue, the passengers (with their trip drawn) and the nearest car's stops; pin notes. Not built (the user chose the viewer and storage instead): case sign-off with amendments, an audit trail, a FHIR-style export.
 4. **First run, tour and hints.**
    - The first visit opens on the showcase (the 60-floor zoned tower in 3D, running); later visits reopen on what was used last, with workspaces remembered in the browser.
    - A "Take the tour" button plays a scripted story: preset → Recommend → safety check → one-click fix → zoned tower in 3D → Compare → fire recall → report. The viewer chooses auto-play (pausable, captioned, good for recording) or click-through.
@@ -61,7 +61,7 @@ The audience is mainly the NovoPath review and the demo video, and first impress
 
 12. Sky lobbies and more than 4 zones; a car size per zone; lobby crowding between zones (ADR-0011).
 13. The ADA centered-door size (80 × 51 in), once the door position is an input; wide stretcher cars (stretcher across the car).
-14. An Inspector tab (one passenger's trip, a car's event log), and timeline scrubbing.
+14. ~~An Inspector tab~~ (done, ADR-0017); timeline scrubbing of the live run; region annotations and note authors on slides.
 15. Minimum door dwell in the sizing formula (it is about 13% optimistic; the verdict already uses the simulation).
 16. A server-side PDF file instead of print to PDF.
 17. Rope sway and comfort metrics; stack effect.

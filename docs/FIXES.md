@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-01: Slide colors were wrong in the viewer
+- Symptom: in the Inspector, a lightly used floor's ochre shade showed as bright lemon yellow, door halos as cyan, and the floor grid vanished on the light theme, though the tiles' pixels were right (checked by reading a tile back).
+- Cause: OpenSeadragon 5 draws with WebGL by default, and its drawer treated the tiles' non-premultiplied translucent pixels as premultiplied, brightening every partly transparent color.
+- Fix: the viewer uses OpenSeadragon's canvas drawer (`drawer: "canvas"` in `server/static/inspector.js`).
+- Guard: comment at the option; ADR-0017. When upgrading OpenSeadragon, compare a translucent tile pixel in the viewer with the PNG.
+
 ## 2026-12-01: The live view jumped up and down during a zoned run
 - Symptom: in the 60-floor tower, a click on the 3D view's Camera tour button did nothing: between the screenshot and the click the button had moved 30 px.
 - Cause: the car chips' status text changes length every frame ("L · 0", "▲ 44 · 12"), so the chip rows re-wrapped and the view below them moved up and down by a row.

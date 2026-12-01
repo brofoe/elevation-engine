@@ -39,6 +39,10 @@
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
   <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="7.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/><path d="M5.5 9h2.5M16 9h2.5M5.5 13h2.5M16 13h2.5"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+  <symbol id="i-slide" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="1.5"/><path d="M6.5 6v12"/><path d="M9.5 14.5l3-4 2.5 2.5 3-4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
   <symbol id="i-lift" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 3v18M8.5 9l1.5-2 1.5 2M12.5 15l1.5 2 1.5-2"/></symbol>
 </svg>
 
@@ -70,6 +74,7 @@
     <button type="button" role="tab" id="tab-simulate" data-tab="simulate" aria-controls="panel-simulate" aria-selected="true">Simulate</button>
     <button type="button" role="tab" id="tab-compare" data-tab="compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1">Compare <span class="tab-ab">A·B</span></button>
     <button type="button" role="tab" id="tab-report" data-tab="report" aria-controls="panel-report" aria-selected="false" tabindex="-1">Report</button>
+    <button type="button" role="tab" id="tab-inspector" data-tab="inspector" aria-controls="panel-inspector" aria-selected="false" tabindex="-1">Inspector <span class="tab-count" id="slideCount" hidden></span></button>
   </div>
   <div class="workspaces" role="group" aria-label="Workspaces">
     <span class="ws-label">Workspace</span>
@@ -259,6 +264,7 @@
           <button type="button" data-speed="100" aria-pressed="false">100×</button>
         </div>
         <span class="clock" id="clock" aria-label="Simulated time">0:00:00</span>
+        <button type="button" class="btn" id="captureBtn" data-help="capture"><svg class="i"><use href="#i-slide"/></svg><span class="label">Capture slide</span></button>
         <span class="spacer"></span>
         <div class="demand" id="demandBox">
           <label for="demand">Demand</label> <button class="help" data-help="demand"></button>
@@ -405,6 +411,40 @@
     </div>
     <div class="report-status" id="reportStatus" hidden></div>
     <iframe class="report-frame" id="reportFrame" title="Architect report"></iframe>
+  </div>
+</section>
+
+<section class="panel" id="panel-inspector" role="tabpanel" aria-labelledby="tab-inspector" hidden>
+  <div class="panel-inner insp-inner">
+    <div class="panel-head">
+      <h2>Inspector <button class="help" data-help="inspector"></button></h2>
+      <p class="sub">Captured runs, kept as slides. Zoom from the whole run down to one door cycle, click any point to see what happened there, and pin notes.</p>
+    </div>
+    <div class="insp">
+      <div class="insp-list" id="slideList" role="group" aria-label="Slides"></div>
+      <div class="insp-empty-state" id="slideEmpty" hidden>
+        <svg class="i"><use href="#i-slide"/></svg>
+        <p><b>No slides yet.</b> On Simulate, let a run play, then press <b>Capture slide</b>. The run so far is stored here as a zoomable slide.</p>
+        <button type="button" class="btn primary" data-tab-go="simulate">Go to Simulate</button>
+      </div>
+      <div class="insp-main" id="slideMain" hidden>
+        <div class="insp-head" id="slideHead"></div>
+        <div class="slide-stage" id="slideStage">
+          <div class="osd" id="osd" role="img" aria-label="Slide: car paths over time, floors up the side; click a point to inspect it"></div>
+          <canvas class="slide-axes" id="slideAxes" aria-hidden="true"></canvas>
+          <div class="note-pins" id="notePins"></div>
+          <div class="slide-tools" id="slideTools" role="group" aria-label="Zoom">
+            <button type="button" class="btn icon small" data-slide="in" aria-label="Zoom in" title="Zoom in"><svg class="i"><use href="#i-plus"/></svg></button>
+            <button type="button" class="btn icon small" data-slide="out" aria-label="Zoom out" title="Zoom out"><svg class="i"><use href="#i-minus"/></svg></button>
+            <button type="button" class="btn small" data-slide="floors" title="Every floor fills the height">Floors</button>
+            <button type="button" class="btn small" data-slide="whole" title="The whole run"><svg class="i"><use href="#i-fit"/></svg>Whole run</button>
+          </div>
+        </div>
+        <div class="slide-nav" title="The whole run: click or drag to move the view"><div id="slideNav"></div></div>
+        <div class="insp-probe" id="slideProbe" aria-live="polite"></div>
+      </div>
+      <aside class="insp-props" id="slideProps" aria-label="Slide properties"></aside>
+    </div>
   </div>
 </section>
 

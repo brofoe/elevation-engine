@@ -839,6 +839,7 @@ function connect() {
     try { m = JSON.parse(ev.data); } catch { return; }
     if (m.type === "started") onStarted(m);
     else if (m.type === "frame") onFrame(m);
+    else if (m.type === "capture") onCapture(m);
     else if (m.type === "error") toast(m.message);
   };
   ws.onclose = () => {
@@ -1567,7 +1568,7 @@ function wireView() {
 // Simulate, Compare and Report (ADR-0014). The tab is in the URL hash, so
 // reload and Back keep it. The live run keeps going on other tabs.
 
-const TABS = ["simulate", "compare", "report"];
+const TABS = ["simulate", "compare", "report", "inspector"];
 state.tab = "simulate";
 
 function setTab(name, { focus = false, push = true } = {}) {
@@ -1586,6 +1587,74 @@ function setTab(name, { focus = false, push = true } = {}) {
   if (changed) window.scrollTo(0, 0);
   if (name === "compare") refreshCompare();
   if (name === "report") refreshReport();
+  if (name === "inspector") { refreshInspector({ openAcc: state.inspectorOpen }); state.inspectorOpen = null; }
+}
+
+// ------------------------------------------------------- Inspector, slides
+
+// The Inspector module (and its viewer) loads the first time it's opened.
+async function getInspector() {
+  if (!state.inspector) {
+    const { Inspector } = await import("./inspector.js");
+    state.inspector = new Inspector({
+      list: $("slideList"), empty: $("slideEmpty"), main: $("slideMain"), head: $("slideHead"),
+      stage: $("slideStage"), osd: $("osd"), axes: $("slideAxes"), pins: $("notePins"),
+      tools: $("slideTools"), probe: $("slideProbe"), props: $("slideProps"),
+    }, {
+      toast,
+      replay: async (json, acc) => {
+        await load({ text: async () => json, name: acc });
+        setTab("simulate");
+      },
+    });
+  }
+  return state.inspector;
+}
+
+async function refreshInspector(opts) {
+  try {
+    const ins = await getInspector();
+    await ins.refresh(opts);
+    renderSlideCount(ins.slides.length);
+  } catch (e) {
+    toast(`Inspector: ${e.message}`);
+  }
+}
+
+function renderSlideCount(n) {
+  const c = $("slideCount");
+  c.hidden = !n;
+  c.textContent = n || "";
+}
+
+// capture asks the live session for its project as it runs (what-ifs
+// included) and the current tick; onCapture stores that as a slide.
+function capture() {
+  if (!state.frame || state.frame.tick < 1) {
+    toast("Let the run play first: a slide records the run so far.");
+    return;
+  }
+  $("captureBtn").disabled = true;
+  send({ type: "capture" });
+  setTimeout(() => { $("captureBtn").disabled = false; }, 8000); // if the reply never comes
+}
+
+async function onCapture(m) {
+  const mode = m.project.run.mode === "evacuation" ? "evacuation" : "up-peak";
+  try {
+    const sl = await api("/api/slides", { title: `${m.project.name || "Run"}, ${mode}`, ticks: m.ticks, project: m.project });
+    toast(`Captured ${sl.accession}: the first ${clock(sl.seconds)} of the run. Open the Inspector to view it.`);
+    if (state.tab === "inspector") await refreshInspector({ openAcc: sl.accession });
+    else {
+      state.inspectorOpen = sl.accession;
+      const n = parseInt($("slideCount").textContent, 10) || 0;
+      renderSlideCount(n + 1);
+    }
+  } catch (e) {
+    toast(`Could not capture: ${e.message}`);
+  } finally {
+    $("captureBtn").disabled = false;
+  }
 }
 
 function wireTabs() {
@@ -1857,6 +1926,11 @@ function wire() {
   });
 
   $("assessBtn").addEventListener("click", () => assess());
+  $("captureBtn").addEventListener("click", capture);
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tab-go]");
+    if (b) setTab(b.dataset.tabGo);
+  });
   $("saveBtn").addEventListener("click", save);
   $("loadBtn").addEventListener("click", () => $("loadFile").click());
   $("loadFile").addEventListener("change", (e) => {
@@ -1887,6 +1961,7 @@ function wire() {
     renderThemeIcon();
     state.shafts.readColors();
     state.view3d?.readColors();
+    state.inspector?.draw();
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     renderThemeIcon();
@@ -1933,6 +2008,7 @@ async function init() {
   await recommend({ restart: false });
   connect();
   setTab(location.hash.slice(1), { push: false });
+  if (state.tab !== "inspector") api("/api/slides").then((d) => renderSlideCount(d.slides.length)).catch(() => {});
   // Phones start in 2D; otherwise reopen the view used last.
   const phone = matchMedia("(max-width: 760px)").matches;
   if (pref.get("es-view") === "3d" && !phone) setView("3d", { remember: false });
