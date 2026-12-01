@@ -1,6 +1,7 @@
 package compliance
 
 import (
+	"fmt"
 	"math"
 	"testing"
 
@@ -225,6 +226,21 @@ func TestProjectValidate(t *testing.T) {
 	for _, p := range bad {
 		if p.Validate() == nil {
 			t.Errorf("%+v accepted", p)
+		}
+	}
+}
+
+// TestAccessibleLoads: the recommender's catalog keeps only cars whose
+// typical size meets the code's accessibility minimums.
+func TestAccessibleLoads(t *testing.T) {
+	all := design.DefaultSearchSpace().Loads
+	for code, want := range map[string][]int{ASME: {1250, 1600}, EN: {630, 800, 1000, 1250, 1600}} {
+		got, err := AccessibleLoads(code, all)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("%s: %v, want %v", code, got, want)
 		}
 	}
 }

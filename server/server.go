@@ -238,7 +238,19 @@ func (s *server) recommend(w http.ResponseWriter, r *http.Request) {
 		writeError(w, errors.New("targets must be positive"))
 		return
 	}
+	// Only cars whose typical size meets the code's accessibility minimums
+	// are proposed, so a recommendation never fails the checklist on size.
 	space := design.DefaultSearchSpace()
+	code := f.Compliance.Code
+	if code == "" {
+		code = compliance.ASME
+	}
+	loads, err := compliance.AccessibleLoads(code, space.Loads)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	space.Loads = loads
 	rec, err := design.Recommend(f.Inputs(), f.Criteria, space)
 	if err != nil {
 		writeError(w, err)

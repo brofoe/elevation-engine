@@ -28,7 +28,9 @@ func TestCheckReportGolden(t *testing.T) {
 			in := design.DefaultInputs()
 			in.Floors, in.Population = tc.floors, tc.population
 			crit := design.OfficeCriteria()
-			plan, err := chooseDesign(in, crit, design.DefaultSearchSpace(), false)
+			space := design.DefaultSearchSpace()
+			space.Loads, _ = compliance.AccessibleLoads(tc.project.Code, space.Loads)
+			plan, err := chooseDesign(in, crit, space, false)
 			if err != nil {
 				t.Fatal(err)
 			}

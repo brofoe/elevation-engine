@@ -53,6 +53,8 @@ func checkCmd(args []string) error {
 	}
 	if *load > 0 {
 		space.Loads = []int{*load}
+	} else if space.Loads, err = compliance.AccessibleLoads(p.Code, space.Loads); err != nil {
+		return err // only cars that meet the code's accessibility minimums
 	}
 	if *speed > 0 {
 		space.Speeds = []float64{*speed}

@@ -266,6 +266,43 @@ func TypicalCarSize(ratedLoadKg int) CarSize {
 	return best
 }
 
+// AccessibleLoads returns the rated loads, from loads, whose typical car
+// (TypicalCarSize) passes every rule of the code that reads only the car's
+// interior and door: the accessibility minimums. The recommender uses it
+// so it never proposes a car the checklist would fail (under ASME, the
+// typical 1,000 kg car is narrower than the ADA side-door minimum). If no
+// load passes, loads is returned unchanged.
+func AccessibleLoads(code string, loads []int) ([]int, error) {
+	set, err := LoadRules(code)
+	if err != nil {
+		return nil, err
+	}
+	carOnly := map[string]bool{"carWidthMm": true, "carDepthMm": true, "doorWidthMm": true}
+	var out []int
+	for _, load := range loads {
+		c := TypicalCarSize(load)
+		f := Facts{Values: map[string]float64{
+			"carWidthMm": float64(c.WidthMm), "carDepthMm": float64(c.DepthMm), "doorWidthMm": float64(c.DoorMm)}}
+		ok := true
+		for _, r := range set.Rules {
+			reads := len(r.When) == 0
+			for _, cond := range r.Require {
+				reads = reads && carOnly[cond.Fact] && cond.ValueFact == ""
+			}
+			if reads && evalRule(r, f).Status == Fail {
+				ok = false
+			}
+		}
+		if ok {
+			out = append(out, load)
+		}
+	}
+	if len(out) == 0 {
+		return loads, nil
+	}
+	return out, nil
+}
+
 // MaxCarAreaM2 returns the largest car floor area allowed for a passenger
 // car of the rated load, so that a full car cannot be overloaded by
 // people. The limit is what stops an architect drawing a car larger than
