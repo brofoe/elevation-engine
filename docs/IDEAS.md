@@ -24,7 +24,7 @@ The architect path, from preset to recommended design to safety check to verdict
 The audience is mainly the NovoPath review and the demo video, and first impressions count. Build in this order (structure first, because the tour walks through everything else):
 
 1. ~~**Tabs and style.**~~ Done (ADR-0014). Top tabs as in the brief: Simulate (today's screen), Compare, Report, Inspector. The style moves to an *architectural presentation* look: warm neutrals, large type, soft shadows, a plan-drawing feel. It stays desktop first; phones keep working (2D view, stacked cards).
-2. **A 3D view**, with a 2D / 3D switch on the live view; 2D stays the exact working view. All three levels of detail, aiming for a great-looking animation:
+2. ~~**A 3D view**~~ Done (ADR-0015, ADR-0016), with a 2D / 3D switch on the live view; 2D stays the exact working view. All three levels of detail, aiming for a great-looking animation:
    - the core and cars: slabs, glass hoistways in zone colors, express sections shaded, smooth motion, doors, a floor label on each car;
    - people: figures queuing, boarding and riding, counterweights, cars colored by state;
    - the building: a translucent shell, lighting, fire recall as alarm lighting, and an automatic camera tour.

@@ -22,6 +22,9 @@ export const HELP = {
   // ---- live simulation
   mode: ["Traffic", "Up-peak: the morning rush; people arrive at the lobby at random and ride up. Evacuation: everyone above the lobby is ready to leave at once, and the elevators carry them down to the lobby."],
   demand: ["Demand", "How fast people arrive in up-peak, as a share of your handling-capacity target. 100% is exactly the target. Push it above 100% to see when the group is overwhelmed and the lobby queue grows."],
+  view3d: ["2D or 3D view", "2D is the working view: every floor, car and queue in exact counts. 3D shows the same run as a building: glass hoistways in zone colors (hatched where cars run express), cars with doors and riders, counterweights, people queuing on the landings, and the fire alarm during a recall. People are drawn up to a limit per car and floor; the 2D view and the chips give the exact numbers."],
+  camTour: ["Camera tour", "Moves the camera slowly around the building, from the lobby to the top and back, for a hands-off view or a recording. Dragging the view stops it."],
+  camFit: ["Fit the building", "Returns the camera to the view of the whole building."],
   play: ["Play / pause", "Starts or pauses the simulation. Keyboard: Space."],
   step: ["Step", "Advances the paused simulation by one 0.1 s tick, so you can inspect exactly what happens. Keyboard: the period key."],
   speedx: ["Speed", "How fast simulated time runs: 1× is real time, 100× shows 100 simulated seconds every real second."],

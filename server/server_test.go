@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -249,5 +250,41 @@ func TestZonedBuilding(t *testing.T) {
 		if it.ID == "ibc-fsae-all-floors" && it.Status != compliance.Pass {
 			t.Errorf("with separate fire service cars: %s (%s)", it.Status, it.Detail)
 		}
+	}
+}
+
+// TestVendoredThree guards the offline promise (ADR-0015): three.js is
+// served from the binary, as JavaScript, and the page maps "three" to it.
+func TestVendoredThree(t *testing.T) {
+	ts := testServer(t)
+	get := func(path string) (string, string) {
+		resp, err := http.Get(ts.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("GET %s: %s", path, resp.Status)
+		}
+		var b strings.Builder
+		if _, err := io.Copy(&b, resp.Body); err != nil {
+			t.Fatal(err)
+		}
+		return b.String(), resp.Header.Get("Content-Type")
+	}
+	for _, p := range []string{"/vendor/three/three.module.min.js", "/vendor/three/OrbitControls.js", "/view3d.js"} {
+		if _, ct := get(p); !strings.Contains(ct, "javascript") {
+			t.Errorf("%s served as %q, want JavaScript (module scripts need it)", p, ct)
+		}
+	}
+	if lic, _ := get("/vendor/three/LICENSE"); !strings.Contains(lic, "MIT License") {
+		t.Error("three.js license missing")
+	}
+	page, _ := get("/")
+	if !strings.Contains(page, `"three": "./vendor/three/three.module.min.js"`) {
+		t.Error("index.html does not map \"three\" to the vendored build")
+	}
+	if strings.Contains(page, "cdn.") || strings.Contains(page, "unpkg") {
+		t.Error("index.html loads from a CDN; the app must work offline")
 	}
 }

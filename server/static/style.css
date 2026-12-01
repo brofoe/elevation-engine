@@ -422,6 +422,26 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   border: 1px solid var(--line); overflow-y: auto; overflow-x: hidden;
 }
 .canvas-wrap canvas { display: block; width: 100%; cursor: pointer; }
+/* 3D view (ADR-0016): fills the stage, no scrolling; the canvas is sized by
+   the renderer. A soft sky in the theme's paper tones sits behind it. */
+.canvas-wrap.view3d {
+  overflow: hidden; touch-action: pan-y;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-soft) 70%, var(--surface)) 0%, var(--surface) 70%);
+}
+.canvas-wrap.view3d[hidden] { display: none; }
+.view3d-canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; cursor: grab; }
+.view3d-canvas:active { cursor: grabbing; }
+.view3d-tools { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; z-index: 1; }
+.view3d-tools .btn { background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(4px); }
+.view3d-tools .btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.view3d-hint {
+  position: absolute; left: 10px; bottom: 10px; z-index: 1; pointer-events: none;
+  font-size: 12px; color: var(--ink-2); padding: 4px 8px; border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface) 80%, transparent); transition: opacity 0.6s;
+}
+.view3d-hint.gone { opacity: 0; }
+.view3d-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-2); font-size: 13px; }
+.view3d-loading[hidden] { display: none; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 12px; height: 12px; border-radius: 3px; background: var(--accent); display: inline-block; }
@@ -512,6 +532,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   .layout { grid-template-columns: minmax(260px, 300px) minmax(0, 1fr); }
   .col.results { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
   .canvas-wrap { max-height: 72vh; }
+  .canvas-wrap.view3d { height: 72vh; }
 }
 @media (max-width: 760px) {
   .topbar { padding: 8px 16px; }
@@ -521,6 +542,9 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   .layout { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 24px; gap: 12px; }
   .col.results { grid-template-columns: minmax(0, 1fr); }
   .canvas-wrap { min-height: 300px; max-height: 65vh; }
+  .canvas-wrap.view3d { height: 65vh; }
+  .view3d-tools .btn span { display: none; }
+  .view3d-tools #tourBtn { width: 34px; padding: 0; }
   /* One column: cards in the order an architect works. The design check
      follows the inputs it reacts to, before the simulation. */
   .col, .col.results { display: contents; }

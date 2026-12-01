@@ -10,6 +10,9 @@
   // Apply the saved theme before first paint, so there is no flash.
   try { var t = localStorage.getItem("es-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
+<script type="importmap">
+  { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/" } }
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -230,6 +233,11 @@
         <h2 id="liveTitle">Live simulation</h2>
         <span class="pill" id="runPill">Connecting…</span>
         <span class="spacer"></span>
+        <div class="seg" role="group" aria-label="View" id="viewSeg">
+          <button type="button" data-view="2d" aria-pressed="true">2D</button>
+          <button type="button" data-view="3d" aria-pressed="false">3D</button>
+        </div>
+        <button class="help" data-help="view3d"></button>
         <div class="seg" role="group" aria-label="Traffic">
           <button type="button" data-mode="upPeak" aria-pressed="true">Up-peak</button>
           <button type="button" data-mode="evacuation" aria-pressed="false">Evacuation</button>
@@ -288,6 +296,14 @@
 
       <div class="canvas-wrap" id="canvasWrap">
         <canvas id="shafts" role="img" aria-label="Elevator shafts with cars and waiting passengers"></canvas>
+      </div>
+      <div class="canvas-wrap view3d" id="view3d" hidden role="img" aria-label="3D view of the building, its elevators and passengers">
+        <div class="view3d-tools">
+          <button type="button" class="btn" id="tourBtn" aria-pressed="false" data-help="camTour"><svg class="i"><use href="#i-play"/></svg><span>Camera tour</span></button>
+          <button type="button" class="btn icon" id="fitBtn" aria-label="Fit the building in view" data-help="camFit"><svg class="i"><use href="#i-restart"/></svg></button>
+        </div>
+        <div class="view3d-hint" id="view3dHint">Drag to orbit · scroll or pinch to zoom · right-drag to pan · click a car</div>
+        <div class="view3d-loading" id="view3dLoading">Loading 3D…</div>
       </div>
       <div class="legend" aria-label="Legend">
         <span><i></i>In service</span>

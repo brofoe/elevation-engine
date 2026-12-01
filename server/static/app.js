@@ -885,6 +885,7 @@ function onStarted(m) {
   state.started = m;
   state.live = null;
   state.shafts.setBuilding(m);
+  state.view3d?.setBuilding(m);
   closeMenu();
   const chips = $("carChips");
   chips.innerHTML = "";
@@ -942,6 +943,7 @@ function onFrame(fr) {
     state.file.run.actions = fr.actions;
   }
   state.shafts.push(fr);
+  state.view3d?.push(fr);
   setText($("clock"), clock(fr.seconds));
 
   const pill = $("runPill");
@@ -1026,6 +1028,7 @@ function renderStale() {
 function openMenu(car, x, y) {
   state.menuCar = car;
   state.shafts.select(car);
+  state.view3d?.select(car);
   const m = $("carMenu");
   m.hidden = false;
   renderMenu();
@@ -1038,6 +1041,7 @@ function openMenu(car, x, y) {
 function closeMenu() {
   state.menuCar = -1;
   state.shafts?.select(-1);
+  state.view3d?.select(-1);
   $("carMenu").hidden = true;
 }
 
@@ -1492,6 +1496,59 @@ function fitReportFrame() {
   fr.style.height = `${doc.documentElement.scrollHeight + 4}px`;
 }
 
+// --------------------------------------------------------------- 2D | 3D
+//
+// The 3D view (ADR-0016) loads three.js (ADR-0015) only when first chosen, so the 2D
+// view (and phones, which start in 2D) never pay for it.
+
+state.view = "2d";
+let view3dLoading = null;
+
+async function setView(v, { remember = true } = {}) {
+  if (v === "3d" && !state.view3d) {
+    $("view3d").hidden = false;
+    $("canvasWrap").hidden = true;
+    $("view3dLoading").hidden = false;
+    try {
+      view3dLoading ||= import("./view3d.js");
+      const { View3D } = await view3dLoading;
+      if (!state.view3d) {
+        state.view3d = new View3D($("view3d"), { onPick: (car, x, y) => openMenu(car, x + 8, y + 8), carLabel });
+        state.view3d.onTour = (on) => {
+          $("tourBtn").setAttribute("aria-pressed", String(on));
+          $("tourBtn").querySelector("use").setAttribute("href", on ? "#i-pause" : "#i-play");
+        };
+        if (state.started) state.view3d.setBuilding(state.started);
+        if (state.frame) state.view3d.push(state.frame);
+        if (state.menuCar >= 0) state.view3d.select(state.menuCar);
+      }
+    } catch (e) {
+      view3dLoading = null;
+      toast(`The 3D view could not start (${e.message}). Showing 2D.`);
+      v = "2d";
+    } finally {
+      $("view3dLoading").hidden = true;
+    }
+  }
+  state.view = v;
+  for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", String(b.dataset.view === v));
+  $("canvasWrap").hidden = v !== "2d";
+  $("view3d").hidden = v !== "3d";
+  state.view3d?.show(v === "3d");
+  if (remember) pref.set("es-view", v);
+}
+
+function wireView() {
+  for (const b of document.querySelectorAll("[data-view]")) b.addEventListener("click", () => setView(b.dataset.view));
+  $("tourBtn").addEventListener("click", () => state.view3d?.setTour(!state.view3d.touring));
+  $("fitBtn").addEventListener("click", () => { state.view3d?.setTour(false); state.view3d?.fit(); });
+  if (matchMedia("(pointer: coarse)").matches) $("view3dHint").textContent = "Swipe sideways to orbit · pinch to zoom · tap a car";
+  // The controls hint goes after the first drag or zoom.
+  const gone = () => $("view3dHint").classList.add("gone");
+  $("view3d").addEventListener("pointerdown", gone, { once: true });
+  $("view3d").addEventListener("wheel", gone, { once: true, passive: true });
+}
+
 // ------------------------------------------------------------------- tabs
 //
 // Simulate, Compare and Report (ADR-0014). The tab is in the URL hash, so
@@ -1816,10 +1873,12 @@ function wire() {
     pref.set("es-theme", next);
     renderThemeIcon();
     state.shafts.readColors();
+    state.view3d?.readColors();
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     renderThemeIcon();
     state.shafts.readColors();
+    state.view3d?.readColors();
   });
 
   document.addEventListener("keydown", (e) => {
@@ -1842,6 +1901,7 @@ async function init() {
   wire();
   wireWorkspaces();
   wireTabs();
+  wireView();
   try {
     const [presets, defaults, catalog] = await Promise.all([api("/api/presets"), api("/api/defaults"), api("/api/catalog")]);
     state.presets = presets;
@@ -1860,6 +1920,9 @@ async function init() {
   await recommend({ restart: false });
   connect();
   setTab(location.hash.slice(1), { push: false });
+  // Phones start in 2D; otherwise reopen the view used last.
+  const phone = matchMedia("(max-width: 760px)").matches;
+  if (pref.get("es-view") === "3d" && !phone) setView("3d", { remember: false });
 }
 
 init();
