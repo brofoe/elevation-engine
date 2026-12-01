@@ -58,9 +58,10 @@ var Catalog = map[string]FactInfo{
 	"carsPerHoistwayAllowed": {Label: "cars allowed in one hoistway (at most four, and at least two hoistways)"},
 
 	// From the safety simulations.
-	"oneCarOutIntervalS":    {Label: "simulated interval with one car out of service", Unit: "s"},
-	"oneCarOutDeliveredPct": {Label: "share of the target demand carried with one car out of service", Unit: "%"},
-	"evacuationMin":         {Label: "simulated time to evacuate everyone by elevator (upper floors first)", Unit: "min"},
+	"oneCarOutIntervalS":        {Label: "simulated interval with one car out of service", Unit: "s"},
+	"oneCarOutDeliveredPct":     {Label: "share of the target demand carried with one car out of service", Unit: "%"},
+	"evacuationMin":             {Label: "simulated time to evacuate everyone by elevator (upper floors first)", Unit: "min"},
+	"evacuationFirefightersMin": {Label: "simulated time to evacuate everyone by elevator with the fire service cars in firefighter use", Unit: "min"},
 
 	// Declared by the architect.
 	"evacuationTargetMin":         {Label: "evacuation time target agreed with the fire engineer", Unit: "min", Declared: true, Short: "Evacuation time target"},
@@ -137,6 +138,46 @@ func (fc *FireCar) Cars() int {
 		return 0
 	}
 	return max(fc.Count, 1)
+}
+
+// FirefighterCars returns how many of the passenger group's cars
+// firefighters take in a fire: none when separate fire service cars are
+// provided; otherwise two under ASME/IBC (IBC §3007.1) and one under EN
+// (one firefighters lift per firefighting shaft), never more than the
+// group has. Source: UNVERIFIED.
+func FirefighterCars(p Project, groupCars int) int {
+	if p.FireServiceCar != nil {
+		return 0
+	}
+	n := 2
+	if p.Code == EN {
+		n = 1
+	}
+	return min(n, groupCars)
+}
+
+// Simulate runs the safety scenarios for a design, including the
+// evacuation with the project's fire service cars in firefighter use.
+func Simulate(p Project, r design.Result, c design.Criteria, o study.Options) (study.Safety, error) {
+	s, err := study.SafetyScenarios(r, c, o)
+	if err != nil {
+		return s, err
+	}
+	AddFirefighterEvacuation(&s, p, r)
+	return s, nil
+}
+
+// AddFirefighterEvacuation fills the firefighter evacuation scenario. It
+// depends on the code and the fire service cars, so it is computed apart
+// from the design-only scenarios (which the server caches).
+func AddFirefighterEvacuation(s *study.Safety, p Project, r design.Result) {
+	k := FirefighterCars(p, r.Cars)
+	s.FirefighterCars = k
+	if k == 0 {
+		s.EvacuationFirefighters = s.Evacuation // no group car is taken
+		return
+	}
+	s.EvacuationFirefighters = study.EvacuateReserving(r, k)
 }
 
 // Project is what the architect provides beyond the sizing inputs.
@@ -322,6 +363,9 @@ func BuildFacts(p Project, r design.Result, c design.Criteria, s study.Safety) F
 	}
 	if ev := s.Evacuation; ev.People > 0 {
 		set("evacuationMin", ev.Minutes100) // the time limit if it never finished
+	}
+	if ev := s.EvacuationFirefighters; ev.People > 0 {
+		set("evacuationFirefightersMin", ev.Minutes100)
 	}
 
 	for name, v := range p.Declared {

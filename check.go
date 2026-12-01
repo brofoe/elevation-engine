@@ -82,7 +82,7 @@ func checkCmd(args []string) error {
 	if chosen == nil {
 		chosen = rec.Closest
 	}
-	safety, err := study.SafetyScenarios(chosen.Result, crit, opts)
+	safety, err := compliance.Simulate(p, chosen.Result, crit, opts)
 	if err != nil {
 		return err
 	}
@@ -193,10 +193,17 @@ func printAssessment(w io.Writer, a compliance.Assessment) {
 		fr.AllRecalled.Mean, fr.AllRecalled.CI95, fr.WorstRecalled, fr.Returned.Mean, fr.LeftWaiting.Mean)
 	ev := s.Evacuation
 	fmt.Fprintf(w, "  Evacuation by elevator, %d people, %d cars, everyone ready at once:\n", ev.People, ev.Cars)
-	for _, e := range []struct {
+	evacs := []struct {
 		name string
 		ev   study.Evacuation
-	}{{"upper floors first (judged)", s.Evacuation}, {"collective control (comparison)", s.EvacuationCollective}} {
+	}{{"upper floors first (judged)", s.Evacuation}, {"collective control (comparison)", s.EvacuationCollective}}
+	if s.FirefighterCars > 0 && s.EvacuationFirefighters.People > 0 {
+		evacs = append(evacs, struct {
+			name string
+			ev   study.Evacuation
+		}{fmt.Sprintf("with %d fire service car%s in firefighter use", s.FirefighterCars, map[bool]string{true: "s"}[s.FirefighterCars > 1]), s.EvacuationFirefighters})
+	}
+	for _, e := range evacs {
 		if !e.ev.Complete {
 			fmt.Fprintf(w, "    %s: NOT finished within %.0f min\n", e.name, e.ev.Minutes100)
 			continue
@@ -208,14 +215,21 @@ func printAssessment(w io.Writer, a compliance.Assessment) {
 
 	cl := a.Checklist
 	fmt.Fprintf(w, "COMPLIANCE CHECKLIST: %s\n", cl.CodeName)
-	fmt.Fprintf(w, "%d fail, %d need input, %d pass, %d not applicable. All clauses UNVERIFIED.\n",
-		cl.Summary.Fail, cl.Summary.NeedsInput, cl.Summary.Pass, cl.Summary.NotApplicable)
+	fmt.Fprintf(w, "%d fail, %d advisory warnings, %d need input, %d pass, %d not applicable. All clauses UNVERIFIED.\n",
+		cl.Summary.Fail, cl.Summary.Advisory, cl.Summary.NeedsInput, cl.Summary.Pass, cl.Summary.NotApplicable)
+	// Failed advisories (good practice the owner may accept) print as WARN,
+	// after the failures that must be fixed.
+	const warn = "warn"
 	labels := map[compliance.Status]string{
-		compliance.Fail: "FAIL", compliance.NeedsInput: "INPUT", compliance.Pass: "pass", compliance.NotApplicable: "n/a",
+		compliance.Fail: "FAIL", warn: "WARN", compliance.NeedsInput: "INPUT", compliance.Pass: "pass", compliance.NotApplicable: "n/a",
 	}
-	for _, st := range []compliance.Status{compliance.Fail, compliance.NeedsInput, compliance.Pass, compliance.NotApplicable} {
+	for _, st := range []compliance.Status{compliance.Fail, warn, compliance.NeedsInput, compliance.Pass, compliance.NotApplicable} {
 		for _, it := range cl.Items {
-			if it.Status != st {
+			shown := it.Status
+			if it.Status == compliance.Fail && it.Advisory {
+				shown = warn
+			}
+			if shown != st {
 				continue
 			}
 			fmt.Fprintf(w, "\n%-5s %s: %s\n", labels[st], it.Topic, it.Requirement)

@@ -184,6 +184,38 @@ func TestMaxCarArea(t *testing.T) {
 	}
 }
 
+// TestAdvisoryCounting: a failed advisory is reported as a failure but
+// counted apart, so it doesn't make the design "not ready".
+func TestAdvisoryCounting(t *testing.T) {
+	set := RuleSet{Code: "test", Rules: []Rule{
+		{ID: "hard", Require: []Cond{{Fact: "cars", Op: ">=", Value: 9}}},
+		{ID: "soft", Advisory: true, Require: []Cond{{Fact: "cars", Op: ">=", Value: 9}}},
+	}}
+	cl := Evaluate(set, Facts{Values: map[string]float64{"cars": 4}})
+	if cl.Summary.Fail != 1 || cl.Summary.Advisory != 1 || !cl.Items[1].Advisory || cl.Items[1].Status != Fail {
+		t.Errorf("summary %+v, items %+v", cl.Summary, cl.Items)
+	}
+}
+
+// TestFirefighterCars: firefighters take two group cars under IBC, one
+// under EN, none when separate fire service cars exist.
+func TestFirefighterCars(t *testing.T) {
+	for _, tc := range []struct {
+		p    Project
+		cars int
+		want int
+	}{
+		{Project{Code: ASME}, 6, 2},
+		{Project{Code: ASME}, 1, 1},
+		{Project{Code: EN}, 6, 1},
+		{Project{Code: ASME, FireServiceCar: &FireCar{RatedLoadKg: 1600}}, 6, 0},
+	} {
+		if got := FirefighterCars(tc.p, tc.cars); got != tc.want {
+			t.Errorf("%+v with %d cars: %d, want %d", tc.p, tc.cars, got, tc.want)
+		}
+	}
+}
+
 func TestProjectValidate(t *testing.T) {
 	bad := []Project{
 		{Code: "nfpa"},

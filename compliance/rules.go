@@ -52,6 +52,10 @@ type Rule struct {
 	Require     []Cond `json:"require"`
 	Any         bool   `json:"any,omitempty"`
 	Fix         string `json:"fix"` // what to change when the rule fails
+	// Advisory marks good practice the owner may knowingly accept (e.g.
+	// degraded service with one car out). A failed advisory is reported but
+	// does not make the design "not ready" (ADR-0010).
+	Advisory bool `json:"advisory,omitempty"`
 }
 
 // Cond compares a fact with a fixed Value, or with another fact when
@@ -81,16 +85,19 @@ type Item struct {
 	Clause      string   `json:"clause"`
 	Verified    bool     `json:"verified"` // always false until checked against the standard text
 	Status      Status   `json:"status"`
-	Detail      string   `json:"detail"`            // what was found, in plain language
-	Fix         string   `json:"fix,omitempty"`     // fail: what to change; needs-input: what to declare
-	Assumed     []string `json:"assumed,omitempty"` // facts the result relies on that were assumed, not entered
-	Needs       []string `json:"needs,omitempty"`   // needs-input: the unknown facts, by name
+	Detail      string   `json:"detail"`             // what was found, in plain language
+	Fix         string   `json:"fix,omitempty"`      // fail: what to change; needs-input: what to declare
+	Assumed     []string `json:"assumed,omitempty"`  // facts the result relies on that were assumed, not entered
+	Needs       []string `json:"needs,omitempty"`    // needs-input: the unknown facts, by name
+	Advisory    bool     `json:"advisory,omitempty"` // good practice, not a requirement; see Rule.Advisory
 }
 
-// Summary counts items by status.
+// Summary counts items by status. Failed advisories are counted in
+// Advisory, not in Fail.
 type Summary struct {
 	Pass          int `json:"pass"`
 	Fail          int `json:"fail"`
+	Advisory      int `json:"advisory"`
 	NeedsInput    int `json:"needsInput"`
 	NotApplicable int `json:"notApplicable"`
 }
@@ -152,7 +159,11 @@ func Evaluate(set RuleSet, f Facts) Checklist {
 		case Pass:
 			cl.Summary.Pass++
 		case Fail:
-			cl.Summary.Fail++
+			if it.Advisory {
+				cl.Summary.Advisory++
+			} else {
+				cl.Summary.Fail++
+			}
 		case NeedsInput:
 			cl.Summary.NeedsInput++
 		case NotApplicable:
@@ -211,7 +222,7 @@ func compare(v float64, op string, limit float64) bool {
 }
 
 func evalRule(r Rule, f Facts) (it Item) {
-	it = Item{ID: r.ID, Topic: r.Topic, Requirement: r.Requirement, Clause: r.Clause}
+	it = Item{ID: r.ID, Topic: r.Topic, Requirement: r.Requirement, Clause: r.Clause, Advisory: r.Advisory}
 	used := map[string]bool{}
 	note := func(c Cond) {
 		used[c.Fact] = true

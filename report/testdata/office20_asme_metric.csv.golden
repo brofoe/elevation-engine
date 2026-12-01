@@ -2,8 +2,8 @@ section,item,value,unit,target,status,reference,note
 Project,Name,20-floor office,,,,,
 Project,Code family,ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction),,,,,
 Project,Units,metric,,,,,JSON exports are always SI
-Verdict,Status,not-ready,,,not-ready,,Not ready: 6 problems to fix and 5 questions to answer.
-Verdict,Problems to fix,6,,0,,,
+Verdict,Status,not-ready,,,not-ready,,"Not ready: 4 problems to fix, 5 questions to answer and 2 advisory warnings for the owner to accept or fix."
+Verdict,Problems to fix,4,,0,,,
 Verdict,Questions to answer,5,,0,,,
 Building,Floors including the lobby,20,,,,,
 Building,Floor height,3.50,m,,,,
@@ -27,16 +27,21 @@ Safety,One car out: interval,33.7,s,<= 30,fail,,95% CI ± 2.0 s. 5 cars in servi
 Safety,One car out: share of demand carried,84,%,>= 98,fail,Design guidance,
 Safety,Fire recall: all cars at the lobby,36.8,s,,measured,,95% CI ± 7.2 s. worst 43.2 s; alarm after 3 min of up-peak
 Safety,Fire recall: people left at landings,7.3,people,,,,95% CI ± 6.6 people. they must use the stairs
-Safety,"Evacuation, upper floors first: top floor out",1.5,min,,,,"1200 people, 6 cars, everyone ready at once"
-Safety,"Evacuation, upper floors first: 50% out",9.9,min,,,,"1200 people, 6 cars, everyone ready at once"
-Safety,"Evacuation, upper floors first: 90% out",15.8,min,,,,"1200 people, 6 cars, everyone ready at once"
-Safety,"Evacuation, upper floors first: everyone out",17.0,min,,measured,,"1200 people, 6 cars, everyone ready at once"
-Safety,"Evacuation, upper floors first: longest wait",16.5,min,,,,"1200 people, 6 cars, everyone ready at once"
+Safety,"Evacuation, upper floors first (judged): top floor out",1.5,min,,,,"1200 people, 6 cars, everyone ready at once"
+Safety,"Evacuation, upper floors first (judged): 50% out",9.9,min,,,,"1200 people, 6 cars, everyone ready at once"
+Safety,"Evacuation, upper floors first (judged): 90% out",15.8,min,,,,"1200 people, 6 cars, everyone ready at once"
+Safety,"Evacuation, upper floors first (judged): everyone out",17.0,min,,measured,,"1200 people, 6 cars, everyone ready at once"
+Safety,"Evacuation, upper floors first (judged): longest wait",16.5,min,,,,"1200 people, 6 cars, everyone ready at once"
 Safety,"Evacuation, collective control (comparison): top floor out",17.4,min,,,,"1200 people, 6 cars, everyone ready at once"
 Safety,"Evacuation, collective control (comparison): 50% out",7.4,min,,,,"1200 people, 6 cars, everyone ready at once"
 Safety,"Evacuation, collective control (comparison): 90% out",14.7,min,,,,"1200 people, 6 cars, everyone ready at once"
 Safety,"Evacuation, collective control (comparison): everyone out",17.4,min,,measured,,"1200 people, 6 cars, everyone ready at once"
 Safety,"Evacuation, collective control (comparison): longest wait",16.6,min,,,,"1200 people, 6 cars, everyone ready at once"
+Safety,"Evacuation, upper floors first, 2 fire service cars in firefighter use: top floor out",1.5,min,,,,"1200 people, 4 cars, everyone ready at once"
+Safety,"Evacuation, upper floors first, 2 fire service cars in firefighter use: 50% out",14.0,min,,,,"1200 people, 4 cars, everyone ready at once"
+Safety,"Evacuation, upper floors first, 2 fire service cars in firefighter use: 90% out",23.0,min,,,,"1200 people, 4 cars, everyone ready at once"
+Safety,"Evacuation, upper floors first, 2 fire service cars in firefighter use: everyone out",24.4,min,,measured,,"1200 people, 4 cars, everyone ready at once"
+Safety,"Evacuation, upper floors first, 2 fire service cars in firefighter use: longest wait",23.9,min,,,,"1200 people, 4 cars, everyone ready at once"
 Checklist,"Fire service access elevators: Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, each fire service access elevator is rated at least 3,500 lb (1,588 kg) and serves every floor.",,,,fail,"IBC 2021 §3007.1, §3007.2 (UNVERIFIED)","Fire service car rated load is 1250 kg; needs at least 1588 kg. Fix: Make at least two cars 1,600 kg (3,500 lb) or larger and designate them fire service access elevators, or enter separate fire service cars."
 Checklist,"Fire service access elevators: Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, at least two elevators (or every elevator, if fewer) are fire service access elevators.",,,,pass,IBC 2021 §3007.1 (UNVERIFIED),Number of fire service cars is 6 (at least 2).
 Checklist,"Fire service access elevators: Each fire service access elevator opens into an enclosed lobby of at least 150 sq ft (13.9 m²), at least 8 ft (2.44 m) in every direction, with direct access to an exit stair.",,,,needs-input,IBC 2021 §3007.6 (UNVERIFIED),Not known yet: enclosed fire service elevator lobby next to an exit stair on every floor.
@@ -53,20 +58,21 @@ Checklist,"Accessibility: Accessible passenger cars are at least 68 × 51 in (1,
 Checklist,Accessibility: Car and hoistway doors give at least 36 in (915 mm) clear width.,,,,pass,ICC A117.1-2017 §407.3.6 (UNVERIFIED),Car door clear width is 1100 mm (at least 915 mm).
 Checklist,"Accessibility: Hall call buttons, car controls and signals meet accessibility rules: reach heights, tactile and braille markings, audible and visible signals.",,,,fail,"ICC A117.1-2017 §407.2, §407.4.6–§407.4.9 (UNVERIFIED)","Accessible car controls, hall buttons and signals specified: no. Fix: Specify accessible fixtures (buttons at most 48 in / 1,220 mm high, tactile markings, audible and visible signals)."
 Checklist,Capacity: At morning up-peak the group meets the interval and 5-minute handling capacity targets.,,,,pass,Design guidance: CIBSE Guide D (not a code requirement) (UNVERIFIED),Up-peak interval is 26 s (at most 30 s); 5-minute handling capacity is 12.3 % (at least 12 %).
-Checklist,"Redundancy: With one car out of service (maintenance or breakdown), the remaining cars still carry the target demand.",,,,fail,Design guidance: good practice for high-rise groups (not a code requirement) (UNVERIFIED),"Share of the target demand carried with one car out of service is 84.1 %; needs at least 98 %. Fix: Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours."
-Checklist,"Redundancy: With one car out of service, the interval stays within the target.",,,,fail,Design guidance: good practice for high-rise groups (not a code requirement) (UNVERIFIED),Simulated interval with one car out of service is 33.7 s; needs at most 30 s. Fix: Add a car or increase speed if waits with one car out are not acceptable to the owner.
+Checklist,"Redundancy: With one car out of service (maintenance or breakdown), the remaining cars still carry the target demand.",,,,warn,Design guidance: good practice for high-rise groups (not a code requirement) (UNVERIFIED),"Share of the target demand carried with one car out of service is 84.1 %; needs at least 98 %. Fix: Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours."
+Checklist,"Redundancy: With one car out of service, the interval stays within the target.",,,,warn,Design guidance: good practice for high-rise groups (not a code requirement) (UNVERIFIED),Simulated interval with one car out of service is 33.7 s; needs at most 30 s. Fix: Add a car or increase speed if waits with one car out are not acceptable to the owner.
 Checklist,Occupant evacuation: Everyone above the lobby can be evacuated by elevator within the time the fire strategy allows. Codes set no single limit; the target comes from the fire engineer.,,,,pass,Fire strategy: IBC 2021 §3008 and CEN/TS 81-76 permit evacuation by lift but set no time (UNVERIFIED),Simulated time to evacuate everyone by elevator (upper floors first) is 17 min (at most 30 min).
+Checklist,"Occupant evacuation: Evacuation by elevator still meets the target while firefighters use the fire service cars, assuming they take them from the start.",,,,pass,"Fire strategy: conservative case; firefighters take the fire service elevators (IBC 2021 §3007, EN 81-72) and they are then unavailable to occupants (UNVERIFIED)",Simulated time to evacuate everyone by elevator with the fire service cars in firefighter use is 24.4 min (at most 30 min).
 Actions,1. Capacity (simulation),,,,fix,,Simulation carries 139 of the 144 people arriving per 5 minutes; the lobby queue grows. Add a car or use larger cars; the formula is optimistic for this design.
 Actions,2. Fire service access elevators,,,,fix,,"Fire service car rated load is 1250 kg; needs at least 1588 kg. Make at least two cars 1,600 kg (3,500 lb) or larger and designate them fire service access elevators, or enter separate fire service cars."
 Actions,3. Stretcher car,,,,fix,,"Longest car interior, long side is 2000 mm; needs at least 2134 mm. Provide at least one car with an interior long side of 2,134 mm (84 in) or more, e.g. a 1,600 kg deep car about 1,400 × 2,400 mm: enter the group's car size, or a separate fire service car of that size."
 Actions,4. Accessibility,,,,fix,,"Accessible car controls, hall buttons and signals specified: no. Specify accessible fixtures (buttons at most 48 in / 1,220 mm high, tactile markings, audible and visible signals)."
-Actions,5. Redundancy,,,,fix,,"Share of the target demand carried with one car out of service is 84.1 %; needs at least 98 %. Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours."
-Actions,6. Redundancy,,,,fix,,Simulated interval with one car out of service is 33.7 s; needs at most 30 s. Add a car or increase speed if waits with one car out are not acceptable to the owner.
-Actions,7. Fire service access elevators,,,,answer,,"Each fire service access elevator opens into an enclosed lobby of at least 150 sq ft (13.9 m²), at least 8 ft (2.44 m) in every direction, with direct access to an exit stair. Declare: Enclosed fire service elevator lobby."
-Actions,8. Fire service access elevators,,,,answer,,Water from sprinklers outside the fire service elevator lobby is kept out of the fire service access elevator hoistway by an approved method. Declare: Hoistway water protection.
-Actions,9. Fire recall and firefighter operation,,,,answer,,"Smoke detectors in each elevator lobby, machine room and hoistway (where required) start Phase I recall automatically. Declare: Smoke detectors trigger recall."
-Actions,10. Hoistway and lobbies,,,,answer,,"In a high-rise, elevator hoistway openings are protected against smoke by an enclosed elevator lobby, additional rated doors or hoistway pressurization. Declare: Hoistway openings protected."
-Actions,11. Hoistway and lobbies,,,,answer,,"Where four or more elevator cars serve the same floors, they are in at least two separate hoistway enclosures, with no more than four cars in any one. Declare: Most cars in one hoistway."
+Actions,5. Fire service access elevators,,,,answer,,"Each fire service access elevator opens into an enclosed lobby of at least 150 sq ft (13.9 m²), at least 8 ft (2.44 m) in every direction, with direct access to an exit stair. Declare: Enclosed fire service elevator lobby."
+Actions,6. Fire service access elevators,,,,answer,,Water from sprinklers outside the fire service elevator lobby is kept out of the fire service access elevator hoistway by an approved method. Declare: Hoistway water protection.
+Actions,7. Fire recall and firefighter operation,,,,answer,,"Smoke detectors in each elevator lobby, machine room and hoistway (where required) start Phase I recall automatically. Declare: Smoke detectors trigger recall."
+Actions,8. Hoistway and lobbies,,,,answer,,"In a high-rise, elevator hoistway openings are protected against smoke by an enclosed elevator lobby, additional rated doors or hoistway pressurization. Declare: Hoistway openings protected."
+Actions,9. Hoistway and lobbies,,,,answer,,"Where four or more elevator cars serve the same floors, they are in at least two separate hoistway enclosures, with no more than four cars in any one. Declare: Most cars in one hoistway."
+Actions,10. Redundancy,,,,advice,,"Share of the target demand carried with one car out of service is 84.1 %; needs at least 98 %. Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours."
+Actions,11. Redundancy,,,,advice,,Simulated interval with one car out of service is 33.7 s; needs at most 30 s. Add a car or increase speed if waits with one car out are not acceptable to the owner.
 Notes,"Up-peak traffic only (morning rush, everyone arriving at the lobby); collective control dispatch.",,,,,,
 Notes,"Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.",,,,,,
 Notes,"Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.",,,,,,

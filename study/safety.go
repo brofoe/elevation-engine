@@ -17,6 +17,12 @@ type Safety struct {
 	// EvacuationCollective is the same evacuation under ordinary collective
 	// control, for comparison.
 	EvacuationCollective Evacuation `json:"evacuationCollective"`
+	// EvacuationFirefighters is the evacuation with FirefighterCars of the
+	// group's cars taken by firefighters (Phase II) from the start, so
+	// unavailable to occupants. Filled by EvacuateReserving; zero People
+	// means it was not computed.
+	FirefighterCars        int        `json:"firefighterCars"`
+	EvacuationFirefighters Evacuation `json:"evacuationFirefighters"`
 }
 
 // OneCarOut is the redundancy check: the design with one car out of service
@@ -232,6 +238,24 @@ func Evacuate(cfg sim.Config, population int, d sim.Dispatcher) Evacuation {
 	ev.Minutes50, ev.Minutes90, ev.Minutes100 = at(0.5), at(0.9), at(1)
 	ev.AvgWait = waitSum / float64(len(done))
 	return ev
+}
+
+// EvacuateReserving simulates the evacuation of design r with reserved of
+// its cars taken by firefighters for the whole evacuation, under the
+// evacuation dispatcher. This is the conservative case: in practice
+// firefighters take the fire service cars some minutes after the alarm.
+// With no car left for occupants the result is not Complete and its times
+// are the scenario's limit.
+func EvacuateReserving(r design.Result, reserved int) Evacuation {
+	cfg := SimConfig(r)
+	left := cfg.Cars - reserved
+	if left < 1 {
+		limit := float64(evacLimitMinutes)
+		return Evacuation{Dispatch: sim.Evacuation{}.Name(), People: r.Population,
+			Minutes50: limit, Minutes90: limit, Minutes100: limit, TopFloor: limit}
+	}
+	cfg.Cars = left
+	return Evacuate(cfg, r.Population, sim.Evacuation{})
 }
 
 // EvacuationSim returns a simulation with population people spread evenly

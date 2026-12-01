@@ -16,7 +16,8 @@
       "requirement": "With one car out of service (maintenance or breakdown), the remaining cars still carry the target demand.",
       "clause": "Design guidance: good practice for high-rise groups (not a code requirement)",
       "require": [{"fact": "oneCarOutDeliveredPct", "op": ">=", "value": 98}],
-      "fix": "Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours."
+      "fix": "Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours.",
+      "advisory": true
     },
     {
       "id": "guide-one-car-out-interval",
@@ -25,7 +26,8 @@
       "clause": "Design guidance: good practice for high-rise groups (not a code requirement)",
       "when": [{"fact": "cars", "op": ">=", "value": 2}],
       "require": [{"fact": "oneCarOutIntervalS", "op": "<=", "valueFact": "targetIntervalS"}],
-      "fix": "Add a car or increase speed if waits with one car out are not acceptable to the owner."
+      "fix": "Add a car or increase speed if waits with one car out are not acceptable to the owner.",
+      "advisory": true
     },
     {
       "id": "guide-evacuation-time",
@@ -33,7 +35,16 @@
       "requirement": "Everyone above the lobby can be evacuated by elevator within the time the fire strategy allows. Codes set no single limit; the target comes from the fire engineer.",
       "clause": "Fire strategy: IBC 2021 §3008 and CEN/TS 81-76 permit evacuation by lift but set no time",
       "require": [{"fact": "evacuationMin", "op": "<=", "valueFact": "evacuationTargetMin"}],
-      "fix": "Add cars or speed, use phased evacuation (fire floor and floors above first), or rely on stairs for lower floors."
+      "fix": "Add cars or speed, evacuate in phases (the fire floor and the floors above first), or have the lower floors use the stairs."
+    },
+    {
+      "id": "guide-evacuation-firefighters",
+      "topic": "Occupant evacuation",
+      "requirement": "Evacuation by elevator still meets the target while firefighters use the fire service cars, assuming they take them from the start.",
+      "clause": "Fire strategy: conservative case; firefighters take the fire service elevators (IBC 2021 §3007, EN 81-72) and they are then unavailable to occupants",
+      "require": [{"fact": "evacuationFirefightersMin", "op": "<=", "valueFact": "evacuationTargetMin"}],
+      "fix": "Provide separate fire service cars outside the passenger group, add a car, or agree with the fire engineer how long elevator evacuation continues before firefighters arrive.",
+      "advisory": true
     }
   ]
 }

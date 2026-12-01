@@ -1,8 +1,9 @@
 {
   "status": "not-ready",
-  "headline": "Not ready: 6 problems to fix and 5 questions to answer.",
-  "fails": 6,
+  "headline": "Not ready: 4 problems to fix, 5 questions to answer and 2 advisory warnings for the owner to accept or fix.",
+  "fails": 4,
   "open": 5,
+  "advisories": 2,
   "actions": [
     {
       "kind": "fix",
@@ -27,18 +28,6 @@
       "area": "Accessibility",
       "problem": "Accessible car controls, hall buttons and signals specified: no.",
       "do": "Specify accessible fixtures (buttons at most 48 in / 1,220 mm high, tactile markings, audible and visible signals)."
-    },
-    {
-      "kind": "fix",
-      "area": "Redundancy",
-      "problem": "Share of the target demand carried with one car out of service is 84.1 %; needs at least 98 %.",
-      "do": "Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours."
-    },
-    {
-      "kind": "fix",
-      "area": "Redundancy",
-      "problem": "Simulated interval with one car out of service is 33.7 s; needs at most 30 s.",
-      "do": "Add a car or increase speed if waits with one car out are not acceptable to the owner."
     },
     {
       "kind": "answer",
@@ -69,6 +58,18 @@
       "area": "Hoistway and lobbies",
       "problem": "Where four or more elevator cars serve the same floors, they are in at least two separate hoistway enclosures, with no more than four cars in any one.",
       "do": "Declare: Most cars in one hoistway."
+    },
+    {
+      "kind": "advice",
+      "area": "Redundancy",
+      "problem": "Share of the target demand carried with one car out of service is 84.1 %; needs at least 98 %.",
+      "do": "Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours."
+    },
+    {
+      "kind": "advice",
+      "area": "Redundancy",
+      "problem": "Simulated interval with one car out of service is 33.7 s; needs at most 30 s.",
+      "do": "Add a car or increase speed if waits with one car out are not acceptable to the owner."
     }
   ],
   "basis": [

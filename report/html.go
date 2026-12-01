@@ -5,22 +5,19 @@ import (
 	"html/template"
 	"io"
 	"strconv"
-
-	"elevatorsim/compliance"
-	"elevatorsim/study"
 )
 
 //go:embed report.html.tmpl
 var htmlSource string
 
 var htmlTemplate = template.Must(template.New("report").Funcs(template.FuncMap{
-	"pct": func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) },
-	"min": func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) },
-	"s":   func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) },
-	"statusLabel": func(st compliance.Status) string {
-		return map[compliance.Status]string{
-			compliance.Pass: "Pass", compliance.Fail: "Fail",
-			compliance.NeedsInput: "Input", compliance.NotApplicable: "N/A",
+	"pct":        func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) },
+	"min":        func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) },
+	"s":          func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) },
+	"itemStatus": itemStatus,
+	"statusLabel": func(st string) string {
+		return map[string]string{
+			"pass": "Pass", "fail": "Fail", "warn": "Warn", "needs-input": "Input", "not-applicable": "N/A",
 		}[st]
 	},
 }).Parse(htmlSource))
@@ -37,11 +34,6 @@ type htmlData struct {
 	Evacuations []namedEvac
 }
 
-type namedEvac struct {
-	Name string
-	Ev   study.Evacuation
-}
-
 // HTML writes the report as a printable page: the browser's Print → Save as
 // PDF turns it into the PDF report (ADR-0009). Numbers follow system;
 // checklist text stays as written in the rules.
@@ -55,15 +47,12 @@ func HTML(w io.Writer, r Report, system string) error {
 	}
 	d := r.Design
 	return htmlTemplate.Execute(w, htmlData{
-		Report: r,
-		System: system,
-		Floor:  f(d.FloorHeight, "m", 2),
-		Top:    f(float64(d.Floors-1)*d.FloorHeight, "m", 1),
-		Load:   f(float64(d.RatedLoadKg), "kg", 0),
-		Speed:  f(d.Speed, "m/s", 2),
-		Evacuations: []namedEvac{
-			{"Upper floors first (judged)", r.Safety.Evacuation},
-			{"Collective control (comparison)", r.Safety.EvacuationCollective},
-		},
+		Report:      r,
+		System:      system,
+		Floor:       f(d.FloorHeight, "m", 2),
+		Top:         f(float64(d.Floors-1)*d.FloorHeight, "m", 1),
+		Load:        f(float64(d.RatedLoadKg), "kg", 0),
+		Speed:       f(d.Speed, "m/s", 2),
+		Evacuations: evacuations(r.Safety),
 	})
 }

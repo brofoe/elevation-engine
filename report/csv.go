@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"elevatorsim/compliance"
 	"elevatorsim/study"
 )
 
@@ -33,6 +34,35 @@ func convert(v float64, unit, system string) (float64, string) {
 		return v / 25.4, "in"
 	}
 	return v, unit
+}
+
+// itemStatus is a checklist item's status for the report: a failed
+// advisory is "warn", not "fail".
+func itemStatus(it compliance.Item) string {
+	if it.Status == compliance.Fail && it.Advisory {
+		return "warn"
+	}
+	return string(it.Status)
+}
+
+// namedEvac is one evacuation scenario with its name.
+type namedEvac struct {
+	Name string
+	Ev   study.Evacuation
+}
+
+// evacuations lists the evacuation scenarios in report order: the judged
+// one, the collective comparison and, when firefighters take group cars,
+// the evacuation without them.
+func evacuations(sf study.Safety) []namedEvac {
+	out := []namedEvac{
+		{"upper floors first (judged)", sf.Evacuation},
+		{"collective control (comparison)", sf.EvacuationCollective},
+	}
+	if sf.FirefighterCars > 0 && sf.EvacuationFirefighters.People > 0 {
+		out = append(out, namedEvac{fmt.Sprintf("upper floors first, %s in firefighter use", plural(sf.FirefighterCars, "fire service car")), sf.EvacuationFirefighters})
+	}
+	return out
 }
 
 // digitsFor returns the decimals to show for a converted unit: fpm is
@@ -123,21 +153,18 @@ func CSV(w io.Writer, r Report, system string) error {
 	stat("Safety", "Fire recall: all cars at the lobby", fr.AllRecalled, "s", "", map[bool]string{true: "measured", false: "fail"}[fr.Complete],
 		fmt.Sprintf("worst %.1f s; alarm after %d min of up-peak", fr.WorstRecalled, fr.AlarmMinute))
 	stat("Safety", "Fire recall: people left at landings", fr.LeftWaiting, "people", "", "", "they must use the stairs")
-	for _, e := range []struct {
-		name string
-		ev   study.Evacuation
-	}{{"Evacuation, upper floors first", sf.Evacuation}, {"Evacuation, collective control (comparison)", sf.EvacuationCollective}} {
-		ev := e.ev
+	for _, e := range evacuations(sf) {
+		ev, name := e.Ev, "Evacuation, "+e.Name
 		note := fmt.Sprintf("%d people, %d cars, everyone ready at once", ev.People, ev.Cars)
 		status := "measured"
 		if !ev.Complete {
 			status = "fail"
 		}
-		q("Safety", e.name+": top floor out", ev.TopFloor, "min", 1, "", "", "", note)
-		q("Safety", e.name+": 50% out", ev.Minutes50, "min", 1, "", "", "", note)
-		q("Safety", e.name+": 90% out", ev.Minutes90, "min", 1, "", "", "", note)
-		q("Safety", e.name+": everyone out", ev.Minutes100, "min", 1, "", status, "", note)
-		q("Safety", e.name+": longest wait", ev.MaxWait/60, "min", 1, "", "", "", note)
+		q("Safety", name+": top floor out", ev.TopFloor, "min", 1, "", "", "", note)
+		q("Safety", name+": 50% out", ev.Minutes50, "min", 1, "", "", "", note)
+		q("Safety", name+": 90% out", ev.Minutes90, "min", 1, "", "", "", note)
+		q("Safety", name+": everyone out", ev.Minutes100, "min", 1, "", status, "", note)
+		q("Safety", name+": longest wait", ev.MaxWait/60, "min", 1, "", "", "", note)
 	}
 
 	for _, it := range r.Checklist.Items {
@@ -148,7 +175,7 @@ func CSV(w io.Writer, r Report, system string) error {
 		if it.Status == "fail" && it.Fix != "" {
 			n += " Fix: " + it.Fix
 		}
-		row("Checklist", it.Topic+": "+it.Requirement, "", "", "", string(it.Status), it.Clause+" (UNVERIFIED)", n)
+		row("Checklist", it.Topic+": "+it.Requirement, "", "", "", itemStatus(it), it.Clause+" (UNVERIFIED)", n)
 	}
 
 	for i, a := range v.Actions {

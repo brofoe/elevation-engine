@@ -254,6 +254,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .st-pass { background: var(--good-soft); color: var(--good-ink); }
 .st-fail { background: var(--critical-soft); color: var(--critical-ink); }
 .st-input { background: var(--warning-soft); color: var(--warning-ink); }
+.st-warn { background: var(--serious-soft); color: var(--serious-ink); }
 .st-na { background: var(--neutral-soft); color: var(--ink-2); }
 .st-info { background: var(--accent-soft); color: var(--accent-strong); }
 .st-fire { background: var(--serious-soft); color: var(--serious-ink); }

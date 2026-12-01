@@ -11,16 +11,17 @@ SAFETY SCENARIOS (simulated)
   Evacuation by elevator, 1200 people, 6 cars, everyone ready at once:
     upper floors first (judged): top floor out in 1.5 min, 50% in 9.9, 90% in 15.8, everyone in 17.0 min; longest wait 16.5 min
     collective control (comparison): top floor out in 17.4 min, 50% in 7.4, 90% in 14.7, everyone in 17.4 min; longest wait 16.6 min
+    with 1 fire service car in firefighter use: top floor out in 1.5 min, 50% in 11.5, 90% in 18.7, everyone in 19.9 min; longest wait 19.4 min
 
 COMPLIANCE CHECKLIST: EN 81-20/50:2020, EN 81-70:2021, EN 81-72:2020, EN 81-73:2020, EN 81-58:2018 (ISO 8100 equivalents) plus national building regulations
-2 fail, 9 need input, 7 pass, 0 not applicable. All clauses UNVERIFIED.
+0 fail, 2 advisory warnings, 10 need input, 7 pass, 0 not applicable. All clauses UNVERIFIED.
 
-FAIL  Redundancy: With one car out of service (maintenance or breakdown), the remaining cars still carry the target demand.
+WARN  Redundancy: With one car out of service (maintenance or breakdown), the remaining cars still carry the target demand.
       [Design guidance: good practice for high-rise groups (not a code requirement), UNVERIFIED]
       Share of the target demand carried with one car out of service is 87.5 %; needs at least 98 %.
       Fix: Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours.
 
-FAIL  Redundancy: With one car out of service, the interval stays within the target.
+WARN  Redundancy: With one car out of service, the interval stays within the target.
       [Design guidance: good practice for high-rise groups (not a code requirement), UNVERIFIED]
       Simulated interval with one car out of service is 36.4 s; needs at most 30 s.
       Fix: Add a car or increase speed if waits with one car out are not acceptable to the owner.
@@ -67,6 +68,11 @@ INPUT Stretcher car: Where national rules require stretcher or evacuation use, t
 
 INPUT Occupant evacuation: Everyone above the lobby can be evacuated by elevator within the time the fire strategy allows. Codes set no single limit; the target comes from the fire engineer.
       [Fire strategy: IBC 2021 §3008 and CEN/TS 81-76 permit evacuation by lift but set no time, UNVERIFIED]
+      Not known yet: evacuation time target agreed with the fire engineer.
+      Fix: Declare evacuationTargetMin (a number in min).
+
+INPUT Occupant evacuation: Evacuation by elevator still meets the target while firefighters use the fire service cars, assuming they take them from the start.
+      [Fire strategy: conservative case; firefighters take the fire service elevators (IBC 2021 §3007, EN 81-72) and they are then unavailable to occupants, UNVERIFIED]
       Not known yet: evacuation time target agreed with the fire engineer.
       Fix: Declare evacuationTargetMin (a number in min).
 

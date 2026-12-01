@@ -37,7 +37,7 @@ func TestCheckReportGolden(t *testing.T) {
 				chosen = rec.Closest
 			}
 			o := study.Options{Seeds: 4, FirstSeed: 1, WarmupMinutes: 5, Minutes: 15, DrainMinutes: 15}
-			s, err := study.SafetyScenarios(chosen.Result, crit, o)
+			s, err := compliance.Simulate(tc.project, chosen.Result, crit, o)
 			if err != nil {
 				t.Fatal(err)
 			}

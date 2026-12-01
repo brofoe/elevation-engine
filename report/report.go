@@ -26,17 +26,18 @@ const (
 
 // Verdict is the one-line answer and what to do about it.
 type Verdict struct {
-	Status   string   `json:"status"`
-	Headline string   `json:"headline"`
-	Fails    int      `json:"fails"`   // problems to fix
-	Open     int      `json:"open"`    // questions to answer
-	Actions  []Action `json:"actions"` // fixes first, then questions
-	Basis    []string `json:"basis"`   // what the verdict covers
+	Status     string   `json:"status"`
+	Headline   string   `json:"headline"`
+	Fails      int      `json:"fails"`      // problems to fix
+	Open       int      `json:"open"`       // questions to answer
+	Advisories int      `json:"advisories"` // good practice not met: fix, or have the owner accept it
+	Actions    []Action `json:"actions"`    // fixes first, then questions, then advice
+	Basis      []string `json:"basis"`      // what the verdict covers
 }
 
 // Action is one thing the architect should do.
 type Action struct {
-	Kind    string `json:"kind"`    // "fix" or "answer"
+	Kind    string `json:"kind"`    // "fix", "answer" or "advice"
 	Area    string `json:"area"`    // capacity, simulation or the checklist topic
 	Problem string `json:"problem"` // what is wrong or unknown
 	Do      string `json:"do"`      // what to change or declare
@@ -116,7 +117,7 @@ func Run(f scenario.File, o study.Options) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	s, err := study.SafetyScenarios(cand.Result, f.Criteria, o)
+	s, err := compliance.Simulate(f.Compliance, cand.Result, f.Criteria, o)
 	if err != nil {
 		return Report{}, err
 	}
@@ -167,12 +168,14 @@ func verdict(r Report, c design.Criteria) Verdict {
 		}
 	}
 
-	var answers []Action
+	var answers, advice []Action
 	for _, it := range r.Checklist.Items {
-		switch it.Status {
-		case compliance.Fail:
+		switch {
+		case it.Status == compliance.Fail && it.Advisory:
+			advice = append(advice, Action{Kind: "advice", Area: it.Topic, Problem: it.Detail, Do: it.Fix})
+		case it.Status == compliance.Fail:
 			fix(it.Topic, it.Detail, it.Fix)
-		case compliance.NeedsInput:
+		case it.Status == compliance.NeedsInput:
 			var asks []string
 			for _, n := range it.Needs {
 				info := compliance.Catalog[n]
@@ -186,23 +189,34 @@ func verdict(r Report, c design.Criteria) Verdict {
 				Do: "Declare: " + strings.Join(asks, "; ") + "."})
 		}
 	}
-	v.Open = len(answers)
-	v.Actions = append(v.Actions, answers...)
+	v.Open, v.Advisories = len(answers), len(advice)
+	v.Actions = append(append(v.Actions, answers...), advice...)
 
+	// Advisories never decide the status; the headline names them so the
+	// owner's decision is visible.
+	var parts []string
+	if v.Fails > 0 {
+		parts = append(parts, plural(v.Fails, "problem")+" to fix")
+	}
+	if v.Open > 0 {
+		parts = append(parts, plural(v.Open, "question")+" to answer")
+	}
+	if v.Advisories > 0 {
+		parts = append(parts, plural(v.Advisories, "advisory warning")+" for the owner to accept or fix")
+	}
 	switch {
 	case v.Fails > 0:
 		v.Status = NotReady
-		v.Headline = fmt.Sprintf("Not ready: %s to fix", plural(v.Fails, "problem"))
-		if v.Open > 0 {
-			v.Headline += fmt.Sprintf(" and %s to answer", plural(v.Open, "question"))
-		}
-		v.Headline += "."
+		v.Headline = "Not ready: " + joinAnd(parts) + "."
 	case v.Open > 0:
 		v.Status = Incomplete
-		v.Headline = fmt.Sprintf("No problems found, but %s to answer.", plural(v.Open, "question"))
+		v.Headline = "No problems found, but " + joinAnd(parts) + "."
 	default:
 		v.Status = Ready
-		v.Headline = "Ready for review: meets the capacity targets in formula and simulation, and no checklist item fails or needs input."
+		v.Headline = "Ready for review: meets the capacity targets in formula and simulation, and no code item fails or needs input."
+		if v.Advisories > 0 {
+			v.Headline = "Ready for review, with " + joinAnd(parts) + "."
+		}
 	}
 	if v.Actions == nil {
 		v.Actions = []Action{}
@@ -213,6 +227,14 @@ func verdict(r Report, c design.Criteria) Verdict {
 		"Code: " + r.Checklist.CodeName + " (clauses UNVERIFIED).",
 	}
 	return v
+}
+
+// joinAnd joins phrases as "a, b and c".
+func joinAnd(parts []string) string {
+	if len(parts) <= 1 {
+		return strings.Join(parts, "")
+	}
+	return strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
 }
 
 func plural(n int, word string) string {

@@ -41,7 +41,7 @@ func DefaultOptions() Options {
 
 // New returns the HTTP handler for the UI.
 func New(o Options) http.Handler {
-	s := &server{opts: o, cache: map[string]simulated{}}
+	s := &server{opts: o, cache: map[string]simulated{}, firefighters: map[string]study.Evacuation{}}
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(staticFiles, "static")
 	mux.Handle("GET /", http.FileServerFS(static))
@@ -61,6 +61,9 @@ type server struct {
 
 	mu    sync.Mutex
 	cache map[string]simulated // by design and targets; see simulate
+	// firefighters caches the evacuation with fire service cars in
+	// firefighter use, by design and number of cars taken.
+	firefighters map[string]study.Evacuation
 }
 
 // simulated is everything simulated for one design.
@@ -99,6 +102,34 @@ func (s *server) simulate(cand design.Candidate, c design.Criteria) (simulated, 
 	s.cache[key] = out
 	s.mu.Unlock()
 	return out, nil
+}
+
+// safetyFor returns the project's safety scenarios: the cached design
+// scenarios plus the evacuation with the project's fire service cars in
+// firefighter use (cached by design and number of cars taken).
+func (s *server) safetyFor(f scenario.File, cand design.Candidate, sims simulated) study.Safety {
+	sf := sims.safety
+	k := compliance.FirefighterCars(f.Compliance, cand.Cars)
+	if k == 0 {
+		compliance.AddFirefighterEvacuation(&sf, f.Compliance, cand.Result)
+		return sf
+	}
+	kb, _ := json.Marshal([]any{cand.Result, k})
+	key := string(kb)
+	s.mu.Lock()
+	ev, ok := s.firefighters[key]
+	s.mu.Unlock()
+	if !ok {
+		ev = study.EvacuateReserving(cand.Result, k)
+		s.mu.Lock()
+		if len(s.firefighters) >= maxCached {
+			clear(s.firefighters)
+		}
+		s.firefighters[key] = ev
+		s.mu.Unlock()
+	}
+	sf.FirefighterCars, sf.EvacuationFirefighters = k, ev
+	return sf
 }
 
 // Catalog is what /api/catalog returns: the code families and, for each,
@@ -280,7 +311,7 @@ func (s *server) buildReport(f scenario.File) (report.Report, compliance.Assessm
 	if err != nil {
 		return report.Report{}, compliance.Assessment{}, err
 	}
-	a, err := compliance.Assess(f.Compliance, cand, f.Criteria, sims.safety)
+	a, err := compliance.Assess(f.Compliance, cand, f.Criteria, s.safetyFor(f, cand, sims))
 	if err != nil {
 		return report.Report{}, compliance.Assessment{}, err
 	}

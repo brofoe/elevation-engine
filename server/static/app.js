@@ -720,9 +720,27 @@ async function assess({ quiet = false } = {}) {
 const STATUS = {
   pass: ["st-pass", "check", "Pass"],
   fail: ["st-fail", "x", "Fail"],
+  warn: ["st-warn", "alert", "Warn"],
   "needs-input": ["st-input", "q", "Input"],
   "not-applicable": ["st-na", "minus", "N/A"],
 };
+
+// firefighterText describes the evacuation with the fire service cars in
+// firefighter use (only when they come out of the passenger group).
+function firefighterText(s) {
+  const ff = s.evacuationFirefighters;
+  const n = s.firefighterCars;
+  const cars = `${n} fire service car${n === 1 ? "" : "s"}`;
+  return ff.complete
+    ? ` With ${cars} in firefighter use from the start: everyone out in ${mins(ff.minutes100)}.`
+    : ` With ${cars} in firefighter use, no car is left for occupants.`;
+}
+
+// itemStatus is how a checklist item is shown: a failed advisory (good
+// practice the owner may accept) is a warning, not a failure.
+function itemStatus(it) {
+  return it.status === "fail" && it.advisory ? "warn" : it.status;
+}
 
 function statusPill(st, label) {
   const [cls, ic, text] = STATUS[st] || STATUS["not-applicable"];
@@ -755,11 +773,12 @@ function renderSafety() {
   const evText = ev.complete
     ? `${ev.people.toLocaleString()} people with all ${ev.cars} cars, upper floors first: top floor out in ${mins(ev.topFloor)}, half out in ${mins(ev.minutes50)}, everyone in ${mins(ev.minutes100)}. Longest wait ${mins(ev.maxWait / 60)}.`
       + (col.complete ? ` Collective control for comparison: top floor out in ${mins(col.topFloor)}, everyone in ${mins(col.minutes100)}.` : "")
+      + (s.firefighterCars > 0 ? firefighterText(s) : "")
     : `Not finished within ${mins(ev.minutes100)}.`;
 
   const cl = a.checklist;
-  const order = ["fail", "needs-input", "pass", "not-applicable"];
-  const items = [...cl.items].sort((x, y) => order.indexOf(x.status) - order.indexOf(y.status));
+  const order = ["fail", "warn", "needs-input", "pass", "not-applicable"];
+  const items = [...cl.items].sort((x, y) => order.indexOf(itemStatus(x)) - order.indexOf(itemStatus(y)));
   const sm = cl.summary;
 
   const sim = a.simulation;
@@ -773,7 +792,7 @@ function renderSafety() {
     <div class="scenario"><div class="body">
       <div class="title"><span>Morning rush ${hb("simCheck")}</span>${statusPill(sim.pass ? "pass" : "fail")}</div><p>${esc(simText)}</p></div></div>
     <div class="scenario"><div class="body">
-      <div class="title"><span>One car out of service ${hb("oneCarOut")}</span>${statusPill(one.pass ? "pass" : "fail")}</div><p>${esc(oneText)}</p></div></div>
+      <div class="title"><span>One car out of service ${hb("oneCarOut")}</span>${statusPill(one.pass ? "pass" : "warn")}</div><p>${esc(oneText)}</p></div></div>
     <div class="scenario"><div class="body">
       <div class="title"><span>Fire recall (Phase I) ${hb("recallScenario")}</span><span class="pill ${fr.complete ? "st-info" : "st-fail"}">${icon(fr.complete ? "fire" : "x")}${fr.complete ? "Measured" : "Fail"}</span></div><p>${esc(frText)}</p></div></div>
     <div class="scenario"><div class="body">
@@ -782,12 +801,12 @@ function renderSafety() {
     <h3>Code checklist ${hb("checklist")}</h3>
     <p class="sub">${esc(cl.codeName)}</p>
     <div class="summary-chips">
-      ${statusPill("fail", `${sm.fail} fail`)}${statusPill("needs-input", `${sm.needsInput} need input`)}
+      ${statusPill("fail", `${sm.fail} fail`)}${sm.advisory ? statusPill("warn", `${sm.advisory} warn`) : ""}${statusPill("needs-input", `${sm.needsInput} need input`)}
       ${statusPill("pass", `${sm.pass} pass`)}${statusPill("not-applicable", `${sm.notApplicable} n/a`)}
     </div>
     ${items.map((it) => `
       <details class="check-item">
-        <summary>${statusPill(it.status)}<span class="what"><b>${esc(it.topic)}</b><span>${esc(it.requirement)}</span></span></summary>
+        <summary>${statusPill(itemStatus(it))}<span class="what"><b>${esc(it.topic)}</b><span>${esc(it.requirement)}</span></span></summary>
         <div class="check-detail">
           <div class="clause">${esc(it.clause)}<span class="unverified" data-help="unverified" tabindex="0">UNVERIFIED</span></div>
           <div>${esc(it.detail)}</div>
@@ -813,6 +832,7 @@ function renderVerdict(v) {
   let list = shown.map((x) => `<li><b>${esc(x.area)}:</b> <span>${esc(x.do)}</span></li>`).join("");
   if (fixes.length > shown.length) list += `<li><span>${fixes.length - shown.length} more in the checklist below.</span></li>`;
   if (v.open) list += `<li><span>Answer ${v.open} question${v.open === 1 ? "" : "s"} in <b>Code &amp; fire strategy</b>.</span></li>`;
+  if (v.advisories) list += `<li><span>${v.advisories} advisory warning${v.advisories === 1 ? "" : "s"} (good practice, not code): fix, or have the owner accept ${v.advisories === 1 ? "it" : "them"}.</span></li>`;
   return `<div class="overall ${esc(v.status)}">
     <div class="head"><span class="pill ${STATUS[st][0]}" title="${label}">${icon(STATUS[st][1])}</span><b>${esc(v.headline)}</b></div>
     ${list ? `<ol>${list}</ol>` : ""}
@@ -865,7 +885,7 @@ function openReportMenu() {
 // fixOrAnswer shows a failed item's fix, or for a needs-input item a button
 // that opens the input it needs.
 function fixOrAnswer(it) {
-  if (it.status !== "needs-input") return it.fix ? `<div class="fix"><b>Fix:</b> ${esc(it.fix)}</div>` : "";
+  if (it.status !== "needs-input") return it.fix ? `<div class="fix"><b>${it.advisory ? "Fix, or have the owner accept it" : "Fix"}:</b> ${esc(it.fix)}</div>` : "";
   const decl = new Set(codeInfo()?.declarable.map((d) => d.name));
   const names = (it.needs || []).filter((n) => decl.has(n));
   if (!names.length) return it.fix ? `<div class="fix">${esc(it.fix)}</div>` : "";
