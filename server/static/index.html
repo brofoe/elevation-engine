@@ -35,6 +35,7 @@
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="7.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/><path d="M5.5 9h2.5M16 9h2.5M5.5 13h2.5M16 13h2.5"/></symbol>
   <symbol id="i-lift" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 3v18M8.5 9l1.5-2 1.5 2M12.5 15l1.5 2 1.5-2"/></symbol>
 </svg>
 
@@ -45,6 +46,14 @@
       <h1>ElevatorSim</h1>
       <p>Size, simulate and safety-check elevators for high-rise buildings</p>
     </div>
+  </div>
+  <div class="workspaces" role="group" aria-label="Workspaces">
+    <div class="ws-seg" id="wsSeg">
+      <button type="button" data-ws="a" aria-pressed="true" title="Workspace A"><b>A</b><span class="ws-name" id="wsNameA"></span></button>
+      <button type="button" data-ws="b" aria-pressed="false" title="Workspace B: starts as a copy of A"><b>B</b><span class="ws-name" id="wsNameB">copy of A</span></button>
+    </div>
+    <button type="button" class="btn" id="compareBtn" aria-label="Compare A and B" title="Compare workspaces A and B side by side"><svg class="i"><use href="#i-compare"/></svg><span>Compare</span></button>
+    <button class="help" data-help="workspaces"></button>
   </div>
   <div class="top-actions">
     <div class="seg" role="group" aria-label="Units">
@@ -350,6 +359,15 @@
 </main>
 
 <div class="popover" id="carMenu" role="menu" hidden></div>
+<div class="sheet" id="compareView" role="dialog" aria-modal="true" aria-labelledby="compareTitle" hidden>
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <h2 id="compareTitle"><svg class="i"><use href="#i-compare"/></svg>Compare A and B <button class="help" data-help="compare"></button></h2>
+      <button type="button" class="btn icon ghost" id="compareClose" aria-label="Close the comparison" title="Close (Esc)"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="sheet-body" id="compareOut"></div>
+  </div>
+</div>
 <div class="popover" id="reportMenu" role="menu" hidden>
   <h4>Download</h4>
   <button type="button" role="menuitem" data-report="csv"><svg class="i"><use href="#i-export"/></svg><span><b>Architect report (CSV)</b><small>Verdict, actions, design, simulation, safety and checklist in one table, in the units shown. Opens in a spreadsheet.</small></span></button>

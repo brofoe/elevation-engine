@@ -14,16 +14,16 @@ Reassessed on 2026-12-01 against the NovoPath brief and the cut line in CLAUDE.m
 | Traffic | Up-peak Poisson only. **Missing:** down-peak, lunch (two-way) and passenger traits (wheelchair, luggage) |
 | Dispatch | Collective plus the evacuation dispatcher. **Missing:** cost-based group control, destination dispatch, head-to-head comparison |
 | Physics | S-curve motion and door timing. **Missing:** energy and regeneration, rope sway and comfort |
-| UI | One screen, presets, Recommend, live shafts, what-ifs, save/load replay, help everywhere, phone layout. **Missing:** Compare A/B, Report and Inspector tabs |
+| UI | One screen, presets, Recommend, live shafts, what-ifs, save/load replay, help everywhere, phone layout, workspaces A/B with Compare (ADR-0013). **Missing:** Report and Inspector tabs |
 | Process | 12 ADRs, a fix log, unit, determinism and golden tests. **Missing:** an up-to-date README or design doc, and the demo video |
 
-The architect path, from preset to recommended design to safety check to verdict to fixes to report, works end to end for every preset, including the supertall one. The biggest gaps against the brief are **Compare A/B**, **energy and operating cost**, **traffic beyond up-peak** and **dispatch comparison**.
+The architect path, from preset to recommended design to safety check to verdict to fixes to report, works end to end for every preset, including the supertall one. The biggest gaps against the brief are **energy and operating cost**, **traffic beyond up-peak** and **dispatch comparison**.
 
 ## Ideas, ranked
 
 ### High value: could change a verdict, or the brief asks for it by name
 
-1. **Compare A/B.** The brief's Adaptability section and UI tabs list it. Pin the current design as A, change it, and see B side by side: cars, core area, interval, HC5, evacuation, verdict and failed items. Cheap, because every number already comes from `/api/assess`. It also shows the cost of zoning against a single group, or of separate fire cars against bigger group cars.
+1. ~~**Compare A/B.**~~ Done (ADR-0013): workspaces A and B, and Compare. Next: put the comparison in the downloadable report (CSV and PDF), and add energy and core area to it once they exist.
 2. **Hoistway and core area.** Architects size the core. From the car size and the code's clearances, give the hoistway's width and depth, then the core area per zone (shafts, lobby depth) and the floor area that zoning frees above the low-rise. This turns "21 cars" into square metres per floor, which is what the plan needs.
 3. **Lunch and down-peak traffic.** Offices are often sized by lunch two-way traffic, not up-peak. Add time-of-day profiles to `sim.Traffic` and a "governing peak" to the verdict. This could flip the capacity verdict for the 20-floor office.
 4. **Energy use and operating cost.** The brief lists it in the report. Energy per trip from the S-curve profile (car, load and counterweight at 40–50% balance, drive efficiency, regeneration on or off), plus standby, scaled to kWh per year and cost at an entered tariff. Report it per design, and in Compare A/B.

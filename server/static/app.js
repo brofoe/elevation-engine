@@ -191,6 +191,7 @@ function renderInputs() {
   $("speeds").innerHTML = SPEEDS.map((v) => `<option value="${U.toDisplay("speed", v)}">`).join("");
   renderPresetSelect();
   renderZones();
+  renderWorkspaces();
 }
 
 // renderZones shows the zone count, the zone list (with each zone's
@@ -1327,6 +1328,14 @@ async function load(file) {
   state.assessment = null;
   state.recommendation = null;
   state.zoneSel = 0;
+  await showProject();
+  const n = (state.file.run.actions || []).length;
+  toast(`Loaded "${state.file.name || file.name}"${n ? `, replaying ${n} what-if${n === 1 ? "" : "s"}` : ""}.`);
+}
+
+// showProject redraws everything for state.file (after a load or a
+// workspace switch), re-evaluates it and replays its run.
+async function showProject() {
   renderSafety();
   renderTradeoff();
   renderInputs();
@@ -1338,8 +1347,184 @@ async function load(file) {
   $("demandOut").textContent = `${$("demand").value}%`;
   await evaluate();
   startRun({ replay: true });
-  const n = (state.file.run.actions || []).length;
-  toast(`Loaded "${state.file.name || file.name}"${n ? `, replaying ${n} what-if${n === 1 ? "" : "s"}` : ""}.`);
+}
+
+// ------------------------------------------------------------- workspaces
+//
+// Two workspaces (ADR-0013): A and B each hold a whole project and what the
+// server returned for it. The active one lives in state (state.file and its
+// results); the other is a snapshot. B starts as a copy of A, so the usual
+// question is "what if I change this?". Compare sends both to the server.
+
+const WS_FIELDS = ["file", "evaluation", "recommendation", "recKey", "zoneSel", "assessment", "assessKey", "customCar", "actions"];
+state.active = "a";
+state.workspaces = { a: null, b: null };
+let compareSeq = 0;
+
+function snapshot() {
+  const w = {};
+  for (const k of WS_FIELDS) w[k] = state[k];
+  w.file = projectForSave(); // with its name and the run's what-ifs
+  return w;
+}
+
+function restore(w) {
+  for (const k of WS_FIELDS) state[k] = w[k];
+  state.file = structuredClone(w.file);
+}
+
+function wsName(key) {
+  if (key === state.active) return $("projectName").value.trim() || "Untitled";
+  return state.workspaces[key]?.file.name || "Untitled";
+}
+
+function renderWorkspaces() {
+  for (const b of $("wsSeg").children) {
+    const key = b.dataset.ws;
+    const empty = key === "b" && !state.workspaces.b && state.active === "a";
+    b.setAttribute("aria-pressed", String(key === state.active));
+    b.classList.toggle("empty", empty);
+    const name = empty ? "copy of A" : wsName(key);
+    setText(b.querySelector(".ws-name"), name);
+    b.title = empty ? "Workspace B: starts as a copy of A" : `Workspace ${key.toUpperCase()}: ${name}`;
+  }
+}
+
+async function switchWorkspace(key) {
+  if (key === state.active) return;
+  state.workspaces[state.active] = snapshot();
+  const fresh = !state.workspaces[key];
+  const w = fresh ? structuredClone(state.workspaces[state.active]) : state.workspaces[key];
+  state.active = key;
+  restore(w);
+  renderWorkspaces();
+  await showProject();
+  renderWorkspaces();
+  if (fresh) toast("Workspace B starts as a copy of A. Change anything, then press Compare.");
+  else toast(`Workspace ${key.toUpperCase()}: ${wsName(key)}.`);
+}
+
+// copyAToB replaces workspace B with a copy of A.
+async function copyAToB() {
+  const a = state.active === "a" ? snapshot() : state.workspaces.a;
+  const b = structuredClone(a);
+  if (state.active === "b") {
+    restore(b);
+    await showProject();
+  } else {
+    state.workspaces.b = b;
+  }
+  renderWorkspaces();
+}
+
+async function openCompare() {
+  if (!state.workspaces.b && state.active === "a") {
+    await switchWorkspace("b");
+    return;
+  }
+  state.workspaces[state.active] = snapshot();
+  const view = $("compareView");
+  view.hidden = false;
+  document.documentElement.classList.add("sheet-open");
+  $("compareClose").focus({ preventScroll: true });
+  $("compareOut").innerHTML = `<div class="cmp-loading"><span class="spinner"></span>Checking both designs: morning rush, one car out, fire recall, evacuation and the checklist…</div>`;
+  const seq = ++compareSeq;
+  try {
+    const c = await api("/api/compare", { a: state.workspaces.a.file, b: state.workspaces.b.file });
+    if (seq !== compareSeq || view.hidden) return;
+    state.comparison = c;
+    renderCompare();
+  } catch (e) {
+    if (seq === compareSeq) $("compareOut").innerHTML = `<p class="cmp-note">${esc(e.message)}</p>`;
+  }
+}
+
+function closeCompare() {
+  if ($("compareView").hidden) return;
+  $("compareView").hidden = true;
+  document.documentElement.classList.remove("sheet-open");
+  compareSeq++;
+  $("compareBtn").focus({ preventScroll: true });
+}
+
+// cmpValue shows a comparison value by its kind (SI from the server).
+function cmpValue(kind, v) {
+  switch (kind) {
+    case "count": return String(Math.round(v));
+    case "s": return `${v.toFixed(1)} s`;
+    case "min": return mins(v);
+    case "pct": return `${v.toFixed(1)}%`;
+    case "length": return `${Math.round(U.toDisplay("length", v)).toLocaleString()} ${U.label("length")}`;
+    default: return U.fmt(kind, v);
+  }
+}
+
+function planLines(plan) {
+  if (plan.zones.length === 1) return esc(describeDesign(plan.zones[0], plan.zones[0].persons));
+  return plan.zones.map((z) => `${esc(z.name)}: ${esc(describeDesign(z))}`).join("<br>");
+}
+
+function renderCompare() {
+  const c = state.comparison;
+  if (!c) return;
+  const side = (key, sd) => {
+    const p = sd.project;
+    const code = state.catalog?.codes.find((x) => x.id === (p.compliance.code || "asme-ibc"));
+    const fc = p.compliance.fireServiceCar;
+    const [st, label] = VERDICT[sd.verdict.status] || VERDICT.incomplete;
+    return `<div class="cmp-side ${key}">
+      <div class="who"><b>${key.toUpperCase()}</b><span>${esc(sd.title || "Untitled")}</span></div>
+      <p>${p.building.floors} floors, ${p.building.population.toLocaleString()} people · ${esc(code?.short || "")}</p>
+      <p>${planLines(sd.design)}${fc ? `<br>+ ${fc.count || 1} separate fire service car${(fc.count || 1) === 1 ? "" : "s"}, ${esc(U.fmt("mass", fc.ratedLoadKg))}` : ""}</p>
+      <div>${statusPill(st, label)}</div>
+      <p>${esc(sd.verdict.headline)}</p>
+      <button type="button" class="btn small" data-edit="${key}">Edit ${key.toUpperCase()}</button>
+    </div>`;
+  };
+  let rows = "", group = "";
+  for (const r of c.rows) {
+    if (r.group !== group) {
+      group = r.group;
+      rows += `<tr class="group"><th colspan="3">${esc(group)}</th></tr>`;
+    }
+    const cell = (k, v) => `<td class="v${r.better === k ? " better" : ""}">${r.better === k ? icon("check") : ""}${esc(cmpValue(r.kind, v))}</td>`;
+    rows += `<tr><td>${esc(r.label)}${r.note ? `<small>${esc(r.note)}</small>` : ""}</td>${cell("a", r.a)}${cell("b", r.b)}</tr>`;
+  }
+  const pill = (st) => (st ? statusPill(st) : `<span class="pill st-na">–</span>`);
+  const items = c.items.length
+    ? `<table class="cmp-table"><thead><tr><th>Item</th><th class="v">A</th><th class="v">B</th></tr></thead><tbody>${c.items.map((d) =>
+      `<tr><td><b>${esc(d.topic)}</b><small>${esc(d.requirement)}</small></td><td class="st">${pill(d.a)}</td><td class="st">${pill(d.b)}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="sub">A and B get the same result on every checklist item.</p>`;
+  $("compareOut").innerHTML = `
+    ${c.sameBuilding ? "" : `<p class="cmp-note">A and B are different buildings or targets, so this compares two projects rather than two designs for one building.</p>`}
+    <div class="cmp-sides">${side("a", c.a)}${side("b", c.b)}</div>
+    <div class="cmp-summary"><b>Bottom line</b><ul>${c.summary.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+    <table class="cmp-table">
+      <thead><tr><th>Measure</th><th class="v">A</th><th class="v">B</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <h3 class="cmp-h3">Checklist items that differ${c.items.length ? ` (${c.items.length})` : ""}</h3>
+    ${items}
+    <div class="cmp-foot">
+      <button type="button" class="btn small" data-copy-ab>Make B a copy of A</button>
+      <small>A tick marks the better value; differences within simulation noise or rounding get none. Workspaces last until the page is reloaded; Save keeps the active one as a file.</small>
+    </div>`;
+}
+
+function wireWorkspaces() {
+  $("wsSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-ws]");
+    if (b) switchWorkspace(b.dataset.ws);
+  });
+  $("compareBtn").addEventListener("click", openCompare);
+  $("compareClose").addEventListener("click", closeCompare);
+  $("compareView").addEventListener("click", async (e) => {
+    if (e.target === $("compareView")) { closeCompare(); return; }
+    const ed = e.target.closest("button[data-edit]");
+    if (ed) { closeCompare(); await switchWorkspace(ed.dataset.edit); return; }
+    if (e.target.closest("button[data-copy-ab]")) { await copyAToB(); openCompare(); }
+  });
+  $("projectName").addEventListener("input", renderWorkspaces);
 }
 
 function exportJSON() {
@@ -1538,7 +1723,7 @@ function wire() {
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { closeMenu(); $("reportMenu").hidden = true; return; }
+    if (e.key === "Escape") { closeMenu(); $("reportMenu").hidden = true; closeCompare(); return; }
     if (e.target.closest("input, select, textarea, button, summary") || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === " ") { e.preventDefault(); $("playBtn").click(); }
     else if (e.key === ".") send({ type: "step" });
@@ -1554,6 +1739,7 @@ async function init() {
   initHelp();
   state.shafts = new Shafts($("shafts"), $("canvasWrap"), (car, x, y) => openMenu(car, x + 8, y + 8));
   wire();
+  wireWorkspaces();
   try {
     const [presets, defaults, catalog] = await Promise.all([api("/api/presets"), api("/api/defaults"), api("/api/catalog")]);
     state.presets = presets;
