@@ -80,6 +80,15 @@ type carFrame struct {
 	Recalled     bool    `json:"recalled"`
 }
 
+// capture answers a client's "capture": the project exactly as this
+// session runs it (with the what-ifs applied so far) and the current tick,
+// for the client to POST to /api/slides. Replaying it gives the same run.
+type capture struct {
+	Type    string        `json:"type"` // "capture"
+	Ticks   int           `json:"ticks"`
+	Project scenario.File `json:"project"`
+}
+
 type errorMsg struct {
 	Type    string `json:"type"` // "error"
 	Message string `json:"message"`
@@ -157,6 +166,7 @@ func (s *server) live(w http.ResponseWriter, r *http.Request) {
 
 // session is the state of one live run.
 type session struct {
+	file     scenario.File // as started
 	player   *scenario.Player
 	playing  bool
 	speed    float64
@@ -176,7 +186,7 @@ func (ses *session) handle(m clientMsg) (out []any, errText string) {
 		if err != nil {
 			return nil, err.Error()
 		}
-		ses.player, ses.playing, ses.carry, ses.nActions = p, true, 0, -1
+		ses.file, ses.player, ses.playing, ses.carry, ses.nActions = *m.Project, p, true, 0, -1
 		st := started{Type: "started", Mode: p.Mode, Seed: m.Project.Run.Seed, Cars: p.Cars()}
 		for i, g := range p.Groups {
 			c := g.Config
@@ -207,6 +217,13 @@ func (ses *session) handle(m clientMsg) (out []any, errText string) {
 		if err := ses.player.Do(m.Kind, m.Car); err != nil {
 			return nil, err.Error()
 		}
+	case "capture":
+		if ses.player == nil {
+			return nil, "start a run first"
+		}
+		f := ses.file
+		f.Run.Actions = ses.player.Actions()
+		return []any{capture{Type: "capture", Ticks: ses.player.Tick(), Project: f}}, ""
 	default:
 		return nil, "unknown message " + m.Type
 	}

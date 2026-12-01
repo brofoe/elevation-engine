@@ -21,6 +21,7 @@ import (
 	"elevatorsim/design"
 	"elevatorsim/report"
 	"elevatorsim/scenario"
+	"elevatorsim/store"
 	"elevatorsim/study"
 )
 
@@ -31,6 +32,8 @@ var staticFiles embed.FS
 type Options struct {
 	// Assess controls the safety simulations run by /api/assess.
 	Assess study.Options
+	// Store keeps captured runs as slides (ADR-0017); nil turns slides off.
+	Store *store.Store
 }
 
 // DefaultOptions match the `check` command.
@@ -42,7 +45,7 @@ func DefaultOptions() Options {
 
 // New returns the HTTP handler for the UI.
 func New(o Options) http.Handler {
-	s := &server{opts: o, cache: map[string]simulated{}, firefighters: map[string]study.Evacuation{}}
+	s := &server{opts: o, store: o.Store, cache: map[string]simulated{}, firefighters: map[string]study.Evacuation{}}
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(staticFiles, "static")
 	mux.Handle("GET /", http.FileServerFS(static))
@@ -55,11 +58,14 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("POST /api/report", s.report)
 	mux.HandleFunc("POST /api/compare", s.compare)
 	mux.HandleFunc("GET /api/live", s.live)
+	s.routeSlides(mux)
 	return mux
 }
 
 type server struct {
-	opts Options
+	opts  Options
+	store *store.Store // nil: no slides
+	views views        // indexed scans of recently viewed slides
 
 	mu    sync.Mutex
 	cache map[string]simulated // by design and targets; see simulate

@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 
 	"elevatorsim/server"
+	"elevatorsim/store"
 )
 
 // serveCmd starts the web UI on a local address and opens the browser.
@@ -16,6 +19,7 @@ func serveCmd(args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	addr := fs.String("addr", "localhost:8080", "address to listen on (localhost keeps it private to this computer)")
 	open := fs.Bool("open", true, "open the UI in the default browser")
+	data := fs.String("data", defaultDataPath(), `slide store (SQLite file) for captured runs; "" turns slides off`)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -28,7 +32,30 @@ func serveCmd(args []string) error {
 	if *open {
 		openBrowser(url)
 	}
-	return http.Serve(ln, server.New(server.DefaultOptions()))
+	opts := server.DefaultOptions()
+	if *data != "" {
+		if err := os.MkdirAll(filepath.Dir(*data), 0o755); err == nil {
+			st, err := store.Open(*data)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "slides are off: %v\n", err)
+			} else {
+				defer st.Close()
+				opts.Store = st
+				fmt.Printf("Slides stored in %s\n", *data)
+			}
+		}
+	}
+	return http.Serve(ln, server.New(opts))
+}
+
+// defaultDataPath is the slide store in the user's config directory, so
+// slides survive across working directories; "" if there is none.
+func defaultDataPath() string {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(dir, "ElevatorSim", "slides.db")
 }
 
 func openBrowser(url string) {
