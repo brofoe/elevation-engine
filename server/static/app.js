@@ -1400,8 +1400,9 @@ async function switchWorkspace(key) {
   renderWorkspaces();
   await showProject();
   renderWorkspaces();
-  if (fresh) toast("Workspace B starts as a copy of A. Change anything, then press Compare.");
+  if (fresh) toast("Workspace B starts as a copy of A. Change anything, then open Compare.");
   else toast(`Workspace ${key.toUpperCase()}: ${wsName(key)}.`);
+  if (state.tab !== "simulate") setTab(state.tab, { push: false }); // refresh Compare or Report
 }
 
 // copyAToB replaces workspace B with a copy of A.
@@ -1417,34 +1418,137 @@ async function copyAToB() {
   renderWorkspaces();
 }
 
-async function openCompare() {
+// refreshCompare fills the Compare tab: an invitation to start B, or the
+// comparison of both workspaces, fetched again only when either project
+// changed (the live run's what-ifs don't change it).
+async function refreshCompare() {
+  const out = $("compareOut");
   if (!state.workspaces.b && state.active === "a") {
-    await switchWorkspace("b");
+    state.compareKey = "";
+    out.innerHTML = `<div class="empty-state">
+      <div class="empty-art" aria-hidden="true"><span class="a">A</span><span class="b">B</span></div>
+      <h3>Workspace B doesn't exist yet</h3>
+      <p>B starts as a copy of A. Change one thing in B (a car, the zoning, separate fire service cars), then come back here to see what it costs and what it buys.</p>
+      <button type="button" class="btn primary" data-start-b>Start B as a copy of A</button>
+    </div>`;
     return;
   }
   state.workspaces[state.active] = snapshot();
-  const view = $("compareView");
-  view.hidden = false;
-  document.documentElement.classList.add("sheet-open");
-  $("compareClose").focus({ preventScroll: true });
-  $("compareOut").innerHTML = `<div class="cmp-loading"><span class="spinner"></span>Checking both designs: morning rush, one car out, fire recall, evacuation and the checklist…</div>`;
+  const strip = (f) => ({ ...f, run: undefined });
+  const a = state.workspaces.a.file, b = state.workspaces.b.file;
+  const key = JSON.stringify([strip(a), strip(b)]);
+  if (state.comparison && state.compareKey === key) { renderCompare(); return; }
+  out.innerHTML = `<div class="cmp-loading"><span class="spinner"></span>Checking both designs: morning rush, one car out, fire recall, evacuation and the checklist…</div>`;
   const seq = ++compareSeq;
   try {
-    const c = await api("/api/compare", { a: state.workspaces.a.file, b: state.workspaces.b.file });
-    if (seq !== compareSeq || view.hidden) return;
+    const c = await api("/api/compare", { a, b });
+    if (seq !== compareSeq) return;
     state.comparison = c;
-    renderCompare();
+    state.compareKey = key;
+    if (state.tab === "compare") renderCompare();
   } catch (e) {
-    if (seq === compareSeq) $("compareOut").innerHTML = `<p class="cmp-note">${esc(e.message)}</p>`;
+    if (seq === compareSeq) out.innerHTML = `<p class="cmp-note">${esc(e.message)}</p>`;
   }
 }
 
-function closeCompare() {
-  if ($("compareView").hidden) return;
-  $("compareView").hidden = true;
-  document.documentElement.classList.remove("sheet-open");
-  compareSeq++;
-  $("compareBtn").focus({ preventScroll: true });
+// refreshReport shows the printable report for the active workspace in
+// the Report tab, fetched again when the project or the units change.
+let reportSeq = 0;
+async function refreshReport() {
+  const f = projectForSave();
+  setText($("reportSub"), `The report for workspace ${state.active.toUpperCase()}, ${wsName(state.active)}, as it prints. It follows the design and the units.`);
+  const key = JSON.stringify([{ ...f, run: undefined }, U.getSystem()]);
+  if (state.reportKey === key) return;
+  const seq = ++reportSeq;
+  const status = $("reportStatus");
+  status.hidden = false;
+  status.innerHTML = `<span class="spinner"></span>Preparing the report: simulating the design and checking the code…`;
+  try {
+    const res = await fetch(`/api/report?format=html&units=${U.getSystem()}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f),
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Report failed (${res.status})`);
+    const html = await res.text();
+    if (seq !== reportSeq) return;
+    $("reportFrame").srcdoc = html;
+    state.reportKey = key;
+    status.hidden = true;
+  } catch (e) {
+    if (seq === reportSeq) status.textContent = e.message;
+  }
+}
+
+// fitReportFrame sizes the report to its content, so the tab scrolls as
+// one page instead of a frame inside a page.
+function fitReportFrame() {
+  const fr = $("reportFrame");
+  const doc = fr.contentDocument;
+  if (!doc?.documentElement) return;
+  // The panel has its own Print button; the report's floating one would
+  // be a second.
+  const st = doc.createElement("style");
+  st.textContent = ".print { display: none !important; }";
+  doc.head?.appendChild(st);
+  fr.style.height = `${doc.documentElement.scrollHeight + 4}px`;
+}
+
+// ------------------------------------------------------------------- tabs
+//
+// Simulate, Compare and Report (ADR-0014). The tab is in the URL hash, so
+// reload and Back keep it. The live run keeps going on other tabs.
+
+const TABS = ["simulate", "compare", "report"];
+state.tab = "simulate";
+
+function setTab(name, { focus = false, push = true } = {}) {
+  if (!TABS.includes(name)) name = "simulate";
+  const changed = name !== state.tab;
+  state.tab = name;
+  for (const b of $("tabs").children) {
+    const on = b.dataset.tab === name;
+    b.setAttribute("aria-selected", String(on));
+    b.tabIndex = on ? 0 : -1;
+    if (on && focus) b.focus();
+  }
+  for (const t of TABS) $(`panel-${t}`).hidden = t !== name;
+  const hash = name === "simulate" ? "" : `#${name}`;
+  if (push && changed && location.hash !== hash) history.pushState(null, "", hash || location.pathname);
+  if (changed) window.scrollTo(0, 0);
+  if (name === "compare") refreshCompare();
+  if (name === "report") refreshReport();
+}
+
+function wireTabs() {
+  const tabs = $("tabs");
+  tabs.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tab]");
+    if (b) setTab(b.dataset.tab);
+  });
+  tabs.addEventListener("keydown", (e) => {
+    const i = TABS.indexOf(state.tab);
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    setTab(TABS[(to + TABS.length) % TABS.length], { focus: true });
+  });
+  window.addEventListener("popstate", () => setTab(location.hash.slice(1), { push: false }));
+  $("reportFrame").addEventListener("load", fitReportFrame);
+  // The report reflows when the panel's width changes: fit it again.
+  let frameW = 0;
+  new ResizeObserver(([e]) => {
+    const w = Math.round(e.contentRect.width);
+    if (w && w !== frameW) { frameW = w; fitReportFrame(); }
+  }).observe($("reportFrame"));
+  $("reportPrint").addEventListener("click", () => {
+    if (state.reportKey) $("reportFrame").contentWindow.print();
+    else toast("The report is still being prepared.");
+  });
+  $("panel-compare").addEventListener("click", async (e) => {
+    const ed = e.target.closest("button[data-edit]");
+    if (ed) { setTab("simulate"); await switchWorkspace(ed.dataset.edit); return; }
+    if (e.target.closest("button[data-start-b]")) { setTab("simulate"); await switchWorkspace("b"); return; }
+    if (e.target.closest("button[data-copy-ab]")) { await copyAToB(); refreshCompare(); }
+  });
 }
 
 // cmpValue shows a comparison value by its kind (SI from the server).
@@ -1498,6 +1602,7 @@ function renderCompare() {
   $("compareOut").innerHTML = `
     ${c.sameBuilding ? "" : `<p class="cmp-note">A and B are different buildings or targets, so this compares two projects rather than two designs for one building.</p>`}
     <div class="cmp-sides">${side("a", c.a)}${side("b", c.b)}</div>
+    <div class="paper">
     <div class="cmp-summary"><b>Bottom line</b><ul>${c.summary.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
     <table class="cmp-table">
       <thead><tr><th>Measure</th><th class="v">A</th><th class="v">B</th></tr></thead>
@@ -1508,6 +1613,7 @@ function renderCompare() {
     <div class="cmp-foot">
       <button type="button" class="btn small" data-copy-ab>Make B a copy of A</button>
       <small>A tick marks the better value; differences within simulation noise or rounding get none. Workspaces last until the page is reloaded; Save keeps the active one as a file.</small>
+    </div>
     </div>`;
 }
 
@@ -1515,14 +1621,6 @@ function wireWorkspaces() {
   $("wsSeg").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-ws]");
     if (b) switchWorkspace(b.dataset.ws);
-  });
-  $("compareBtn").addEventListener("click", openCompare);
-  $("compareClose").addEventListener("click", closeCompare);
-  $("compareView").addEventListener("click", async (e) => {
-    if (e.target === $("compareView")) { closeCompare(); return; }
-    const ed = e.target.closest("button[data-edit]");
-    if (ed) { closeCompare(); await switchWorkspace(ed.dataset.edit); return; }
-    if (e.target.closest("button[data-copy-ab]")) { await copyAToB(); openCompare(); }
   });
   $("projectName").addEventListener("input", renderWorkspaces);
 }
@@ -1561,6 +1659,8 @@ function setUnits(sys) {
   if (state.recommendation && state.evaluation && $("recNote").querySelector("b")) renderRecNote(state.evaluation);
   renderCheck();
   if (state.assessment) renderSafety();
+  if (state.tab === "compare" && state.comparison) renderCompare();
+  if (state.tab === "report") refreshReport();
 }
 
 function setMode(mode) {
@@ -1723,7 +1823,8 @@ function wire() {
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { closeMenu(); $("reportMenu").hidden = true; closeCompare(); return; }
+    if (e.key === "Escape") { closeMenu(); $("reportMenu").hidden = true; return; }
+    if (state.tab !== "simulate") return; // the run's shortcuts belong to the Simulate tab
     if (e.target.closest("input, select, textarea, button, summary") || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === " ") { e.preventDefault(); $("playBtn").click(); }
     else if (e.key === ".") send({ type: "step" });
@@ -1740,6 +1841,7 @@ async function init() {
   state.shafts = new Shafts($("shafts"), $("canvasWrap"), (car, x, y) => openMenu(car, x + 8, y + 8));
   wire();
   wireWorkspaces();
+  wireTabs();
   try {
     const [presets, defaults, catalog] = await Promise.all([api("/api/presets"), api("/api/defaults"), api("/api/catalog")]);
     state.presets = presets;
@@ -1757,6 +1859,7 @@ async function init() {
   renderCompliance();
   await recommend({ restart: false });
   connect();
+  setTab(location.hash.slice(1), { push: false });
 }
 
 init();
