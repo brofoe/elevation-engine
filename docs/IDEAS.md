@@ -19,6 +19,25 @@ Reassessed on 2026-12-01 against the NovoPath brief and the cut line in CLAUDE.m
 
 The architect path, from preset to recommended design to safety check to verdict to fixes to report, works end to end for every preset, including the supertall one. The biggest gaps against the brief are **energy and operating cost**, **traffic beyond up-peak** and **dispatch comparison**.
 
+## UI plan (decided with the user, 2026-12-01)
+
+The audience is mainly the NovoPath review and the demo video, and first impressions count. Build in this order (structure first, because the tour walks through everything else):
+
+1. **Tabs and style.** Top tabs as in the brief: Simulate (today's screen), Compare, Report, Inspector. The style moves to an *architectural presentation* look: warm neutrals, large type, soft shadows, a plan-drawing feel. It stays desktop first; phones keep working (2D view, stacked cards).
+2. **A 3D view**, with a 2D / 3D switch on the live view; 2D stays the exact working view. All three levels of detail, aiming for a great-looking animation:
+   - the core and cars: slabs, glass hoistways in zone colors, express sections shaded, smooth motion, doors, a floor label on each car;
+   - people: figures queuing, boarding and riding, counterweights, cars colored by state;
+   - the building: a translucent shell, lighting, fire recall as alarm lighting, and an automatic camera tour.
+
+   three.js is bundled into the binary so the app works offline (ADR when built). The 3D view follows the same frames, what-ifs and recall as 2D.
+3. **Report and Inspector tabs.**
+   - Report: a dashboard (verdict, key tiles, charts) above the full live report, with Print/PDF, CSV and JSON; a Compare section when B exists.
+   - Inspector: one car's log, one passenger's trip, and floors at a glance (a heat map of waits and queues).
+4. **First run, tour and hints.**
+   - The first visit opens on the showcase (the 60-floor zoned tower in 3D, running); later visits reopen on what was used last, with workspaces remembered in the browser.
+   - A "Take the tour" button plays a scripted story: preset → Recommend → safety check → one-click fix → zoned tower in 3D → Compare → fire recall → report. The viewer chooses auto-play (pausable, captioned, good for recording) or click-through.
+   - First-visit hints for the less obvious features: what-ifs on cars, zones and splits, declarations and the code switch.
+
 ## Ideas, ranked
 
 ### High value: could change a verdict, or the brief asks for it by name
