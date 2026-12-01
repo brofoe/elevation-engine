@@ -39,6 +39,15 @@
       "fix": "Increase the firefighters lift speed, or split the building so each firefighting shaft serves a shorter rise."
     },
     {
+      "id": "en81-72-all-floors",
+      "topic": "Firefighters lift",
+      "requirement": "The firefighters lift serves every floor of the building it is provided for, so firefighters can reach any floor from the fire service access level.",
+      "clause": "EN 81-72:2020 (scope); national building regulations",
+      "when": [{"fact": "topFloorHeightM", "op": ">", "value": 18}],
+      "require": [{"fact": "fireCarAllFloors", "op": "==", "value": 1}],
+      "fix": "Each zoned group serves only its own floors. Provide a firefighters lift that serves every floor (enter it as a separate fire service car; often a service lift, or a high-rise lift given landing doors on every floor), or agree zone-by-zone firefighting shafts with the authority."
+    },
+    {
       "id": "en81-72-power",
       "topic": "Standby power",
       "requirement": "The firefighters lift has a fire-protected secondary power supply.",
@@ -79,6 +88,15 @@
       "clause": "EN 81-58:2018; national regulation",
       "require": [{"fact": "landingDoorsFireRated", "op": "==", "value": 1}],
       "fix": "Specify landing doors tested to EN 81-58 with the integrity rating the fire strategy requires."
+    },
+    {
+      "id": "en81-20-blind-hoistway",
+      "topic": "Hoistway",
+      "requirement": "Where the distance between consecutive landing door sills exceeds 11 m, as through an express zone, intermediate emergency doors are provided (or adjacent cars have car emergency doors for rescue).",
+      "clause": "EN 81-20:2020 §5.2.3.1",
+      "when": [{"fact": "blindHoistwayM", "op": ">", "value": 11}],
+      "require": [{"fact": "emergencyDoors", "op": "==", "value": 1}],
+      "fix": "Provide emergency doors in the express hoistways no more than 11 m apart, or adjacent cars with car emergency doors so passengers can be rescued from a neighbouring car."
     },
     {
       "id": "en81-20-car-area",

@@ -5,7 +5,7 @@
     {
       "id": "ibc-fsae-load",
       "topic": "Fire service access elevators",
-      "requirement": "Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, each fire service access elevator is rated at least 3,500 lb (1,588 kg) and serves every floor.",
+      "requirement": "Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, each fire service access elevator is rated at least 3,500 lb (1,588 kg).",
       "clause": "IBC 2021 §3007.1, §3007.2",
       "when": [{"fact": "topFloorHeightM", "op": ">", "value": 36.58}],
       "require": [{"fact": "fireCarLoadKg", "op": ">=", "value": 1588}],
@@ -19,6 +19,15 @@
       "when": [{"fact": "topFloorHeightM", "op": ">", "value": 36.58}],
       "require": [{"fact": "fireCarCount", "op": ">=", "valueFact": "fireCarsRequired"}],
       "fix": "Designate two fire service access elevators: two cars of the group, or set the number of separate fire service cars to two."
+    },
+    {
+      "id": "ibc-fsae-all-floors",
+      "topic": "Fire service access elevators",
+      "requirement": "Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, every floor is served by the fire service access elevators, so firefighters can reach any floor from the access level.",
+      "clause": "IBC 2021 §3007.1",
+      "when": [{"fact": "topFloorHeightM", "op": ">", "value": 36.58}],
+      "require": [{"fact": "fireCarAllFloors", "op": "==", "value": 1}],
+      "fix": "Each zoned group serves only its own floors. Add fire service access elevators that serve every floor (enter them as separate fire service cars; often a pair of service cars, or high-rise cars given landing doors on every floor for firefighters' use), or agree zone-by-zone fire service elevators with the authority."
     },
     {
       "id": "ibc-fsae-lobby",
@@ -80,6 +89,15 @@
       "when": [{"fact": "cars", "op": ">=", "value": 4}],
       "require": [{"fact": "carsPerHoistway", "op": "<=", "valueFact": "carsPerHoistwayAllowed"}],
       "fix": "Split the group into at least two rated hoistway enclosures of at most four cars each, for example two banks facing each other across the lobby."
+    },
+    {
+      "id": "a17-blind-hoistway",
+      "topic": "Hoistway and lobbies",
+      "requirement": "Where a hoistway runs more than 36 ft (11 m) between consecutive landing doors, as through an express zone, it has emergency doors so trapped passengers can be rescued.",
+      "clause": "ASME A17.1-2019 §2.11.1.2",
+      "when": [{"fact": "blindHoistwayM", "op": ">", "value": 11}],
+      "require": [{"fact": "emergencyDoors", "op": "==", "value": 1}],
+      "fix": "Provide emergency doors in the express hoistways no more than 11 m (36 ft) apart, with access from a corridor or stair on those floors, or an alternative the authority accepts (car-to-car rescue from an adjacent car)."
     },
     {
       "id": "ibc-oee-or-stair",

@@ -21,7 +21,7 @@ SAFETY SCENARIOS (simulated)
     High-rise zone alone: 870 people, 5 cars, everyone out in 20.0 min
 
 COMPLIANCE CHECKLIST: ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction)
-5 fail, 3 advisory warnings, 5 need input, 6 pass, 1 not applicable. All clauses UNVERIFIED.
+5 fail, 3 advisory warnings, 6 need input, 7 pass, 1 not applicable. All clauses UNVERIFIED.
 
 FAIL  Fire service access elevators: Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, at least two elevators (or every elevator, if fewer) are fire service access elevators.
       [IBC 2021 §3007.1, UNVERIFIED]
@@ -85,14 +85,23 @@ INPUT Hoistway and lobbies: Where four or more elevator cars serve the same floo
       Not known yet: most passenger cars in any one hoistway enclosure.
       Fix: Declare carsPerHoistway (a number in cars).
 
+INPUT Hoistway and lobbies: Where a hoistway runs more than 36 ft (11 m) between consecutive landing doors, as through an express zone, it has emergency doors so trapped passengers can be rescued.
+      [ASME A17.1-2019 §2.11.1.2, UNVERIFIED]
+      Not known yet: the express hoistways have emergency doors at most 11 m apart (or an accepted alternative such as car-to-car rescue).
+      Fix: Declare emergencyDoors (yes or no).
+
 INPUT Accessibility: Hall call buttons, car controls and signals meet accessibility rules: reach heights, tactile and braille markings, audible and visible signals.
       [ICC A117.1-2017 §407.2, §407.4.6–§407.4.9, UNVERIFIED]
       Not known yet: accessible car controls, hall buttons and signals specified.
       Fix: Declare accessibleControls (yes or no).
 
-pass  Fire service access elevators: Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, each fire service access elevator is rated at least 3,500 lb (1,588 kg) and serves every floor.
+pass  Fire service access elevators: Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, each fire service access elevator is rated at least 3,500 lb (1,588 kg).
       [IBC 2021 §3007.1, §3007.2, UNVERIFIED]
       Fire service car rated load is 1600 kg (at least 1588 kg).
+
+pass  Fire service access elevators: Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, every floor is served by the fire service access elevators, so firefighters can reach any floor from the access level.
+      [IBC 2021 §3007.1, UNVERIFIED]
+      The fire service cars serve every floor: yes.
 
 pass  Standby power: In a high-rise (occupied floor more than 75 ft / 22.9 m above fire department access), elevators, including fire service access and occupant evacuation elevators, run on standby power, with emergency power operation per ASME A17.1.
       [IBC 2021 §403.4.8, §3003.1, §3007.8; ASME A17.1-2019 §2.27.2, UNVERIFIED]

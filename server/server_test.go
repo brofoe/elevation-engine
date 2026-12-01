@@ -47,7 +47,7 @@ func TestAPI(t *testing.T) {
 	f := scenario.Defaults()
 
 	var ev Evaluation
-	if code := post(t, ts, "/api/evaluate", f, &ev); code != 200 || len(ev.Zones) != 1 || ev.Zones[0].Interval <= 0 {
+	if code := post(t, ts, "/api/evaluate", f, &ev); code != 200 || len(ev.Zones) != 1 || ev.Zones[0].Interval <= 0 || len(ev.Relevant) == 0 {
 		t.Errorf("evaluate: %d %+v", code, ev)
 	}
 	var rec Recommendation
@@ -177,7 +177,9 @@ func TestLiveSession(t *testing.T) {
 }
 
 // TestZonedBuilding: the supertall preset gets a zoned recommendation that
-// meets the targets, and its assessment covers every zone.
+// meets the targets, and its assessment covers every zone and flags what
+// zoning changes in the code: fire service cars that serve every floor,
+// and emergency doors in the express hoistways.
 func TestZonedBuilding(t *testing.T) {
 	ts := testServer(t)
 	f := scenario.Defaults()
@@ -197,9 +199,30 @@ func TestZonedBuilding(t *testing.T) {
 	if code := post(t, ts, "/api/evaluate", f, &ev); code != 200 || !ev.Pass || len(ev.Zones) != len(f.Design.Zones) {
 		t.Fatalf("evaluate zoned: %d %+v", code, ev.Plan)
 	}
+	relevant := strings.Join(ev.Relevant, ",")
+	if !strings.Contains(relevant, "emergencyDoors") || !strings.Contains(relevant, "extraExitStair") {
+		t.Errorf("a 236 m zoned tower should be asked about emergency doors and the extra stair: %s", relevant)
+	}
 
 	var a Assessed
 	if code := post(t, ts, "/api/assess", f, &a); code != 200 || len(a.Safety.Zones) != len(f.Design.Zones) || a.Safety.Evacuation.People != f.Building.Population {
 		t.Fatalf("assess zoned: %d, %d zones, %d people", code, len(a.Safety.Zones), a.Safety.Evacuation.People)
+	}
+	want := map[string]compliance.Status{"ibc-fsae-all-floors": compliance.Fail, "a17-blind-hoistway": compliance.NeedsInput}
+	for _, it := range a.Checklist.Items {
+		if st, ok := want[it.ID]; ok && it.Status != st {
+			t.Errorf("%s: %s, want %s (%s)", it.ID, it.Status, st, it.Detail)
+		}
+	}
+
+	// Separate fire service cars serving every floor clear the first.
+	f.Compliance.FireServiceCar = &compliance.FireCar{Count: 2, RatedLoadKg: 1600}
+	if code := post(t, ts, "/api/assess", f, &a); code != 200 {
+		t.Fatal(code)
+	}
+	for _, it := range a.Checklist.Items {
+		if it.ID == "ibc-fsae-all-floors" && it.Status != compliance.Pass {
+			t.Errorf("with separate fire service cars: %s (%s)", it.Status, it.Detail)
+		}
 	}
 }

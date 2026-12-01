@@ -193,19 +193,29 @@ func (s *server) evaluate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
+	if f.Compliance.Code == "" {
+		f.Compliance.Code = compliance.ASME
+	}
+	relevant, err := compliance.Relevant(f.Compliance, plan, f.Criteria)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
 	smallest := plan.Zones[0].RatedLoadKg
 	for _, z := range plan.Zones {
 		smallest = min(smallest, z.RatedLoadKg)
 	}
-	writeJSON(w, Evaluation{Plan: plan, TypicalCar: compliance.TypicalCarSize(smallest)})
+	writeJSON(w, Evaluation{Plan: plan, TypicalCar: compliance.TypicalCarSize(smallest), Relevant: relevant})
 }
 
 // Evaluation is what /api/evaluate returns: the analytical result for
-// every zone, and the typical car size the checklist assumes until the
-// architect enters one (the smallest zone's).
+// every zone, the typical car size the checklist assumes until the
+// architect enters one (the smallest zone's), and the declarations that
+// matter for this building.
 type Evaluation struct {
 	design.Plan
 	TypicalCar compliance.CarSize `json:"typicalCar"`
+	Relevant   []string           `json:"relevant"`
 }
 
 // Recommendation is what /api/recommend returns: the recommended design

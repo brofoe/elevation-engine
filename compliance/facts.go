@@ -49,6 +49,7 @@ var Catalog = map[string]FactInfo{
 	"fireCarAreaM2":      {Label: "fire service car floor area", Unit: "m²"},
 	"fireCarAreaMaxM2":   {Label: "largest fire service car floor area allowed for its rated load", Unit: "m²"},
 	"fireCarsRequired":   {Label: "fire service cars required (two, or every elevator if fewer)"},
+	"fireCarAllFloors":   {Label: "the fire service cars serve every floor", YesNo: true},
 
 	// The car with the longest interior (group or separate fire service car).
 	"stretcherLongSideMm":  {Label: "longest car interior, long side", Unit: "mm"},
@@ -56,6 +57,7 @@ var Catalog = map[string]FactInfo{
 
 	// Core layout.
 	"carsPerHoistwayAllowed": {Label: "cars allowed in one hoistway (at most four, and at least two hoistways for a group of four or more)"},
+	"blindHoistwayM":         {Label: "longest hoistway run between landing doors", Unit: "m"},
 
 	// From the safety simulations.
 	"oneCarOutIntervalS":        {Label: "simulated interval with one car out of service", Unit: "s"},
@@ -78,6 +80,7 @@ var Catalog = map[string]FactInfo{
 	"carsPerHoistway":             {Label: "most passenger cars in any one hoistway enclosure", Unit: "cars", Declared: true, Short: "Most cars in one hoistway"},
 	"waterProtection":             {Label: "the fire service elevator hoistway is protected from firefighting and sprinkler water (drainage, sealed lobby or protected equipment)", YesNo: true, Declared: true, Short: "Hoistway water protection"},
 	"stretcherRequired":           {Label: "national rules require a stretcher-size firefighters lift", YesNo: true, Declared: true, Short: "National rules require a stretcher lift"},
+	"emergencyDoors":              {Label: "the express hoistways have emergency doors at most 11 m apart (or an accepted alternative such as car-to-car rescue)", YesNo: true, Declared: true, Short: "Emergency doors in express hoistways"},
 }
 
 // DeclaredFacts returns the names of facts the architect can declare.
@@ -111,6 +114,46 @@ func Declarable(code string) ([]string, error) {
 		for _, c := range append(append([]Cond(nil), r.When...), r.Require...) {
 			add(c.Fact)
 			add(c.ValueFact)
+		}
+	}
+	return out, nil
+}
+
+// Relevant returns the facts the architect can declare that matter for
+// this building under p.Code, in rule order: those read by a rule whose
+// conditions for applying hold, or depend on a declaration. A 30 m
+// building isn't asked about the extra exit stair a 128 m one needs, and
+// a single group isn't asked about express hoistways.
+func Relevant(p Project, plan design.Plan, c design.Criteria) ([]string, error) {
+	set, err := LoadRules(p.Code)
+	if err != nil {
+		return nil, err
+	}
+	f := BuildFacts(p, plan, c, study.Safety{})
+	for name := range p.Declared { // the answers don't decide relevance
+		delete(f.Values, name)
+	}
+	var out []string
+	seen := map[string]bool{}
+	add := func(name string) {
+		if name != "" && Catalog[name].Declared && !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	for _, r := range set.Rules {
+		applies := true
+		for _, w := range r.When {
+			if res := evalCond(w, f); res.known && !res.ok {
+				applies = false
+			}
+		}
+		if !applies {
+			continue
+		}
+		for _, cond := range append(append([]Cond(nil), r.When...), r.Require...) {
+			add(cond.Fact)
+			add(cond.ValueFact)
 		}
 	}
 	return out, nil
@@ -326,7 +369,7 @@ func BuildFacts(p Project, plan design.Plan, c design.Criteria, s study.Safety) 
 	// Capacity and layout: the worst zone. One entered car size applies to
 	// every zone; blank sizes are typical for each zone's rated load.
 	cars, total, minCars, smallest := 0, 0, math.MaxInt, math.MaxInt
-	interval, hc5, areaRatio := 0.0, math.Inf(1), -1.0
+	interval, hc5, areaRatio, blind := 0.0, math.Inf(1), -1.0, 0.0
 	var car CarSize
 	var assumed []string
 	for i, r := range zones {
@@ -367,11 +410,18 @@ func BuildFacts(p Project, plan design.Plan, c design.Criteria, s study.Safety) 
 				from(i, "carAreaM2", "carAreaMaxM2")
 			}
 		}
+		// Landing doors are at the lobby and every served floor, so an
+		// express zone is one run from the lobby to the zone's first floor.
+		if run := float64(max(1, r.LowestServed-1)) * r.FloorHeight; run > blind {
+			blind = run
+			from(i, "blindHoistwayM")
+		}
 	}
 	set("cars", float64(cars))
 	set("ratedLoadKg", float64(smallest))
 	set("intervalS", interval)
 	set("hc5Pct", hc5)
+	set("blindHoistwayM", blind)
 	set("carWidthMm", float64(car.WidthMm))
 	set("carDepthMm", float64(car.DepthMm))
 	set("doorWidthMm", float64(car.DoorMm))
@@ -412,12 +462,15 @@ func BuildFacts(p Project, plan design.Plan, c design.Criteria, s study.Safety) 
 		}
 	}
 	// IBC §3007.1: two fire service access elevators, or every elevator if
-	// fewer. With separate fire service cars their count is what's
-	// provided; a zoned group's cars serve only their zone, so each zone
-	// counts its own (the fewest is what is provided).
+	// fewer, serving every floor. Separate fire service cars serve every
+	// floor. A zoned group's cars serve only their zone, so each zone
+	// counts its own (the fewest is what is provided) and the every-floor
+	// fact is no.
 	set("fireCarCount", float64(minCars))
+	set("fireCarAllFloors", b2f(!plan.Zoned()))
 	if p.FireServiceCar != nil {
 		set("fireCarCount", float64(p.FireServiceCar.Cars()))
+		set("fireCarAllFloors", 1)
 		delete(f.Zone, "fireCarCount")
 	}
 	set("fireCarsRequired", float64(min(2, total+p.FireServiceCar.Cars())))
@@ -480,6 +533,13 @@ func BuildFacts(p Project, plan design.Plan, c design.Criteria, s study.Safety) 
 		set(name, v)
 	}
 	return f
+}
+
+func b2f(b bool) float64 {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // fillSize completes a car size from the typical size for its rated load and
