@@ -5,11 +5,20 @@
     {
       "id": "ibc-fsae-load",
       "topic": "Fire service access elevators",
-      "requirement": "A building with an occupied floor more than 120 ft (36.6 m) above the lowest fire department vehicle access needs at least two fire service access elevators (or all elevators, if fewer), each rated at least 3,500 lb (1,588 kg) and serving every floor.",
+      "requirement": "Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, each fire service access elevator is rated at least 3,500 lb (1,588 kg) and serves every floor.",
       "clause": "IBC 2021 §3007.1, §3007.2",
       "when": [{"fact": "topFloorHeightM", "op": ">", "value": 36.58}],
       "require": [{"fact": "fireCarLoadKg", "op": ">=", "value": 1588}],
-      "fix": "Make at least two cars 1,600 kg (3,500 lb) or larger and designate them fire service access elevators, or enter a separate fire service car."
+      "fix": "Make at least two cars 1,600 kg (3,500 lb) or larger and designate them fire service access elevators, or enter separate fire service cars."
+    },
+    {
+      "id": "ibc-fsae-count",
+      "topic": "Fire service access elevators",
+      "requirement": "Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, at least two elevators (or every elevator, if fewer) are fire service access elevators.",
+      "clause": "IBC 2021 §3007.1",
+      "when": [{"fact": "topFloorHeightM", "op": ">", "value": 36.58}],
+      "require": [{"fact": "fireCarCount", "op": ">=", "valueFact": "fireCarsRequired"}],
+      "fix": "Designate two fire service access elevators: two cars of the group, or set the number of separate fire service cars to two."
     },
     {
       "id": "ibc-fsae-lobby",
@@ -70,8 +79,8 @@
       "requirement": "A building of four or more stories needs at least one elevator, serving every floor, that takes a 24 × 84 in (610 × 2,134 mm) ambulance stretcher lying flat.",
       "clause": "IBC 2021 §3002.4",
       "when": [{"fact": "floors", "op": ">=", "value": 4}],
-      "require": [{"fact": "fireCarLongSideMm", "op": ">=", "value": 2134}, {"fact": "fireCarShortSideMm", "op": ">=", "value": 610}],
-      "fix": "Provide at least one car with an interior long side of 2,134 mm (84 in) or more, e.g. a 1,600 kg deep car about 1,400 × 2,400 mm, and enter it as the fire service car."
+      "require": [{"fact": "stretcherLongSideMm", "op": ">=", "value": 2134}, {"fact": "stretcherShortSideMm", "op": ">=", "value": 610}],
+      "fix": "Provide at least one car with an interior long side of 2,134 mm (84 in) or more, e.g. a 1,600 kg deep car about 1,400 × 2,400 mm: enter the group's car size, or a separate fire service car of that size."
     },
     {
       "id": "a117-car-size",

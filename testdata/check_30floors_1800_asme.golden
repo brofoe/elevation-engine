@@ -13,7 +13,12 @@ SAFETY SCENARIOS (simulated)
     collective control (comparison): top floor out in 18.2 min, 50% in 7.9, 90% in 14.9, everyone in 18.2 min; longest wait 17.3 min
 
 COMPLIANCE CHECKLIST: ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction)
-4 fail, 3 need input, 7 pass, 1 not applicable. All clauses UNVERIFIED.
+5 fail, 3 need input, 7 pass, 1 not applicable. All clauses UNVERIFIED.
+
+FAIL  Fire service access elevators: Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, at least two elevators (or every elevator, if fewer) are fire service access elevators.
+      [IBC 2021 §3007.1, UNVERIFIED]
+      Number of fire service cars is 1; needs at least 2.
+      Fix: Designate two fire service access elevators: two cars of the group, or set the number of separate fire service cars to two.
 
 FAIL  Hoistway and lobbies: In a high-rise, elevator hoistway openings are protected against smoke by an enclosed elevator lobby, additional rated doors or hoistway pressurization.
       [IBC 2021 §3006.2, §3006.3, UNVERIFIED]
@@ -50,7 +55,7 @@ INPUT Accessibility: Hall call buttons, car controls and signals meet accessibil
       Not known yet: accessible car controls, hall buttons and signals specified.
       Fix: Declare accessibleControls (yes or no).
 
-pass  Fire service access elevators: A building with an occupied floor more than 120 ft (36.6 m) above the lowest fire department vehicle access needs at least two fire service access elevators (or all elevators, if fewer), each rated at least 3,500 lb (1,588 kg) and serving every floor.
+pass  Fire service access elevators: Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, each fire service access elevator is rated at least 3,500 lb (1,588 kg) and serves every floor.
       [IBC 2021 §3007.1, §3007.2, UNVERIFIED]
       Fire service car rated load is 1600 kg (at least 1588 kg).
 
@@ -64,7 +69,7 @@ pass  Fire recall and firefighter operation: Every automatic elevator has Phase 
 
 pass  Stretcher car: A building of four or more stories needs at least one elevator, serving every floor, that takes a 24 × 84 in (610 × 2,134 mm) ambulance stretcher lying flat.
       [IBC 2021 §3002.4, UNVERIFIED]
-      Fire service car interior long side is 2400 mm (at least 2134 mm); fire service car interior short side is 1400 mm (at least 610 mm).
+      Longest car interior, long side is 2400 mm (at least 2134 mm); longest car interior, short side is 1400 mm (at least 610 mm).
 
 pass  Accessibility: Accessible passenger cars are at least 68 × 51 in (1,727 × 1,295 mm) inside for a side door (Table 407.4.1 also allows 80 × 51 in with a centered door, or 54 × 80 in / 60 × 60 in with other doors).
       [ICC A117.1-2017 §407.4.1; 2010 ADA Standards §407.4.1, UNVERIFIED]

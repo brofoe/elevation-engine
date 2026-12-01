@@ -155,9 +155,10 @@
           <summary><span>Fire service car</span><small id="fireCarSummary"></small></summary>
           <label class="check"><input type="checkbox" id="fireCarOn"><span>A separate fire service car, outside the passenger group <button class="help" data-help="fireCar"></button></span></label>
           <div id="fireCarFields" class="stack" hidden>
-            <div class="grid2">
+            <div class="grid3 fc-top">
+              <label class="field"><span>Cars</span><div class="input"><input id="fcCount" type="number" inputmode="numeric"></div></label>
               <label class="field"><span>Rated load</span><div class="input"><input id="fcLoad" type="number" inputmode="decimal"><span class="unit" data-unit="mass">kg</span></div></label>
-              <label class="field"><span>Speed</span><div class="input"><input id="fcSpeed" type="number" inputmode="decimal" placeholder="group's"><span class="unit" data-unit="speed">m/s</span></div></label>
+              <label class="field"><span>Speed</span><div class="input"><input id="fcSpeed" type="number" inputmode="decimal" placeholder="group"><span class="unit" data-unit="speed">m/s</span></div></label>
             </div>
             <div class="grid3">
               <label class="field"><span>Width</span><div class="input"><input id="fcWidth" type="number" inputmode="decimal" placeholder="auto"><span class="unit" data-unit="mm">mm</span></div></label>

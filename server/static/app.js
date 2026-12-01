@@ -289,6 +289,7 @@ const OPT_FIELDS = [
   { id: "carWidth", kind: "mm", si: [600, 5000, 10], imperialStep: 0.5, get: (c) => c.car.widthMm, set: (c, v) => { c.car.widthMm = v; } },
   { id: "carDepth", kind: "mm", si: [600, 5000, 10], imperialStep: 0.5, get: (c) => c.car.depthMm, set: (c, v) => { c.car.depthMm = v; } },
   { id: "carDoor", kind: "mm", si: [500, 3000, 10], imperialStep: 0.5, get: (c) => c.car.doorMm, set: (c, v) => { c.car.doorMm = v; } },
+  { id: "fcCount", kind: "count", si: [1, 8, 1], imperialStep: 1, required: true, get: (c) => c.fireServiceCar && (c.fireServiceCar.count || 1), set: (c, v) => { c.fireServiceCar.count = v; } },
   { id: "fcLoad", kind: "mass", si: [100, 5000, 50], imperialStep: 100, required: true, get: (c) => c.fireServiceCar?.ratedLoadKg, set: (c, v) => { c.fireServiceCar.ratedLoadKg = v; } },
   { id: "fcSpeed", kind: "speed", si: [0.25, 12, 0.1], imperialStep: 10, round: 1000, get: (c) => c.fireServiceCar?.speed, set: (c, v) => { c.fireServiceCar.speed = v; } },
   { id: "fcWidth", kind: "mm", si: [600, 5000, 10], imperialStep: 0.5, get: (c) => c.fireServiceCar?.size.widthMm, set: (c, v) => { c.fireServiceCar.size.widthMm = v; } },
@@ -370,7 +371,7 @@ function renderComplianceSummary() {
   else if (entered) carText += ", typical door";
   setText($("carSizeSummary"), carText);
   const fc = c.fireServiceCar;
-  setText($("fireCarSummary"), fc ? `separate, ${U.fmt("mass", fc.ratedLoadKg)}` : "the group's cars");
+  setText($("fireCarSummary"), fc ? `${fc.count || 1} separate, ${U.fmt("mass", fc.ratedLoadKg)}` : "the group's cars");
 }
 
 function onOptFieldInput(fd, el) {
@@ -453,8 +454,10 @@ function wireCompliance() {
   }
   $("fireCarOn").addEventListener("change", (e) => {
     const c = comp();
+    // IBC §3007.1 asks for two fire service access elevators; EN for one
+    // firefighters lift per firefighting shaft.
     c.fireServiceCar = e.target.checked
-      ? { ratedLoadKg: 1600, speed: 0, size: { widthMm: 0, depthMm: 0, doorMm: 0 } }
+      ? { count: c.code === "en81" ? 1 : 2, ratedLoadKg: 1600, speed: 0, size: { widthMm: 0, depthMm: 0, doorMm: 0 } }
       : undefined;
     renderCompliance();
     onComplianceChanged();

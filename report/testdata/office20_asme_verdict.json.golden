@@ -14,13 +14,13 @@
       "kind": "fix",
       "area": "Fire service access elevators",
       "problem": "Fire service car rated load is 1250 kg; needs at least 1588 kg.",
-      "do": "Make at least two cars 1,600 kg (3,500 lb) or larger and designate them fire service access elevators, or enter a separate fire service car."
+      "do": "Make at least two cars 1,600 kg (3,500 lb) or larger and designate them fire service access elevators, or enter separate fire service cars."
     },
     {
       "kind": "fix",
       "area": "Stretcher car",
-      "problem": "Fire service car interior long side is 2000 mm; needs at least 2134 mm.",
-      "do": "Provide at least one car with an interior long side of 2,134 mm (84 in) or more, e.g. a 1,600 kg deep car about 1,400 × 2,400 mm, and enter it as the fire service car."
+      "problem": "Longest car interior, long side is 2000 mm; needs at least 2134 mm.",
+      "do": "Provide at least one car with an interior long side of 2,134 mm (84 in) or more, e.g. a 1,600 kg deep car about 1,400 × 2,400 mm: enter the group's car size, or a separate fire service car of that size."
     },
     {
       "kind": "fix",

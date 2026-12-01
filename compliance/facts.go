@@ -42,6 +42,12 @@ var Catalog = map[string]FactInfo{
 	"fireCarLongSideMm":  {Label: "fire service car interior long side", Unit: "mm"},
 	"fireCarShortSideMm": {Label: "fire service car interior short side", Unit: "mm"},
 	"fireCarTravelS":     {Label: "fire service car run from the lobby to the top floor, doors closed to arrival", Unit: "s"},
+	"fireCarCount":       {Label: "number of fire service cars"},
+	"fireCarsRequired":   {Label: "fire service cars required (two, or every elevator if fewer)"},
+
+	// The car with the longest interior (group or separate fire service car).
+	"stretcherLongSideMm":  {Label: "longest car interior, long side", Unit: "mm"},
+	"stretcherShortSideMm": {Label: "longest car interior, short side", Unit: "mm"},
 
 	// From the safety simulations.
 	"oneCarOutIntervalS":    {Label: "simulated interval with one car out of service", Unit: "s"},
@@ -107,11 +113,20 @@ type CarSize struct {
 }
 
 // FireCar is a separately specified fire service car, outside the traffic
-// group (e.g. a deep stretcher car).
+// group (e.g. a deep stretcher car). Count identical cars may be provided.
 type FireCar struct {
+	Count       int     `json:"count,omitempty"` // identical cars; 0 means 1
 	RatedLoadKg int     `json:"ratedLoadKg"`
 	Speed       float64 `json:"speed"` // m/s; 0 means the group's speed
 	Size        CarSize `json:"size"`
+}
+
+// Cars returns the number of separate fire service cars (0 for nil).
+func (fc *FireCar) Cars() int {
+	if fc == nil {
+		return 0
+	}
+	return max(fc.Count, 1)
 }
 
 // Project is what the architect provides beyond the sizing inputs.
@@ -163,8 +178,8 @@ func (p Project) Validate() error {
 			return fmt.Errorf("%s must be a positive number", name)
 		}
 	}
-	if fc := p.FireServiceCar; fc != nil && (fc.RatedLoadKg <= 0 || fc.Speed < 0) {
-		return fmt.Errorf("fire service car needs a positive rated load and a non-negative speed")
+	if fc := p.FireServiceCar; fc != nil && (fc.RatedLoadKg <= 0 || fc.Speed < 0 || fc.Count < 0 || fc.Count > 8) {
+		return fmt.Errorf("fire service car needs a positive rated load, a non-negative speed and 1 to 8 cars")
 	}
 	return nil
 }
@@ -217,6 +232,27 @@ func BuildFacts(p Project, r design.Result, c design.Criteria, s study.Safety) F
 			f.Assumed["fireCarDoorMm"] = true
 		}
 	}
+	// IBC §3007.1: two fire service access elevators, or every elevator if
+	// fewer. With separate fire service cars their count is what's provided;
+	// otherwise every group car is a candidate (the load rule checks them).
+	set("fireCarCount", float64(r.Cars))
+	if p.FireServiceCar != nil {
+		set("fireCarCount", float64(p.FireServiceCar.Cars()))
+	}
+	set("fireCarsRequired", float64(min(2, r.Cars+p.FireServiceCar.Cars())))
+
+	// IBC §3002.4 asks for any one car that takes a stretcher: the car with
+	// the longest interior.
+	strLong, strShort, strAssumed := max(car.WidthMm, car.DepthMm), min(car.WidthMm, car.DepthMm), len(assumed) > 0
+	if fl := max(fireSize.WidthMm, fireSize.DepthMm); p.FireServiceCar != nil && fl > strLong {
+		strLong, strShort, strAssumed = fl, min(fireSize.WidthMm, fireSize.DepthMm), len(fireAssumed) > 0
+	}
+	set("stretcherLongSideMm", float64(strLong))
+	set("stretcherShortSideMm", float64(strShort))
+	if strAssumed {
+		f.Assumed["stretcherLongSideMm"], f.Assumed["stretcherShortSideMm"] = true, true
+	}
+
 	rise := float64(r.Floors-1) * r.FloorHeight
 	limits := sim.MotionLimits{MaxSpeed: fireSpeed, MaxAccel: r.MaxAccel, MaxJerk: r.MaxJerk}
 	set("fireCarTravelS", r.StartDelay+sim.PlanTrip(rise, limits).Duration)

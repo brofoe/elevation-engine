@@ -298,6 +298,9 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .seg.block { display: flex; }
 .seg.block button { flex: 1; min-width: 0; }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.grid3.fc-top { grid-template-columns: minmax(0, 0.6fr) minmax(0, 1.25fr) minmax(0, 1.15fr); }
+.grid3 .input input { padding: 0 4px 0 8px; }
+.grid3 .input .unit { padding-right: 7px; }
 .disclose { border-top: 1px solid var(--line); padding-top: 10px; }
 .disclose > summary {
   display: flex; align-items: baseline; gap: 8px; cursor: pointer; list-style: none;

@@ -14,6 +14,18 @@ Format:
 
 ---
 
+## 2026-11-30: Stretcher rule ignored deep passenger cars
+- Symptom: found in a rule audit. With a deep passenger group (1,400 × 2,400 mm) and a smaller separate fire service car, IBC §3002.4 (one car that takes a stretcher) failed.
+- Cause: the rule read the fire service car's dimensions, but the code asks for any one elevator.
+- Fix: facts `stretcherLongSideMm`/`stretcherShortSideMm` take the car with the longest interior (`compliance/facts.go`, `rules/asme-ibc.json`).
+- Guard: `TestKeyVerdicts` (deep group car with a small fire car passes).
+
+## 2026-11-30: One fire service car passed IBC's two-car requirement
+- Symptom: found in a rule audit. A 30-floor building with one separate 1,600 kg fire service car passed "fire service access elevators", although IBC §3007.1 requires two (or every elevator, if fewer). This could change the verdict and the core layout.
+- Cause: the rule's requirement text said "at least two", but its conditions only checked the rated load; no fact counted the cars.
+- Fix: `FireCar.Count`, facts `fireCarCount` and `fireCarsRequired`, rule `ibc-fsae-count`; the UI asks how many separate fire cars (default two under ASME).
+- Guard: `TestKeyVerdicts` (one separate car fails, two pass, four group cars pass). Lesson: a rule's requirement text must not promise more than its conditions check.
+
 ## 2026-11-30: Shaft view flashed blank when the layout changed
 - Symptom: a screenshot during a 100× evacuation caught the shaft canvas empty; it came back on the next frame.
 - Cause: setting a canvas's size clears it, and `ResizeObserver` callbacks run after that frame's `requestAnimationFrame` draw. When the car chips re-wrapped (shorter status text), the canvas was resized and painted blank for one frame.

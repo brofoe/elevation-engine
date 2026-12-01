@@ -115,6 +115,27 @@ func TestKeyVerdicts(t *testing.T) {
 		}
 	}
 
+	// IBC §3007.1 needs two fire service access elevators: one separate
+	// car is not enough, two are; four group cars of the right size are.
+	if it := withCar["ibc-fsae-count"]; it.Status != Fail {
+		t.Errorf("one separate fire service car where two are required: %+v", it)
+	}
+	two := assessed(t, 30, Project{Code: ASME, FireServiceCar: &FireCar{Count: 2, RatedLoadKg: 1600, Size: CarSize{1400, 2400, 1100}}})
+	if it := two["ibc-fsae-count"]; it.Status != Pass {
+		t.Errorf("two separate fire service cars: %+v", it)
+	}
+	if it := tall["ibc-fsae-count"]; it.Status != Pass {
+		t.Errorf("four group cars as fire service cars: %+v", it)
+	}
+
+	// IBC §3002.4 accepts any car for the stretcher: a deep group car
+	// passes even with a small separate fire service car.
+	deep := assessed(t, 30, Project{Code: ASME, Car: CarSize{1400, 2400, 1100},
+		FireServiceCar: &FireCar{RatedLoadKg: 1600, Size: CarSize{2100, 1600, 1100}}})
+	if it := deep["ibc-stretcher"]; it.Status != Pass || len(it.Assumed) != 0 {
+		t.Errorf("deep entered group car should satisfy the stretcher rule: %+v", it)
+	}
+
 	low := assessed(t, 8, Project{Code: ASME}) // 24.5 m
 	if it := low["ibc-fsae-load"]; it.Status != NotApplicable {
 		t.Errorf("24.5 m building needs no fire service access elevator: %+v", it)
