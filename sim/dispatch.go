@@ -174,3 +174,75 @@ func abs(x int) int {
 	}
 	return x
 }
+
+// Evacuation dispatches an evacuation by elevator (ADR-0009). Cars carrying
+// people behave as under collective control: they sweep down to the lobby,
+// picking people up on the way while they have room. An empty car goes to
+// the waiting floor at most risk that no other car is already covering: the
+// fire floor first, then the floors above it from the bottom up (smoke
+// rises), then the remaining floors from the top down. With FireFloor 0 the
+// whole building is served from the top down. A floor counts as covered
+// once the spare room of the cars heading there is at least the number of
+// people waiting, so a crowded floor draws several cars.
+//
+// Simplified relative to occupant evacuation operation (ASME A17.1 §2.27.11,
+// IBC §3008; UNVERIFIED): no floor-by-floor announcements or zoning, and no
+// fire floor reassessment during the run.
+type Evacuation struct {
+	FireFloor int // 0: no fire floor, serve top down
+}
+
+func (Evacuation) Name() string { return "evacuation" }
+
+// rank orders floors by risk: lower is served first.
+func (e Evacuation) rank(f, floors int) int {
+	if e.FireFloor > 0 && f >= e.FireFloor {
+		return f - e.FireFloor
+	}
+	return floors + (floors - f)
+}
+
+func (e Evacuation) Dispatch(v *View) []Command {
+	waiting := map[landing]int{}
+	for _, h := range v.HallCalls {
+		waiting[landing{h.Floor, h.Dir}] = h.Waiting
+	}
+	room := map[landing]int{} // spare places in cars already heading to each call
+	for _, c := range v.Cars {
+		if c.InService && c.Target != 0 && c.ServiceDir != None {
+			room[landing{c.Target, c.ServiceDir}] += c.Capacity - c.Load
+		}
+	}
+	open := func(f int, d Direction) bool { l := landing{f, d}; return waiting[l] > room[l] }
+
+	var cmds []Command
+	for _, c := range v.Cars {
+		if c.State != Idle {
+			continue
+		}
+		var cmd Command
+		ok := false
+		if c.InService && len(c.CarCalls) == 0 {
+			best, bestRank := HallCall{}, -1
+			for _, h := range v.HallCalls {
+				if r := e.rank(h.Floor, v.Floors); open(h.Floor, h.Dir) && (bestRank < 0 || r < bestRank) {
+					best, bestRank = h, r
+				}
+			}
+			if bestRank >= 0 {
+				cmd, ok = Command{Car: c.ID, Floor: best.Floor, ServiceDir: best.Dir}, true
+			}
+		}
+		if !ok {
+			cmd, ok = collectiveNext(c, v, open) // riders aboard, or nothing waiting: park
+		}
+		if !ok {
+			continue
+		}
+		cmds = append(cmds, cmd)
+		if cmd.ServiceDir != None {
+			room[landing{cmd.Floor, cmd.ServiceDir}] += c.Capacity - c.Load
+		}
+	}
+	return cmds
+}

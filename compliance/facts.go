@@ -46,7 +46,7 @@ var Catalog = map[string]FactInfo{
 	// From the safety simulations.
 	"oneCarOutIntervalS":    {Label: "simulated interval with one car out of service", Unit: "s"},
 	"oneCarOutDeliveredPct": {Label: "share of the target demand carried with one car out of service", Unit: "%"},
-	"evacuationMin":         {Label: "simulated time to evacuate everyone by elevator", Unit: "min"},
+	"evacuationMin":         {Label: "simulated time to evacuate everyone by elevator (upper floors first)", Unit: "min"},
 
 	// Declared by the architect.
 	"evacuationTargetMin":         {Label: "evacuation time target agreed with the fire engineer", Unit: "min", Declared: true, Short: "Evacuation time target"},

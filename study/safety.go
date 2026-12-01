@@ -13,7 +13,10 @@ import (
 type Safety struct {
 	OneCarOut  OneCarOut  `json:"oneCarOut"`
 	FireRecall FireRecall `json:"fireRecall"`
-	Evacuation Evacuation `json:"evacuation"`
+	Evacuation Evacuation `json:"evacuation"` // evacuation dispatcher; what the checklist judges (ADR-0009)
+	// EvacuationCollective is the same evacuation under ordinary collective
+	// control, for comparison.
+	EvacuationCollective Evacuation `json:"evacuationCollective"`
 }
 
 // OneCarOut is the redundancy check: the design with one car out of service
@@ -43,8 +46,9 @@ type FireRecall struct {
 
 // Evacuation is a full-building evacuation using the elevators: everyone
 // above the lobby is ready at once and every car carries people down to the
-// lobby under collective control.
+// lobby under the named dispatcher.
 type Evacuation struct {
+	Dispatch   string  `json:"dispatch"` // "evacuation" (upper floors first) or "collective"
 	People     int     `json:"people"`
 	Cars       int     `json:"cars"`
 	Minutes50  float64 `json:"minutes50"`  // half the occupants at the lobby
@@ -52,6 +56,7 @@ type Evacuation struct {
 	Minutes100 float64 `json:"minutes100"` // everyone at the lobby
 	AvgWait    float64 `json:"avgWait"`    // s, landing wait for a car
 	MaxWait    float64 `json:"maxWait"`    // s
+	TopFloor   float64 `json:"topFloor"`   // min until everyone from the top floor is at the lobby
 	Complete   bool    `json:"complete"`   // everyone evacuated within the time limit
 }
 
@@ -76,9 +81,10 @@ func SafetyScenarios(r design.Result, c design.Criteria, o Options) (Safety, err
 		return Safety{}, err
 	}
 	return Safety{
-		OneCarOut:  out,
-		FireRecall: Recall(cfg, float64(r.Population)*c.MinHC5Percent/100, o),
-		Evacuation: Evacuate(cfg, r.Population),
+		OneCarOut:            out,
+		FireRecall:           Recall(cfg, float64(r.Population)*c.MinHC5Percent/100, o),
+		Evacuation:           Evacuate(cfg, r.Population, sim.Evacuation{}),
+		EvacuationCollective: Evacuate(cfg, r.Population, sim.Collective{}),
 	}, nil
 }
 
@@ -180,23 +186,24 @@ func allRecalled(s *sim.Simulation) bool {
 }
 
 // Evacuate places population people evenly on the floors above the lobby,
-// all ready at once, and simulates every car taking them down to the lobby.
-// No randomness is involved, so one run is exact for the model.
+// all ready at once, and simulates every car taking them down to the lobby
+// under dispatcher d. No randomness is involved, so one run is exact for
+// the model.
 //
 // Simplifications (ADR-0007): no pre-movement time, unlimited lobby
-// discharge, every car in service, collective control rather than a
-// dedicated evacuation dispatcher, and nobody uses the stairs.
-func Evacuate(cfg sim.Config, population int) Evacuation {
+// discharge, every car in service, and nobody uses the stairs.
+func Evacuate(cfg sim.Config, population int, d sim.Dispatcher) Evacuation {
 	s, err := EvacuationSim(cfg, population)
 	if err != nil {
 		panic(err) // validated by the caller
 	}
+	s.Dispatcher = d
 	limit := evacLimitMinutes * int(60/sim.TickSeconds)
 	for !s.Done() && s.Tick < limit {
 		s.Step()
 	}
 
-	ev := Evacuation{People: len(s.Passengers), Cars: cfg.Cars, Complete: s.Done()}
+	ev := Evacuation{Dispatch: d.Name(), People: len(s.Passengers), Cars: cfg.Cars, Complete: s.Done()}
 	var done []float64
 	var waitSum float64
 	for _, p := range s.Passengers {
@@ -207,6 +214,9 @@ func Evacuate(cfg sim.Config, population int) Evacuation {
 		w := float64(p.BoardTick-p.ArriveTick) * sim.TickSeconds
 		waitSum += w
 		ev.MaxWait = math.Max(ev.MaxWait, w)
+		if p.Origin == cfg.Floors {
+			ev.TopFloor = math.Max(ev.TopFloor, float64(p.AlightTick)*sim.TickSeconds/60)
+		}
 	}
 	if len(done) == 0 {
 		return ev

@@ -9,7 +9,8 @@ SAFETY SCENARIOS (simulated)
   Phase I fire recall to floor 1, alarm after 5 min of up-peak:
     all cars recalled in 32.4 ± 2.3 s (worst 34.9 s); 29.8 riders returned, 21.2 people left at landings for the stairs
   Evacuation by elevator, 1200 people, 6 cars, everyone ready at once:
-    50% out in 7.4 min, 90% in 14.7 min, everyone in 17.4 min; avg wait 7.1 min, longest 16.6 min
+    upper floors first (judged): top floor out in 1.5 min, 50% in 9.9, 90% in 15.8, everyone in 17.0 min; longest wait 16.5 min
+    collective control (comparison): top floor out in 17.4 min, 50% in 7.4, 90% in 14.7, everyone in 17.4 min; longest wait 16.6 min
 
 COMPLIANCE CHECKLIST: EN 81-20/50:2020, EN 81-70:2021, EN 81-72:2020, EN 81-73:2020, EN 81-58:2018 (ISO 8100 equivalents) plus national building regulations
 2 fail, 8 need input, 6 pass, 0 not applicable. All clauses UNVERIFIED.

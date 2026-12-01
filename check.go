@@ -193,11 +193,18 @@ func printAssessment(w io.Writer, a compliance.Assessment) {
 		fr.AllRecalled.Mean, fr.AllRecalled.CI95, fr.WorstRecalled, fr.Returned.Mean, fr.LeftWaiting.Mean)
 	ev := s.Evacuation
 	fmt.Fprintf(w, "  Evacuation by elevator, %d people, %d cars, everyone ready at once:\n", ev.People, ev.Cars)
-	if !ev.Complete {
-		fmt.Fprintf(w, "    NOT finished within %.0f min\n", ev.Minutes100)
+	for _, e := range []struct {
+		name string
+		ev   study.Evacuation
+	}{{"upper floors first (judged)", s.Evacuation}, {"collective control (comparison)", s.EvacuationCollective}} {
+		if !e.ev.Complete {
+			fmt.Fprintf(w, "    %s: NOT finished within %.0f min\n", e.name, e.ev.Minutes100)
+			continue
+		}
+		fmt.Fprintf(w, "    %s: top floor out in %.1f min, 50%% in %.1f, 90%% in %.1f, everyone in %.1f min; longest wait %.1f min\n",
+			e.name, e.ev.TopFloor, e.ev.Minutes50, e.ev.Minutes90, e.ev.Minutes100, e.ev.MaxWait/60)
 	}
-	fmt.Fprintf(w, "    50%% out in %.1f min, 90%% in %.1f min, everyone in %.1f min; avg wait %.1f min, longest %.1f min\n\n",
-		ev.Minutes50, ev.Minutes90, ev.Minutes100, ev.AvgWait/60, ev.MaxWait/60)
+	fmt.Fprintln(w)
 
 	cl := a.Checklist
 	fmt.Fprintf(w, "COMPLIANCE CHECKLIST: %s\n", cl.CodeName)

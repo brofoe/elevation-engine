@@ -53,11 +53,21 @@ const (
 
 // Run is a live simulation: how it starts and what was done during it.
 type Run struct {
-	Mode          string   `json:"mode"`
-	Seed          uint64   `json:"seed"`
-	DemandPercent float64  `json:"demandPercent"` // up-peak arrivals as % of the target demand
-	Actions       []Action `json:"actions,omitempty"`
+	Mode          string  `json:"mode"`
+	Seed          uint64  `json:"seed"`
+	DemandPercent float64 `json:"demandPercent"` // up-peak arrivals as % of the target demand
+	// Dispatch is the evacuation dispatcher: EvacuationDispatch (upper
+	// floors first) or CollectiveDispatch. Empty means collective, as in
+	// files saved before it existed, so they replay unchanged.
+	Dispatch string   `json:"dispatch,omitempty"`
+	Actions  []Action `json:"actions,omitempty"`
 }
+
+// Evacuation dispatchers (Run.Dispatch).
+const (
+	EvacuationDispatch = "evacuation"
+	CollectiveDispatch = "collective"
+)
 
 // Action kinds.
 const (
@@ -85,7 +95,7 @@ func Defaults() File {
 		Criteria:   design.OfficeCriteria(),
 		Design:     CarDesign{Cars: 6, RatedLoadKg: 1250, Speed: 3.5},
 		Compliance: compliance.Project{Code: compliance.ASME},
-		Run:        Run{Mode: UpPeak, Seed: 1, DemandPercent: 100},
+		Run:        Run{Mode: UpPeak, Seed: 1, DemandPercent: 100, Dispatch: EvacuationDispatch},
 	}
 }
 
@@ -148,6 +158,13 @@ func NewPlayer(f File) (*Player, error) {
 	case Evacuation:
 		if p.Sim, err = study.EvacuationSim(cfg, f.Building.Population); err != nil {
 			return nil, err
+		}
+		switch f.Run.Dispatch {
+		case EvacuationDispatch:
+			p.Sim.Dispatcher = sim.Evacuation{}
+		case CollectiveDispatch, "":
+		default:
+			return nil, fmt.Errorf("unknown evacuation dispatch %q", f.Run.Dispatch)
 		}
 	default:
 		return nil, fmt.Errorf("unknown run mode %q", f.Run.Mode)

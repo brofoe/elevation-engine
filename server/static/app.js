@@ -506,10 +506,18 @@ function startRun({ replay }) {
   f.run.mode = currentMode();
   f.run.seed = Math.max(1, parseInt($("seed").value, 10) || 1);
   f.run.demandPercent = parseFloat($("demand").value) || 100;
+  f.run.dispatch = currentDispatch();
   f.run.actions = replay ? (f.run.actions || state.actions || []) : [];
   state.liveKey = designKey();
   send({ type: "start", project: f });
   renderStale();
+}
+
+function currentDispatch() {
+  return document.querySelector("[data-dispatch][aria-pressed='true']").dataset.dispatch;
+}
+function setDispatch(d) {
+  for (const b of document.querySelectorAll("[data-dispatch]")) b.setAttribute("aria-pressed", String(b.dataset.dispatch === d));
 }
 
 function currentMode() {
@@ -536,6 +544,7 @@ function onStarted(m) {
     chips.appendChild(b);
   }
   $("demandBox").hidden = m.mode !== "upPeak";
+  $("dispatchSeg").hidden = $("dispatchHelp").hidden = m.mode !== "evacuation";
   $("evacBox").hidden = m.mode !== "evacuation";
   $("liveWindow").textContent = m.mode === "evacuation" ? "whole run" : "rolling: last 5 min";
 }
@@ -739,8 +748,10 @@ function renderSafety() {
     : "Not every car reached the lobby within 30 minutes.";
 
   const ev = s.evacuation;
+  const col = s.evacuationCollective;
   const evText = ev.complete
-    ? `${ev.people.toLocaleString()} people with all ${ev.cars} cars: half out in ${mins(ev.minutes50)}, 90% in ${mins(ev.minutes90)}, everyone in ${mins(ev.minutes100)}. Longest wait ${mins(ev.maxWait / 60)}.`
+    ? `${ev.people.toLocaleString()} people with all ${ev.cars} cars, upper floors first: top floor out in ${mins(ev.topFloor)}, half out in ${mins(ev.minutes50)}, everyone in ${mins(ev.minutes100)}. Longest wait ${mins(ev.maxWait / 60)}.`
+      + (col.complete ? ` Collective control for comparison: top floor out in ${mins(col.topFloor)}, everyone in ${mins(col.minutes100)}.` : "")
     : `Not finished within ${mins(ev.minutes100)}.`;
 
   const cl = a.checklist;
@@ -829,6 +840,7 @@ async function load(file) {
   renderInputs();
   renderCompliance();
   setMode(state.file.run.mode || "upPeak");
+  setDispatch(state.file.run.dispatch || "collective"); // files from before the choice existed used collective
   $("seed").value = state.file.run.seed || 1;
   $("demand").value = state.file.run.demandPercent || 100;
   $("demandOut").textContent = `${$("demand").value}%`;
@@ -935,6 +947,13 @@ function wire() {
     b.addEventListener("click", () => {
       if (b.getAttribute("aria-pressed") === "true") return;
       setMode(b.dataset.mode);
+      startRun({ replay: false });
+    });
+  }
+  for (const b of document.querySelectorAll("[data-dispatch]")) {
+    b.addEventListener("click", () => {
+      if (b.getAttribute("aria-pressed") === "true") return;
+      setDispatch(b.dataset.dispatch);
       startRun({ replay: false });
     });
   }

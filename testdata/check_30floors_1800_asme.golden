@@ -9,7 +9,8 @@ SAFETY SCENARIOS (simulated)
   Phase I fire recall to floor 1, alarm after 5 min of up-peak:
     all cars recalled in 36.8 ± 1.2 s (worst 38.5 s); 59.5 riders returned, 32.8 people left at landings for the stairs
   Evacuation by elevator, 1800 people, 8 cars, everyone ready at once:
-    50% out in 7.9 min, 90% in 14.9 min, everyone in 18.2 min; avg wait 7.3 min, longest 17.3 min
+    upper floors first (judged): top floor out in 1.7 min, 50% in 9.9, 90% in 15.8, everyone in 17.1 min; longest wait 16.5 min
+    collective control (comparison): top floor out in 18.2 min, 50% in 7.9, 90% in 14.9, everyone in 18.2 min; longest wait 17.3 min
 
 COMPLIANCE CHECKLIST: ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction)
 4 fail, 3 need input, 7 pass, 1 not applicable. All clauses UNVERIFIED.
@@ -77,7 +78,7 @@ pass  Accessibility: Car and hoistway doors give at least 36 in (915 mm) clear w
 
 pass  Occupant evacuation: Everyone above the lobby can be evacuated by elevator within the time the fire strategy allows. Codes set no single limit; the target comes from the fire engineer.
       [Fire strategy: IBC 2021 §3008 and CEN/TS 81-76 permit evacuation by lift but set no time, UNVERIFIED]
-      Simulated time to evacuate everyone by elevator is 18.2 min (at most 20 min).
+      Simulated time to evacuate everyone by elevator (upper floors first) is 17.1 min (at most 20 min).
 
 n/a   Occupant evacuation: A building more than 420 ft (128 m) tall needs an additional exit stairway or occupant evacuation elevators.
       [IBC 2021 §403.5.2, §403.6.2, §3008, UNVERIFIED]
