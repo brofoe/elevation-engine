@@ -8,6 +8,7 @@ package report
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"elevatorsim/compliance"
@@ -216,8 +217,11 @@ func verdict(r Report, c design.Criteria) Verdict {
 				}
 				asks = append(asks, label)
 			}
-			answers = append(answers, Action{Kind: "answer", Area: it.Topic, Problem: it.Requirement,
-				Do: "Declare: " + strings.Join(asks, "; ") + "."})
+			do := "Declare: " + strings.Join(asks, "; ") + "."
+			if slices.ContainsFunc(answers, func(a Action) bool { return a.Do == do }) {
+				continue // two rules asking the same question are one question
+			}
+			answers = append(answers, Action{Kind: "answer", Area: it.Topic, Problem: it.Requirement, Do: do})
 		}
 	}
 	v.Open, v.Advisories = len(answers), len(advice)

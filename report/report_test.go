@@ -120,3 +120,20 @@ func TestVerdictStatus(t *testing.T) {
 		}
 	}
 }
+
+// TestSameQuestionOnce: two rules waiting on the same declaration are one
+// question to answer, not two.
+func TestSameQuestionOnce(t *testing.T) {
+	need := func(fact string) compliance.Item {
+		return compliance.Item{Topic: "Occupant evacuation", Status: compliance.NeedsInput, Needs: []string{fact}}
+	}
+	a := compliance.Assessment{
+		Design:    design.Plan{Pass: true, Zones: []design.ZoneCandidate{{Candidate: design.Candidate{Pass: true}}}},
+		Criteria:  design.OfficeCriteria(),
+		Checklist: compliance.Checklist{Items: []compliance.Item{need("evacuationTargetMin"), need("evacuationTargetMin"), need("standbyPower")}},
+	}
+	v := study.Validation{Requirement: study.Check{ArrivalsPer5m: 100, Interval: study.Stat{Mean: 25}, HC5: study.Stat{Mean: 100}}}
+	if r := Build(scenario.Defaults(), []study.Validation{v}, a); r.Verdict.Open != 2 {
+		t.Errorf("want 2 questions, got %d: %+v", r.Verdict.Open, r.Verdict.Actions)
+	}
+}
