@@ -13,10 +13,12 @@ import (
 	"io/fs"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 
 	"elevatorsim/compliance"
 	"elevatorsim/design"
+	"elevatorsim/report"
 	"elevatorsim/scenario"
 	"elevatorsim/study"
 )
@@ -39,7 +41,7 @@ func DefaultOptions() Options {
 
 // New returns the HTTP handler for the UI.
 func New(o Options) http.Handler {
-	s := &server{opts: o, safety: map[string]study.Safety{}}
+	s := &server{opts: o, cache: map[string]simulated{}}
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(staticFiles, "static")
 	mux.Handle("GET /", http.FileServerFS(static))
@@ -49,6 +51,7 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("POST /api/evaluate", s.evaluate)
 	mux.HandleFunc("POST /api/recommend", s.recommend)
 	mux.HandleFunc("POST /api/assess", s.assess)
+	mux.HandleFunc("POST /api/report", s.report)
 	mux.HandleFunc("GET /api/live", s.live)
 	return mux
 }
@@ -56,37 +59,46 @@ func New(o Options) http.Handler {
 type server struct {
 	opts Options
 
-	mu     sync.Mutex
-	safety map[string]study.Safety // by design and targets; see safetyFor
+	mu    sync.Mutex
+	cache map[string]simulated // by design and targets; see simulate
 }
 
-// maxCachedSafety bounds the safety cache; it is cleared when full.
-const maxCachedSafety = 64
+// simulated is everything simulated for one design.
+type simulated struct {
+	safety     study.Safety
+	validation study.Validation
+}
 
-// safetyFor returns the safety scenarios for a design. The simulations are
-// deterministic and depend only on the design and the targets, not on the
-// code, declarations or car size, so the result is cached: changing a
-// declaration re-checks the checklist instantly instead of re-simulating.
-func (s *server) safetyFor(cand design.Candidate, c design.Criteria) (study.Safety, error) {
+// maxCached bounds the simulation cache; it is cleared when full.
+const maxCached = 64
+
+// simulate returns the safety scenarios and the Monte Carlo validation for
+// a design. Both are deterministic and depend only on the design and the
+// targets, not on the code, declarations or car size, so they are cached:
+// changing a declaration re-checks the checklist instantly.
+func (s *server) simulate(cand design.Candidate, c design.Criteria) (simulated, error) {
 	k, _ := json.Marshal([]any{cand.Result, c})
 	key := string(k)
 	s.mu.Lock()
-	sf, ok := s.safety[key]
+	out, ok := s.cache[key]
 	s.mu.Unlock()
 	if ok {
-		return sf, nil
+		return out, nil
 	}
-	sf, err := study.SafetyScenarios(cand.Result, c, s.opts.Assess)
-	if err != nil {
-		return sf, err
+	var err error
+	if out.safety, err = study.SafetyScenarios(cand.Result, c, s.opts.Assess); err != nil {
+		return out, err
+	}
+	if out.validation, err = study.Validate(cand.Result, c, s.opts.Assess); err != nil {
+		return out, err
 	}
 	s.mu.Lock()
-	if len(s.safety) >= maxCachedSafety {
-		clear(s.safety)
+	if len(s.cache) >= maxCached {
+		clear(s.cache)
 	}
-	s.safety[key] = sf
+	s.cache[key] = out
 	s.mu.Unlock()
-	return sf, nil
+	return out, nil
 }
 
 // Catalog is what /api/catalog returns: the code families and, for each,
@@ -199,34 +211,100 @@ func (s *server) recommend(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, out)
 }
 
+// Assessed is what /api/assess returns: the assessment plus the
+// simulation check and the overall verdict, as in the report.
+type Assessed struct {
+	compliance.Assessment
+	Simulation report.Simulation `json:"simulation"`
+	Verdict    report.Verdict    `json:"verdict"`
+}
+
 func (s *server) assess(w http.ResponseWriter, r *http.Request) {
 	f, ok := readFile(w, r)
 	if !ok {
 		return
 	}
+	rep, a, err := s.buildReport(f)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, Assessed{Assessment: a, Simulation: rep.Simulation, Verdict: rep.Verdict})
+}
+
+// report returns the architect report as JSON (SI) or CSV
+// (?format=csv&units=metric|imperial), as a download.
+func (s *server) report(w http.ResponseWriter, r *http.Request) {
+	f, ok := readFile(w, r)
+	if !ok {
+		return
+	}
+	rep, _, err := s.buildReport(f)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	name := slug(rep.Title) + "-report"
+	switch r.URL.Query().Get("format") {
+	case "csv":
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.csv"`)
+		_ = report.CSV(w, rep, r.URL.Query().Get("units"))
+	case "html":
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_ = report.HTML(w, rep, r.URL.Query().Get("units"))
+	case "", "json":
+		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.json"`)
+		w.Header().Set("Content-Type", "application/json")
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(rep)
+	default:
+		writeError(w, errors.New("format must be json, csv or html"))
+	}
+}
+
+// buildReport evaluates, simulates (cached) and checks a project.
+func (s *server) buildReport(f scenario.File) (report.Report, compliance.Assessment, error) {
 	if f.Compliance.Code == "" {
 		f.Compliance.Code = compliance.ASME
 	}
 	if err := f.Compliance.Validate(); err != nil {
-		writeError(w, err)
-		return
+		return report.Report{}, compliance.Assessment{}, err
 	}
 	cand, err := f.Evaluate()
 	if err != nil {
-		writeError(w, err)
-		return
+		return report.Report{}, compliance.Assessment{}, err
 	}
-	safety, err := s.safetyFor(cand, f.Criteria)
+	sims, err := s.simulate(cand, f.Criteria)
 	if err != nil {
-		writeError(w, err)
-		return
+		return report.Report{}, compliance.Assessment{}, err
 	}
-	a, err := compliance.Assess(f.Compliance, cand, f.Criteria, safety)
+	a, err := compliance.Assess(f.Compliance, cand, f.Criteria, sims.safety)
 	if err != nil {
-		writeError(w, err)
-		return
+		return report.Report{}, compliance.Assessment{}, err
 	}
-	writeJSON(w, a)
+	return report.Build(f, sims.validation, a), a, nil
+}
+
+// slug makes a safe file name from a project name.
+func slug(s string) string {
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(s) {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+			b.WriteRune(r)
+			dash = false
+		} else if !dash && b.Len() > 0 {
+			b.WriteByte('-')
+			dash = true
+		}
+	}
+	out := strings.TrimSuffix(b.String(), "-")
+	if out == "" {
+		return "project"
+	}
+	return out
 }
 
 // readFile decodes a project file from the request body.

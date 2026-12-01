@@ -54,14 +54,28 @@ func TestAPI(t *testing.T) {
 	if code := post(t, ts, "/api/recommend", f, &rec); code != 200 || !rec.Pass || len(rec.PerCarCount) != design.MaxCarsPerGroup {
 		t.Errorf("recommend: %d pass=%v %d rows", code, rec.Pass, len(rec.PerCarCount))
 	}
-	var a compliance.Assessment
-	if code := post(t, ts, "/api/assess", f, &a); code != 200 || len(a.Checklist.Items) == 0 || a.Safety.Evacuation.People != 1200 {
-		t.Errorf("assess: %d, %d items", code, len(a.Checklist.Items))
+	var a Assessed
+	if code := post(t, ts, "/api/assess", f, &a); code != 200 || len(a.Checklist.Items) == 0 || a.Safety.Evacuation.People != 1200 || a.Verdict.Headline == "" {
+		t.Errorf("assess: %d, %d items, verdict %q", code, len(a.Checklist.Items), a.Verdict.Headline)
+	}
+
+	// The report downloads as CSV, in the requested units.
+	b, _ := json.Marshal(f)
+	resp, err := http.Post(ts.URL+"/api/report?format=csv&units=imperial", "application/json", bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	csvBody := new(bytes.Buffer)
+	_, _ = csvBody.ReadFrom(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.Contains(resp.Header.Get("Content-Disposition"), ".csv") ||
+		!strings.HasPrefix(csvBody.String(), "section,item,value") || !strings.Contains(csvBody.String(), ",fpm,") {
+		t.Errorf("report csv: %d %q %.200s", resp.StatusCode, resp.Header.Get("Content-Disposition"), csvBody)
 	}
 
 	// Declarations re-evaluate the checklist (safety results come from the cache).
 	var cat Catalog
-	resp, err := http.Get(ts.URL + "/api/catalog")
+	resp, err = http.Get(ts.URL + "/api/catalog")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +84,7 @@ func TestAPI(t *testing.T) {
 	if len(cat.Codes) != 2 || len(cat.Codes[0].Declarable) == 0 || cat.Codes[0].Declarable[0].Short == "" {
 		t.Fatalf("catalog: %+v", cat)
 	}
-	status := func(a compliance.Assessment, id string) compliance.Status {
+	status := func(a Assessed, id string) compliance.Status {
 		for _, it := range a.Checklist.Items {
 			if it.ID == id {
 				return it.Status
@@ -85,7 +99,7 @@ func TestAPI(t *testing.T) {
 	for v, want := range map[float64]compliance.Status{1: compliance.Pass, 0: compliance.Fail} {
 		g := f
 		g.Compliance.Declared = map[string]float64{"standbyPower": v}
-		var b compliance.Assessment
+		var b Assessed
 		if code := post(t, ts, "/api/assess", g, &b); code != 200 || status(b, "ibc-standby-power") != want {
 			t.Errorf("standbyPower=%v: %d %s", v, code, status(b, "ibc-standby-power"))
 		}

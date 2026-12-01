@@ -1,0 +1,163 @@
+package report
+
+import (
+	"encoding/csv"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+
+	"elevatorsim/study"
+)
+
+// Unit systems for CSV.
+const (
+	Metric   = "metric"
+	Imperial = "imperial"
+)
+
+// convert returns an SI value and its unit in the chosen system. Imperial
+// uses US elevator practice: ft, fpm, lb and inches.
+func convert(v float64, unit, system string) (float64, string) {
+	if system != Imperial {
+		return v, unit
+	}
+	switch unit {
+	case "m":
+		return v * 3.28084, "ft"
+	case "m/s":
+		return v * 196.850394, "fpm" // shown whole: see digitsFor
+	case "kg":
+		return v * 2.20462262, "lb"
+	case "mm":
+		return v / 25.4, "in"
+	}
+	return v, unit
+}
+
+// digitsFor returns the decimals to show for a converted unit: fpm is
+// quoted in whole feet per minute.
+func digitsFor(unit string, digits int) int {
+	if unit == "fpm" {
+		return 0
+	}
+	return digits
+}
+
+// CSV writes the report as one flat table, one row per result, for a
+// spreadsheet. Numbers follow system (Metric or Imperial); checklist detail
+// text stays as written in the rules (metric).
+func CSV(w io.Writer, r Report, system string) error {
+	if system != Imperial {
+		system = Metric
+	}
+	cw := csv.NewWriter(w)
+	_ = cw.Write([]string{"section", "item", "value", "unit", "target", "status", "reference", "note"})
+	row := func(section, item, value, unit, target, status, ref, note string) {
+		_ = cw.Write([]string{section, item, value, unit, target, status, ref, note})
+	}
+	// num formats an SI value in the chosen system with digits decimals.
+	num := func(v float64, unit string, digits int) (string, string) {
+		x, u := convert(v, unit, system)
+		return strconv.FormatFloat(x, 'f', digitsFor(u, digits), 64), u
+	}
+	q := func(section, item string, v float64, unit string, digits int, target, status, ref, note string) {
+		s, u := num(v, unit, digits)
+		row(section, item, s, u, target, status, ref, note)
+	}
+	stat := func(section, item string, s study.Stat, unit, target, status, note string) {
+		v, u := num(s.Mean, unit, 1)
+		ci, _ := num(s.CI95, unit, 1)
+		row(section, item, v, u, target, status, "", strings.TrimSpace("95% CI ± "+ci+" "+u+". "+note))
+	}
+	pf := func(ok bool) string {
+		if ok {
+			return "pass"
+		}
+		return "fail"
+	}
+
+	p, d, crit := r.Project, r.Design, r.Project.Criteria
+	row("Project", "Name", r.Title, "", "", "", "", "")
+	row("Project", "Code family", r.Checklist.CodeName, "", "", "", "", "")
+	row("Project", "Units", system, "", "", "", "", "JSON exports are always SI")
+
+	v := r.Verdict
+	row("Verdict", "Status", v.Status, "", "", v.Status, "", v.Headline)
+	row("Verdict", "Problems to fix", strconv.Itoa(v.Fails), "", "0", "", "", "")
+	row("Verdict", "Questions to answer", strconv.Itoa(v.Open), "", "0", "", "", "")
+
+	q("Building", "Floors including the lobby", float64(p.Building.Floors), "", 0, "", "", "", "")
+	q("Building", "Floor height", p.Building.FloorHeight, "m", 2, "", "", "", "")
+	q("Building", "Top floor above the lobby", float64(d.Floors-1)*d.FloorHeight, "m", 1, "", "", "", "")
+	q("Building", "Population above the lobby", float64(p.Building.Population), "people", 0, "", "", "", "")
+
+	q("Design", "Cars", float64(d.Cars), "", 0, "", "", "", "")
+	q("Design", "Rated load", float64(d.RatedLoadKg), "kg", 0, "", "", "", fmt.Sprintf("%d persons", d.Persons))
+	q("Design", "Rated speed", d.Speed, "m/s", 2, "", "", "", "")
+	q("Design (formula)", "Interval", d.Interval, "s", 1, fmt.Sprintf("<= %g", crit.MaxInterval), pf(d.Interval <= crit.MaxInterval), "CIBSE Guide D up-peak", "")
+	q("Design (formula)", "5-minute handling capacity", d.HC5Percent, "%", 1, fmt.Sprintf(">= %g", crit.MinHC5Percent), pf(d.HC5Percent >= crit.MinHC5Percent), "CIBSE Guide D up-peak", fmt.Sprintf("%.0f people per 5 min", d.HC5))
+	q("Design (formula)", "Average wait", d.AWT, "s", 1, "", "", "", "")
+	q("Design (formula)", "Average ride", d.ATT, "s", 1, "", "", "", "")
+	q("Design (formula)", "Round trip", d.RTT, "s", 1, "", "", "", "")
+
+	s := r.Simulation
+	req := s.Requirement
+	note := fmt.Sprintf("%d runs x %d min at the target demand", r.Options.Seeds, r.Options.Minutes)
+	stat("Simulation", "Interval", req.Interval, "s", fmt.Sprintf("<= %g", crit.MaxInterval), pf(s.IntervalOK), note)
+	stat("Simulation", "Carried per 5 min", req.HC5, "people", fmt.Sprintf(">= %.0f (98%% of %.0f)", 0.98*req.ArrivalsPer5m, req.ArrivalsPer5m), pf(s.DeliveredOK), note)
+	stat("Simulation", "Average wait", req.AvgWait, "s", "", "", note)
+	stat("Simulation", "95th percentile wait", req.P95Wait, "s", "", "", note)
+	stat("Simulation", "Average ride", req.AvgRide, "s", "", "", note)
+	stat("Simulation", "Round trip at design capacity", s.Capacity.RTT, "s", "", "", fmt.Sprintf("formula %.1f s", d.RTT))
+
+	sf := r.Safety
+	one := sf.OneCarOut
+	if one.Requirement != nil {
+		stat("Safety", "One car out: interval", one.Requirement.Interval, "s", fmt.Sprintf("<= %g", crit.MaxInterval), pf(one.Requirement.IntervalOK(crit)), fmt.Sprintf("%d cars in service", one.CarsInService))
+		q("Safety", "One car out: share of demand carried", one.DeliveredPercent, "%", 0, ">= 98", pf(one.Requirement.DeliveredOK()), "Design guidance", "")
+	} else {
+		row("Safety", "One car out", "", "", "", "fail", "", strings.Join(one.Failures, "; "))
+	}
+	fr := sf.FireRecall
+	stat("Safety", "Fire recall: all cars at the lobby", fr.AllRecalled, "s", "", map[bool]string{true: "measured", false: "fail"}[fr.Complete],
+		fmt.Sprintf("worst %.1f s; alarm after %d min of up-peak", fr.WorstRecalled, fr.AlarmMinute))
+	stat("Safety", "Fire recall: people left at landings", fr.LeftWaiting, "people", "", "", "they must use the stairs")
+	for _, e := range []struct {
+		name string
+		ev   study.Evacuation
+	}{{"Evacuation, upper floors first", sf.Evacuation}, {"Evacuation, collective control (comparison)", sf.EvacuationCollective}} {
+		ev := e.ev
+		note := fmt.Sprintf("%d people, %d cars, everyone ready at once", ev.People, ev.Cars)
+		status := "measured"
+		if !ev.Complete {
+			status = "fail"
+		}
+		q("Safety", e.name+": top floor out", ev.TopFloor, "min", 1, "", "", "", note)
+		q("Safety", e.name+": 50% out", ev.Minutes50, "min", 1, "", "", "", note)
+		q("Safety", e.name+": 90% out", ev.Minutes90, "min", 1, "", "", "", note)
+		q("Safety", e.name+": everyone out", ev.Minutes100, "min", 1, "", status, "", note)
+		q("Safety", e.name+": longest wait", ev.MaxWait/60, "min", 1, "", "", "", note)
+	}
+
+	for _, it := range r.Checklist.Items {
+		n := it.Detail
+		if len(it.Assumed) > 0 {
+			n += " Assumed, not entered: " + strings.Join(it.Assumed, "; ") + "."
+		}
+		if it.Status == "fail" && it.Fix != "" {
+			n += " Fix: " + it.Fix
+		}
+		row("Checklist", it.Topic+": "+it.Requirement, "", "", "", string(it.Status), it.Clause+" (UNVERIFIED)", n)
+	}
+
+	for i, a := range v.Actions {
+		row("Actions", fmt.Sprintf("%d. %s", i+1, a.Area), "", "", "", a.Kind, "", a.Problem+" "+a.Do)
+	}
+	for _, n := range r.Notes {
+		row("Notes", n, "", "", "", "", "", "")
+	}
+	row("Notes", r.Disclaimer, "", "", "", "", "", "")
+	cw.Flush()
+	return cw.Error()
+}

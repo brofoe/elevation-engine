@@ -1,0 +1,230 @@
+// Package report builds the architect report: one document combining the
+// analytical design check, the simulation that validates it, the safety
+// scenarios and the code checklist, with a single verdict and the list of
+// actions that would change it (ADR-0009). JSON keeps SI units; CSV follows
+// the metric/imperial choice. No I/O happens here except writing to the
+// io.Writer the caller passes.
+package report
+
+import (
+	"fmt"
+	"strings"
+
+	"elevatorsim/compliance"
+	"elevatorsim/design"
+	"elevatorsim/scenario"
+	"elevatorsim/study"
+)
+
+// Verdict statuses. None of them means "compliant": the report is a
+// screening aid, and the checklist is UNVERIFIED.
+const (
+	NotReady   = "not-ready"  // something fails: fix before going further
+	Incomplete = "incomplete" // nothing fails, but questions are open
+	Ready      = "ready"      // ready for review by an elevator consultant and the authority
+)
+
+// Verdict is the one-line answer and what to do about it.
+type Verdict struct {
+	Status   string   `json:"status"`
+	Headline string   `json:"headline"`
+	Fails    int      `json:"fails"`   // problems to fix
+	Open     int      `json:"open"`    // questions to answer
+	Actions  []Action `json:"actions"` // fixes first, then questions
+	Basis    []string `json:"basis"`   // what the verdict covers
+}
+
+// Action is one thing the architect should do.
+type Action struct {
+	Kind    string `json:"kind"`    // "fix" or "answer"
+	Area    string `json:"area"`    // capacity, simulation or the checklist topic
+	Problem string `json:"problem"` // what is wrong or unknown
+	Do      string `json:"do"`      // what to change or declare
+}
+
+// Report is the combined architect report.
+type Report struct {
+	Title      string               `json:"title"`
+	Project    scenario.File        `json:"project"`
+	Verdict    Verdict              `json:"verdict"`
+	Design     design.Candidate     `json:"design"`
+	Simulation Simulation           `json:"simulation"`
+	Safety     study.Safety         `json:"safety"`
+	Checklist  compliance.Checklist `json:"checklist"`
+	Facts      compliance.Facts     `json:"facts"`
+	Notes      []string             `json:"notes"`
+	Disclaimer string               `json:"disclaimer"`
+	Options    study.Options        `json:"options"`
+}
+
+// Simulation is the Monte Carlo validation of the design, without the
+// per-run detail.
+type Simulation struct {
+	Capacity    study.Check `json:"capacity"`    // arrivals at the design's calculated capacity
+	Requirement study.Check `json:"requirement"` // arrivals at the target demand
+	IntervalOK  bool        `json:"intervalOk"`
+	DeliveredOK bool        `json:"deliveredOk"`
+	Pass        bool        `json:"pass"`
+}
+
+// Notes are the model limits every report states.
+var Notes = []string{
+	"Up-peak traffic only (morning rush, everyone arriving at the lobby); collective control dispatch.",
+	"Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.",
+	"Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.",
+	"Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.",
+	"Targets are design guidance (CIBSE Guide D), not code requirements.",
+}
+
+// Build combines the parts into a report. a must be the assessment of the
+// same design, and v its validation.
+func Build(f scenario.File, v study.Validation, a compliance.Assessment) Report {
+	sim := Simulation{Capacity: stripRuns(v.Capacity), Requirement: stripRuns(v.Requirement)}
+	sim.IntervalOK = v.Requirement.IntervalOK(a.Criteria)
+	sim.DeliveredOK = v.Requirement.DeliveredOK()
+	sim.Pass = sim.IntervalOK && sim.DeliveredOK
+
+	name := f.Name
+	if name == "" {
+		name = "Untitled project"
+	}
+	f.Run = scenario.Run{} // the report covers the design, not an exploratory live run
+	r := Report{
+		Title:      name,
+		Project:    f,
+		Design:     a.Design,
+		Simulation: sim,
+		Safety:     a.Safety,
+		Checklist:  a.Checklist,
+		Facts:      a.Facts,
+		Notes:      Notes,
+		Disclaimer: compliance.Disclaimer,
+		Options:    v.Options,
+	}
+	r.Verdict = verdict(r, a.Criteria)
+	return r
+}
+
+// Run computes everything for a project file: evaluation, validation,
+// safety scenarios and checklist.
+func Run(f scenario.File, o study.Options) (Report, error) {
+	cand, err := f.Evaluate()
+	if err != nil {
+		return Report{}, err
+	}
+	v, err := study.Validate(cand.Result, f.Criteria, o)
+	if err != nil {
+		return Report{}, err
+	}
+	s, err := study.SafetyScenarios(cand.Result, f.Criteria, o)
+	if err != nil {
+		return Report{}, err
+	}
+	a, err := compliance.Assess(f.Compliance, cand, f.Criteria, s)
+	if err != nil {
+		return Report{}, err
+	}
+	return Build(f, v, a), nil
+}
+
+func stripRuns(c study.Check) study.Check {
+	c.Runs = nil
+	return c
+}
+
+func verdict(r Report, c design.Criteria) Verdict {
+	var v Verdict
+	fix := func(area, problem, do string) {
+		v.Actions = append(v.Actions, Action{Kind: "fix", Area: area, Problem: problem, Do: do})
+		v.Fails++
+	}
+
+	d := r.Design
+	for i, f := range d.Failures {
+		do := ""
+		if i < len(d.Fixes) {
+			do = d.Fixes[i]
+		}
+		fix("Capacity (formula)", capFirst(f)+".", capFirst(do)+".")
+	}
+	if len(d.Fixes) > len(d.Failures) { // e.g. "split the building into zones"
+		for _, extra := range d.Fixes[len(d.Failures):] {
+			v.Actions[len(v.Actions)-1].Do += " " + capFirst(extra) + "."
+		}
+	}
+
+	if d.Pass { // a failing formula already says what to change
+		req := r.Simulation.Requirement
+		if !r.Simulation.IntervalOK {
+			fix("Capacity (simulation)",
+				fmt.Sprintf("Simulated interval %.1f s exceeds the %.0f s target.", req.Interval.Mean, c.MaxInterval),
+				"Add a car or use faster cars; the formula is optimistic for this design.")
+		}
+		if !r.Simulation.DeliveredOK {
+			fix("Capacity (simulation)",
+				fmt.Sprintf("Simulation carries %.0f of the %.0f people arriving per 5 minutes; the lobby queue grows.", req.HC5.Mean, req.ArrivalsPer5m),
+				"Add a car or use larger cars; the formula is optimistic for this design.")
+		}
+	}
+
+	var answers []Action
+	for _, it := range r.Checklist.Items {
+		switch it.Status {
+		case compliance.Fail:
+			fix(it.Topic, it.Detail, it.Fix)
+		case compliance.NeedsInput:
+			var asks []string
+			for _, n := range it.Needs {
+				info := compliance.Catalog[n]
+				label := info.Short
+				if label == "" {
+					label = info.Label
+				}
+				asks = append(asks, label)
+			}
+			answers = append(answers, Action{Kind: "answer", Area: it.Topic, Problem: it.Requirement,
+				Do: "Declare: " + strings.Join(asks, "; ") + "."})
+		}
+	}
+	v.Open = len(answers)
+	v.Actions = append(v.Actions, answers...)
+
+	switch {
+	case v.Fails > 0:
+		v.Status = NotReady
+		v.Headline = fmt.Sprintf("Not ready: %s to fix", plural(v.Fails, "problem"))
+		if v.Open > 0 {
+			v.Headline += fmt.Sprintf(" and %s to answer", plural(v.Open, "question"))
+		}
+		v.Headline += "."
+	case v.Open > 0:
+		v.Status = Incomplete
+		v.Headline = fmt.Sprintf("No problems found, but %s to answer.", plural(v.Open, "question"))
+	default:
+		v.Status = Ready
+		v.Headline = "Ready for review: meets the capacity targets in formula and simulation, and no checklist item fails or needs input."
+	}
+	if v.Actions == nil {
+		v.Actions = []Action{}
+	}
+	v.Basis = []string{
+		"Capacity: up-peak formulas (CIBSE Guide D) and Monte Carlo simulation at the target demand.",
+		"Safety: one car out of service, Phase I fire recall and evacuation by elevator, simulated.",
+		"Code: " + r.Checklist.CodeName + " (clauses UNVERIFIED).",
+	}
+	return v
+}
+
+func plural(n int, word string) string {
+	if n == 1 {
+		return "1 " + word
+	}
+	return fmt.Sprintf("%d %ss", n, word)
+}
+
+func capFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}

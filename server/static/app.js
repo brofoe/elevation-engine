@@ -759,9 +759,16 @@ function renderSafety() {
   const items = [...cl.items].sort((x, y) => order.indexOf(x.status) - order.indexOf(y.status));
   const sm = cl.summary;
 
+  const sim = a.simulation;
+  const rq = sim.requirement;
+  const simText = `At the target demand (${Math.round(rq.arrivalsPer5m)} people per 5 min): interval ${rq.interval.mean.toFixed(1)} s (target ${crit.maxInterval} s), carries ${Math.round(rq.hc5.mean)} per 5 min, average wait ${rq.avgWait.mean.toFixed(0)} s.`
+    + (sim.pass ? "" : " The formula is optimistic for this design: add a car, or use larger or faster cars.");
 
   out.innerHTML = `
+    ${renderVerdict(a.verdict)}
     <h3>Scenarios (simulated)</h3>
+    <div class="scenario"><div class="body">
+      <div class="title"><span>Morning rush ${hb("simCheck")}</span>${statusPill(sim.pass ? "pass" : "fail")}</div><p>${esc(simText)}</p></div></div>
     <div class="scenario"><div class="body">
       <div class="title"><span>One car out of service ${hb("oneCarOut")}</span>${statusPill(one.pass ? "pass" : "fail")}</div><p>${esc(oneText)}</p></div></div>
     <div class="scenario"><div class="body">
@@ -786,6 +793,70 @@ function renderSafety() {
         </div>
       </details>`).join("")}
     <p class="disclaimer">${esc(cl.disclaimer)}</p>`;
+}
+
+const VERDICT = {
+  "not-ready": ["fail", "Not ready"],
+  incomplete: ["needs-input", "Open questions"],
+  ready: ["pass", "Ready for review"],
+};
+
+// renderVerdict shows the one-line answer, the fixes that would change it
+// and the report downloads.
+function renderVerdict(v) {
+  const [st, label] = VERDICT[v.status] || VERDICT.incomplete;
+  const fixes = v.actions.filter((x) => x.kind === "fix");
+  const shown = fixes.slice(0, 4);
+  let list = shown.map((x) => `<li><b>${esc(x.area)}:</b> <span>${esc(x.do)}</span></li>`).join("");
+  if (fixes.length > shown.length) list += `<li><span>${fixes.length - shown.length} more in the checklist below.</span></li>`;
+  if (v.open) list += `<li><span>Answer ${v.open} question${v.open === 1 ? "" : "s"} in <b>Code &amp; fire strategy</b>.</span></li>`;
+  return `<div class="overall ${esc(v.status)}">
+    <div class="head"><span class="pill ${STATUS[st][0]}" title="${label}">${icon(STATUS[st][1])}</span><b>${esc(v.headline)}</b></div>
+    ${list ? `<ol>${list}</ol>` : ""}
+    <div class="dl">Architect report ${hb("report")}<button type="button" class="btn small" data-report="html">PDF</button><button type="button" class="btn small" data-report="csv">CSV</button><button type="button" class="btn small" data-report="json">JSON</button></div>
+  </div>`;
+}
+
+// downloadReport fetches the architect report for the current project.
+// CSV follows the units shown; JSON is SI.
+async function downloadReport(format) {
+  const f = projectForSave();
+  // Open the tab now, inside the click, so popup blockers allow it.
+  const tab = format === "html" ? window.open("", "_blank") : null;
+  toast("Preparing the report…");
+  try {
+    const res = await fetch(`/api/report?format=${format}&units=${U.getSystem()}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f),
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Report failed (${res.status})`);
+    const blob = await res.blob();
+    if (tab) {
+      tab.location = URL.createObjectURL(blob);
+      toast("Report opened in a new tab: use Print, then Save as PDF.");
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${slug(f.name)}-report.${format}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast(format === "csv" ? `Report downloaded (CSV, ${U.getSystem()} units).` : "Report downloaded (JSON, SI units).");
+  } catch (e) {
+    tab?.close();
+    toast(e.message);
+  }
+}
+
+function openReportMenu() {
+  const m = $("reportMenu");
+  m.hidden = false;
+  const b = $("exportBtn").getBoundingClientRect();
+  const r = m.getBoundingClientRect();
+  m.style.left = `${Math.max(16, Math.min(b.right - r.width, innerWidth - r.width - 16))}px`;
+  m.style.top = `${b.bottom + 6}px`;
+  m.querySelector("button")?.focus({ preventScroll: true });
 }
 
 // fixOrAnswer shows a failed item's fix, or for a needs-input item a button
@@ -991,7 +1062,20 @@ function wire() {
     e.target.value = "";
     if (file) load(file);
   });
-  $("exportBtn").addEventListener("click", exportJSON);
+  $("exportBtn").addEventListener("click", () => {
+    if ($("reportMenu").hidden) openReportMenu();
+    else $("reportMenu").hidden = true;
+  });
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-report]");
+    if (b) {
+      $("reportMenu").hidden = true;
+      if (b.dataset.report === "raw") exportJSON();
+      else downloadReport(b.dataset.report);
+      return;
+    }
+    if (!e.target.closest("#reportMenu, #exportBtn")) $("reportMenu").hidden = true;
+  });
 
   for (const b of document.querySelectorAll("[data-units]")) b.addEventListener("click", () => setUnits(b.dataset.units));
   $("themeBtn").addEventListener("click", () => {
@@ -1007,7 +1091,7 @@ function wire() {
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { closeMenu(); return; }
+    if (e.key === "Escape") { closeMenu(); $("reportMenu").hidden = true; return; }
     if (e.target.closest("input, select, textarea, button, summary") || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === " ") { e.preventDefault(); $("playBtn").click(); }
     else if (e.key === ".") send({ type: "step" });

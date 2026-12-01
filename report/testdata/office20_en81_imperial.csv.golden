@@ -1,0 +1,69 @@
+section,item,value,unit,target,status,reference,note
+Project,Name,20-floor office,,,,,
+Project,Code family,"EN 81-20/50:2020, EN 81-70:2021, EN 81-72:2020, EN 81-73:2020, EN 81-58:2018 (ISO 8100 equivalents) plus national building regulations",,,,,
+Project,Units,imperial,,,,,JSON exports are always SI
+Verdict,Status,not-ready,,,not-ready,,Not ready: 4 problems to fix and 4 questions to answer.
+Verdict,Problems to fix,4,,0,,,
+Verdict,Questions to answer,4,,0,,,
+Building,Floors including the lobby,20,,,,,
+Building,Floor height,11.48,ft,,,,
+Building,Top floor above the lobby,218.2,ft,,,,
+Building,Population above the lobby,1200,people,,,,
+Design,Cars,6,,,,,
+Design,Rated load,2756,lb,,,,16 persons
+Design,Rated speed,689,fpm,,,,
+Design (formula),Interval,26.0,s,<= 30,pass,CIBSE Guide D up-peak,
+Design (formula),5-minute handling capacity,12.3,%,>= 12,pass,CIBSE Guide D up-peak,148 people per 5 min
+Design (formula),Average wait,22.1,s,,,,
+Design (formula),Average ride,64.6,s,,,,
+Design (formula),Round trip,155.9,s,,,,
+Simulation,Interval,25.4,s,<= 30,pass,,95% CI ± 2.3 s. 3 runs x 10 min at the target demand
+Simulation,Carried per 5 min,139.3,people,>= 141 (98% of 144),fail,,95% CI ± 2.3 people. 3 runs x 10 min at the target demand
+Simulation,Average wait,28.6,s,,,,95% CI ± 3.5 s. 3 runs x 10 min at the target demand
+Simulation,95th percentile wait,63.2,s,,,,95% CI ± 7.7 s. 3 runs x 10 min at the target demand
+Simulation,Average ride,78.4,s,,,,95% CI ± 0.5 s. 3 runs x 10 min at the target demand
+Simulation,Round trip at design capacity,169.9,s,,,,95% CI ± 11.8 s. formula 155.9 s
+Safety,One car out: interval,33.7,s,<= 30,fail,,95% CI ± 2.0 s. 5 cars in service
+Safety,One car out: share of demand carried,84,%,>= 98,fail,Design guidance,
+Safety,Fire recall: all cars at the lobby,36.8,s,,measured,,95% CI ± 7.2 s. worst 43.2 s; alarm after 3 min of up-peak
+Safety,Fire recall: people left at landings,7.3,people,,,,95% CI ± 6.6 people. they must use the stairs
+Safety,"Evacuation, upper floors first: top floor out",1.5,min,,,,"1200 people, 6 cars, everyone ready at once"
+Safety,"Evacuation, upper floors first: 50% out",9.9,min,,,,"1200 people, 6 cars, everyone ready at once"
+Safety,"Evacuation, upper floors first: 90% out",15.8,min,,,,"1200 people, 6 cars, everyone ready at once"
+Safety,"Evacuation, upper floors first: everyone out",17.0,min,,measured,,"1200 people, 6 cars, everyone ready at once"
+Safety,"Evacuation, upper floors first: longest wait",16.5,min,,,,"1200 people, 6 cars, everyone ready at once"
+Safety,"Evacuation, collective control (comparison): top floor out",17.4,min,,,,"1200 people, 6 cars, everyone ready at once"
+Safety,"Evacuation, collective control (comparison): 50% out",7.4,min,,,,"1200 people, 6 cars, everyone ready at once"
+Safety,"Evacuation, collective control (comparison): 90% out",14.7,min,,,,"1200 people, 6 cars, everyone ready at once"
+Safety,"Evacuation, collective control (comparison): everyone out",17.4,min,,measured,,"1200 people, 6 cars, everyone ready at once"
+Safety,"Evacuation, collective control (comparison): longest wait",16.6,min,,,,"1200 people, 6 cars, everyone ready at once"
+Checklist,Firefighters lift: A building with a floor more than 18 m above the fire service access level needs a firefighters lift in a firefighting shaft with a protected lobby. The height trigger is set by national regulation; 18 m is the UK value.,,,,needs-input,"National regulation, e.g. UK Approved Document B Vol. 2 §17; EN 81-72:2020 (scope) (UNVERIFIED)",Not known yet: firefighters lift is in a firefighting shaft with a protected lobby.
+Checklist,"Firefighters lift: The firefighters lift is rated at least 630 kg with a car at least 1,100 mm wide and 1,400 mm deep.",,,,pass,EN 81-72:2020 (car size and rated load) (UNVERIFIED),Fire service car rated load is 1250 kg (at least 630 kg); fire service car interior width is 2000 mm (at least 1100 mm); fire service car interior depth is 1400 mm (at least 1400 mm).
+Checklist,Firefighters lift: The firefighters lift doors give at least 800 mm clear width.,,,,pass,EN 81-72:2020 (door width) (UNVERIFIED),Fire service car door clear width is 1100 mm (at least 800 mm).
+Checklist,Firefighters lift: The firefighters lift reaches the floor furthest from the fire service access level within 60 s of its doors closing.,,,,pass,EN 81-72:2020 (60 s travel time) (UNVERIFIED),"Fire service car run from the lobby to the top floor, doors closed to arrival is 23.7 s (at most 60 s)."
+Checklist,Standby power: The firefighters lift has a fire-protected secondary power supply.,,,,pass,EN 81-72:2020 (secondary power supply); national regulation (UNVERIFIED),Standby power serves the elevators: yes.
+Checklist,Fire recall and firefighter operation: On a fire alarm signal every lift returns to the designated recall level and stays there with doors open; the firefighters lift then runs under firefighter control.,,,,pass,EN 81-73:2020; EN 81-72:2020 (UNVERIFIED),"Phase I recall and Phase II firefighter operation specified on every car, with designated and alternate recall levels: yes."
+Checklist,"Fire recall and firefighter operation: The building's fire detection system sends the recall signal, including the alternate level when the main level is affected.",,,,needs-input,EN 81-73:2020 (interface with the fire detection system) (UNVERIFIED),"Not known yet: smoke detection in elevator lobbies, machine rooms and hoistways initiates recall."
+Checklist,"Hoistway and lobbies: Landing doors have the fire resistance the national regulation requires for the shaft, tested to EN 81-58.",,,,needs-input,EN 81-58:2018; national regulation (UNVERIFIED),Not known yet: landing doors have the required fire resistance.
+Checklist,"Accessibility: Cars are at least Type 2 (1,100 × 1,400 mm, 630 kg), so a wheelchair user and a companion fit.",,,,pass,EN 81-70:2021 (car types) (UNVERIFIED),Car interior width is 2000 mm (at least 1100 mm); car interior depth is 1400 mm (at least 1400 mm).
+Checklist,Accessibility: Car and landing doors give at least 800 mm clear width.,,,,pass,EN 81-70:2021 (door width) (UNVERIFIED),Car door clear width is 1100 mm (at least 800 mm).
+Checklist,"Accessibility: Controls, signals and handrails meet EN 81-70: reach heights, tactile markings, audible and visual signals.",,,,fail,EN 81-70:2021 (controls and signals) (UNVERIFIED),"Accessible car controls, hall buttons and signals specified: no. Fix: Specify EN 81-70 compliant fixtures (buttons 900–1,200 mm high, tactile markings, voice and visual announcements)."
+Checklist,"Stretcher car: Where national rules require stretcher or evacuation use, the firefighters lift is at least 1,000 kg with a 1,100 × 2,100 mm car.",,,,needs-input,EN 81-72:2020 (car size for stretcher use); national regulation (UNVERIFIED),Not known yet: national rules require a stretcher-size firefighters lift.
+Checklist,Capacity: At morning up-peak the group meets the interval and 5-minute handling capacity targets.,,,,pass,Design guidance: CIBSE Guide D (not a code requirement) (UNVERIFIED),Up-peak interval is 26 s (at most 30 s); 5-minute handling capacity is 12.3 % (at least 12 %).
+Checklist,"Redundancy: With one car out of service (maintenance or breakdown), the remaining cars still carry the target demand.",,,,fail,Design guidance: good practice for high-rise groups (not a code requirement) (UNVERIFIED),"Share of the target demand carried with one car out of service is 84.1 %; needs at least 98 %. Fix: Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours."
+Checklist,"Redundancy: With one car out of service, the interval stays within the target.",,,,fail,Design guidance: good practice for high-rise groups (not a code requirement) (UNVERIFIED),Simulated interval with one car out of service is 33.7 s; needs at most 30 s. Fix: Add a car or increase speed if waits with one car out are not acceptable to the owner.
+Checklist,Occupant evacuation: Everyone above the lobby can be evacuated by elevator within the time the fire strategy allows. Codes set no single limit; the target comes from the fire engineer.,,,,pass,Fire strategy: IBC 2021 §3008 and CEN/TS 81-76 permit evacuation by lift but set no time (UNVERIFIED),Simulated time to evacuate everyone by elevator (upper floors first) is 17 min (at most 30 min).
+Actions,1. Capacity (simulation),,,,fix,,Simulation carries 139 of the 144 people arriving per 5 minutes; the lobby queue grows. Add a car or use larger cars; the formula is optimistic for this design.
+Actions,2. Accessibility,,,,fix,,"Accessible car controls, hall buttons and signals specified: no. Specify EN 81-70 compliant fixtures (buttons 900–1,200 mm high, tactile markings, voice and visual announcements)."
+Actions,3. Redundancy,,,,fix,,"Share of the target demand carried with one car out of service is 84.1 %; needs at least 98 %. Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours."
+Actions,4. Redundancy,,,,fix,,Simulated interval with one car out of service is 33.7 s; needs at most 30 s. Add a car or increase speed if waits with one car out are not acceptable to the owner.
+Actions,5. Firefighters lift,,,,answer,,A building with a floor more than 18 m above the fire service access level needs a firefighters lift in a firefighting shaft with a protected lobby. The height trigger is set by national regulation; 18 m is the UK value. Declare: Firefighting shaft with protected lobby.
+Actions,6. Fire recall and firefighter operation,,,,answer,,"The building's fire detection system sends the recall signal, including the alternate level when the main level is affected. Declare: Smoke detectors trigger recall."
+Actions,7. Hoistway and lobbies,,,,answer,,"Landing doors have the fire resistance the national regulation requires for the shaft, tested to EN 81-58. Declare: Fire-rated landing doors."
+Actions,8. Stretcher car,,,,answer,,"Where national rules require stretcher or evacuation use, the firefighters lift is at least 1,000 kg with a 1,100 × 2,100 mm car. Declare: National rules require a stretcher lift."
+Notes,"Up-peak traffic only (morning rush, everyone arriving at the lobby); collective control dispatch.",,,,,,
+Notes,"Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.",,,,,,
+Notes,"Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.",,,,,,
+Notes,Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.,,,,,,
+Notes,"Targets are design guidance (CIBSE Guide D), not code requirements.",,,,,,
+Notes,"Screening aid only, not a compliance certification. Clause references and limits are UNVERIFIED until checked against the adopted code editions; the authority having jurisdiction and a qualified elevator consultant decide compliance.",,,,,,

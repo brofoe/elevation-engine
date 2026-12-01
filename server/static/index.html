@@ -56,7 +56,7 @@
     </button>
     <button type="button" class="btn" id="saveBtn" title="Save the project, including the run, as a file you can load later"><svg class="i"><use href="#i-save"/></svg><span class="label">Save</span></button>
     <button type="button" class="btn" id="loadBtn" title="Load a saved project; its run replays exactly"><svg class="i"><use href="#i-open"/></svg><span class="label">Load</span></button>
-    <button type="button" class="btn" id="exportBtn" title="Download every result as JSON (SI units)"><svg class="i"><use href="#i-export"/></svg><span class="label">Export JSON</span></button>
+    <button type="button" class="btn" id="exportBtn" title="Download the architect report (CSV or JSON) or the raw results" aria-haspopup="menu"><svg class="i"><use href="#i-export"/></svg><span class="label">Report</span></button>
     <input type="file" id="loadFile" accept=".json,application/json" hidden>
   </div>
 </header>
@@ -303,13 +303,20 @@
         <span class="pill" id="safetyPill" hidden>Out of date</span>
       </div>
       <button type="button" class="btn primary block" id="assessBtn"><svg class="i"><use href="#i-shield"/></svg>Run safety check</button>
-      <p class="rec-note">Simulates one car out of service, a fire recall and a full evacuation (about 2 s), then checks the code rules.</p>
+      <p class="rec-note">Simulates the morning rush, one car out of service, a fire recall and a full evacuation (a few seconds), then checks the code rules and gives a verdict.</p>
       <div id="safetyOut"></div>
     </section>
   </div>
 </main>
 
 <div class="popover" id="carMenu" role="menu" hidden></div>
+<div class="popover" id="reportMenu" role="menu" hidden>
+  <h4>Download</h4>
+  <button type="button" role="menuitem" data-report="csv"><svg class="i"><use href="#i-export"/></svg><span><b>Architect report (CSV)</b><small>Verdict, actions, design, simulation, safety and checklist in one table, in the units shown. Opens in a spreadsheet.</small></span></button>
+  <button type="button" role="menuitem" data-report="html"><svg class="i"><use href="#i-export"/></svg><span><b>Printable report (PDF)</b><small>Opens the report in a new tab; use Print, then Save as PDF. Units as shown.</small></span></button>
+  <button type="button" role="menuitem" data-report="json"><svg class="i"><use href="#i-export"/></svg><span><b>Architect report (JSON)</b><small>The same report as structured data, SI units.</small></span></button>
+  <button type="button" role="menuitem" data-report="raw"><svg class="i"><use href="#i-export"/></svg><span><b>Raw results (JSON)</b><small>The project, design check, recommendation and live run, as shown on screen.</small></span></button>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script type="module" src="app.js"></script>

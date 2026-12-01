@@ -259,7 +259,6 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .st-fire { background: var(--serious-soft); color: var(--serious-ink); }
 
 /* ---------- design check ---------- */
-.verdict { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
 .design-line { font-weight: 600; font-size: 13.5px; }
 .meter-list { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
 .meter-row .meter-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -402,6 +401,16 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .progress { margin-top: 12px; }
 
 /* ---------- safety + checklist ---------- */
+.overall { margin: 14px 0 4px; padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface-2); }
+.overall.not-ready { background: var(--critical-soft); border-color: color-mix(in srgb, var(--critical) 30%, transparent); }
+.overall.incomplete { background: var(--warning-soft); border-color: color-mix(in srgb, var(--warning) 35%, transparent); }
+.overall.ready { background: var(--good-soft); border-color: color-mix(in srgb, var(--good) 30%, transparent); }
+.overall .head { display: flex; align-items: flex-start; gap: 8px; }
+.overall .head b { font-size: 14px; line-height: 1.35; }
+.overall .head .pill { flex: none; }
+.overall ol { margin: 8px 0 0; padding-left: 20px; font-size: 12.5px; display: flex; flex-direction: column; gap: 4px; }
+.overall ol li span { color: var(--ink-2); }
+.overall .dl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: 12.5px; color: var(--ink-2); }
 .scenario { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .scenario:first-of-type { border-top: 0; }
 .scenario .body { flex: 1; min-width: 0; }

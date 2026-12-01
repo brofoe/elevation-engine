@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-11-30: Verdict box laid out as a row of columns
+- Symptom: the new overall verdict in the safety card showed its headline, action list and buttons side by side in narrow columns.
+- Cause: a stale `.verdict { display: flex }` rule, left over from the design check's pill (which now uses the id `#verdict`), matched the new class.
+- Fix: removed the dead rule; the box uses the class `.overall` (`server/static/style.css`, `app.js`).
+- Guard: grep `style.css` for a class name before reusing it; delete CSS when its markup goes.
+
 ## 2026-11-30: UI buttons needed several clicks
 - Symptom: Play/pause and other live controls often ignored a click; the UI felt slow. Measured with real mouse presses: 0 of 6 clicks on Play registered.
 - Cause: every simulation frame (30 per second) rewrote the button's `innerHTML`, replacing the icon under the pointer between mouse-down and mouse-up, so the browser dropped the click. The car menu did the same whenever a car started or stopped moving.

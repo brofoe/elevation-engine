@@ -1,0 +1,67 @@
+{
+  "status": "not-ready",
+  "headline": "Not ready: 6 problems to fix and 3 questions to answer.",
+  "fails": 6,
+  "open": 3,
+  "actions": [
+    {
+      "kind": "fix",
+      "area": "Capacity (simulation)",
+      "problem": "Simulation carries 139 of the 144 people arriving per 5 minutes; the lobby queue grows.",
+      "do": "Add a car or use larger cars; the formula is optimistic for this design."
+    },
+    {
+      "kind": "fix",
+      "area": "Fire service access elevators",
+      "problem": "Fire service car rated load is 1250 kg; needs at least 1588 kg.",
+      "do": "Make at least two cars 1,600 kg (3,500 lb) or larger and designate them fire service access elevators, or enter a separate fire service car."
+    },
+    {
+      "kind": "fix",
+      "area": "Stretcher car",
+      "problem": "Fire service car interior long side is 2000 mm; needs at least 2134 mm.",
+      "do": "Provide at least one car with an interior long side of 2,134 mm (84 in) or more, e.g. a 1,600 kg deep car about 1,400 × 2,400 mm, and enter it as the fire service car."
+    },
+    {
+      "kind": "fix",
+      "area": "Accessibility",
+      "problem": "Accessible car controls, hall buttons and signals specified: no.",
+      "do": "Specify accessible fixtures (buttons at most 48 in / 1,220 mm high, tactile markings, audible and visible signals)."
+    },
+    {
+      "kind": "fix",
+      "area": "Redundancy",
+      "problem": "Share of the target demand carried with one car out of service is 84.1 %; needs at least 98 %.",
+      "do": "Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours."
+    },
+    {
+      "kind": "fix",
+      "area": "Redundancy",
+      "problem": "Simulated interval with one car out of service is 33.7 s; needs at most 30 s.",
+      "do": "Add a car or increase speed if waits with one car out are not acceptable to the owner."
+    },
+    {
+      "kind": "answer",
+      "area": "Fire service access elevators",
+      "problem": "Each fire service access elevator opens into an enclosed lobby of at least 150 sq ft (13.9 m²), at least 8 ft (2.44 m) in every direction, with direct access to an exit stair.",
+      "do": "Declare: Enclosed fire service elevator lobby."
+    },
+    {
+      "kind": "answer",
+      "area": "Fire recall and firefighter operation",
+      "problem": "Smoke detectors in each elevator lobby, machine room and hoistway (where required) start Phase I recall automatically.",
+      "do": "Declare: Smoke detectors trigger recall."
+    },
+    {
+      "kind": "answer",
+      "area": "Hoistway and lobbies",
+      "problem": "In a high-rise, elevator hoistway openings are protected against smoke by an enclosed elevator lobby, additional rated doors or hoistway pressurization.",
+      "do": "Declare: Hoistway openings protected."
+    }
+  ],
+  "basis": [
+    "Capacity: up-peak formulas (CIBSE Guide D) and Monte Carlo simulation at the target demand.",
+    "Safety: one car out of service, Phase I fire recall and evacuation by elevator, simulated.",
+    "Code: ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction) (clauses UNVERIFIED)."
+  ]
+}
