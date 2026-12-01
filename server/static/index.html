@@ -98,8 +98,20 @@
     </section>
 
     <section class="card" aria-labelledby="groupTitle">
-      <div class="card-head"><h2 id="groupTitle">Elevator group</h2></div>
+      <div class="card-head"><h2 id="groupTitle">Elevators</h2><span class="pill st-na" id="carsTotal" hidden></span></div>
       <div class="stack">
+        <div class="field"><span>Zones <button class="help" data-help="zones"></button></span>
+          <div class="seg block" role="group" aria-label="Number of zones" id="zoneSeg">
+            <button type="button" data-zones="1" aria-pressed="true">1</button>
+            <button type="button" data-zones="2" aria-pressed="false">2</button>
+            <button type="button" data-zones="3" aria-pressed="false">3</button>
+            <button type="button" data-zones="4" aria-pressed="false">4</button>
+          </div>
+        </div>
+        <div class="zone-list" id="zoneList" role="group" aria-label="Zone to edit" hidden></div>
+        <label class="field" id="zoneTopBox" hidden><span>Highest floor served <button class="help" data-help="zoneTop"></button></span>
+          <div class="input"><input id="zoneTop" type="number" step="1" inputmode="numeric"><span class="unit" id="zoneTopUnit"></span></div>
+        </label>
         <label class="field"><span>Cars <button class="help" data-help="cars"></button></span>
           <div class="input stepper">
             <button type="button" data-step="-1" aria-label="One car fewer">−</button>
@@ -120,8 +132,14 @@
         <button type="button" class="btn primary block" id="recommendBtn" data-help="recommend"><svg class="i"><use href="#i-spark"/></svg>Recommend a design</button>
         <p class="rec-note"><span id="recNote">Finds the smallest group that meets the targets: fewest cars, then smallest cars, then slowest speed.</span></p>
         <details class="tradeoff" id="tradeoff" hidden>
-          <summary>Compare car counts</summary>
-          <table>
+          <summary id="tradeoffTitle">Compare car counts</summary>
+          <table id="zoningTable" hidden>
+            <caption>By number of zones</caption>
+            <thead><tr><th>Zones</th><th>Cars</th><th>Floors per zone</th><th></th></tr></thead>
+            <tbody id="zoningBody"></tbody>
+          </table>
+          <table id="carCountTable">
+            <caption>One group, by number of cars</caption>
             <thead><tr><th>Cars</th><th>Load</th><th>Speed</th><th>Interval</th><th>HC5</th><th></th></tr></thead>
             <tbody id="tradeoffBody"></tbody>
           </table>
@@ -141,6 +159,10 @@
         <details class="disclose" id="declBox">
           <summary><span>Declarations</span><small id="declSummary"></small></summary>
           <div class="decl-list" id="declList"></div>
+          <details class="decl-more" id="declMore" hidden>
+            <summary id="declMoreTitle">Not needed for this building</summary>
+            <div class="decl-list" id="declListMore"></div>
+          </details>
         </details>
         <details class="disclose" id="carSizeBox">
           <summary><span>Car size</span><small id="carSizeSummary"></small></summary>
@@ -149,7 +171,7 @@
             <label class="field"><span>Depth</span><div class="input"><input id="carDepth" type="number" inputmode="decimal"><span class="unit" data-unit="mm">mm</span></div></label>
             <label class="field"><span>Door</span><div class="input"><input id="carDoor" type="number" inputmode="decimal"><span class="unit" data-unit="mm">mm</span></div></label>
           </div>
-          <small class="hint">Interior width (side to side), depth (front to back) and door clear width. Blank fields use the typical car for the rated load (ISO 4190-1), shown in grey. <button class="help" data-help="carSize"></button></small>
+          <small class="hint">Interior width (side to side), depth (front to back) and door clear width. Blank fields use the typical car for the rated load (ISO 4190-1), shown in grey.<span id="carSizeZones" hidden> One size applies to every zone.</span> <button class="help" data-help="carSize"></button></small>
         </details>
         <details class="disclose" id="fireCarBox">
           <summary><span>Fire service car</span><small id="fireCarSummary"></small></summary>
@@ -165,7 +187,7 @@
               <label class="field"><span>Depth</span><div class="input"><input id="fcDepth" type="number" inputmode="decimal" placeholder="auto"><span class="unit" data-unit="mm">mm</span></div></label>
               <label class="field"><span>Door</span><div class="input"><input id="fcDoor" type="number" inputmode="decimal" placeholder="auto"><span class="unit" data-unit="mm">mm</span></div></label>
             </div>
-            <small class="hint">Blank size fields (auto) use the typical car for this load; blank speed uses the group's speed.</small>
+            <small class="hint">Blank size fields (auto) use the typical car for this load; blank speed uses the group's speed (the high-rise zone's, when zoned). Separate fire service cars are taken to serve every floor.</small>
           </div>
         </details>
       </div>
@@ -257,6 +279,11 @@
       </div>
       <p class="design-line" id="designLine"></p>
       <p class="sub">Morning up-peak, analytical (CIBSE Guide D method). Updates as you type.</p>
+      <table class="zone-check" id="zoneCheck" hidden>
+        <thead><tr><th>Zone</th><th>Floors</th><th>Interval</th><th>HC5</th><th></th></tr></thead>
+        <tbody id="zoneCheckBody"></tbody>
+      </table>
+      <p class="meter-zone" id="meterZone" hidden></p>
       <div class="meter-list">
         <div class="meter-row">
           <div class="meter-top"><span class="meter-name">Interval between departures <button class="help" data-help="interval"></button></span><span class="meter-val" id="mInterval">–</span></div>
@@ -289,7 +316,7 @@
         <div class="tile"><span>Riding <button class="help" data-help="riding"></button></span><strong id="lRiding">0</strong></div>
         <div class="tile"><span>Avg wait <button class="help" data-help="liveWait"></button></span><strong id="lAvgWait">–</strong></div>
         <div class="tile"><span>Max wait <button class="help" data-help="liveMaxWait"></button></span><strong id="lMaxWait">–</strong></div>
-        <div class="tile"><span>Interval <button class="help" data-help="liveInterval"></button></span><strong id="lInterval">–</strong></div>
+        <div class="tile"><span id="lIntervalLabel">Interval <button class="help" data-help="liveInterval"></button></span><strong id="lInterval">–</strong></div>
         <div class="tile"><span>Per 5 min <button class="help" data-help="livePer5"></button></span><strong id="lHC5">–</strong></div>
       </div>
       <div class="progress" id="evacBox" hidden>

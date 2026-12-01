@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-11-30: The lobby scrolled out of view after the car chips re-wrapped
+- Symptom: choosing the 60-floor preset (three zones, three rows of car chips) opened the shaft view with the lobby hidden below the fold (`scrollTop` 306 of 362).
+- Cause: `resize()` scrolled to the bottom, then the new chips shrank the view before the browser fired the resulting scroll event. The listener saw "not at the bottom", decided the user had scrolled away and stopped following the lobby. The earlier fix (follow after every resize) didn't cover a scroll event arriving late.
+- Fix: the view remembers the scroll position it set and ignores the event for it; only the user's own scrolling stops following the lobby (`server/static/shafts.js`).
+- Guard: comment at the listener; checked in Chrome with the zoned preset at desktop and 390 px.
+
 ## 2026-11-30: A fresh Windows checkout failed the report test
 - Symptom: in a new worktree (Windows, `core.autocrlf=true`), `TestReportGolden` failed on the HTML report, and `gofmt -l` listed unchanged Go files.
 - Cause: Git checked text files out with CRLF. The embedded report template then rendered CRLF lines, unlike its LF golden file; gofmt wants LF. The main working tree happened to have LF, so the problem only showed in fresh checkouts.

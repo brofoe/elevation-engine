@@ -12,10 +12,12 @@ export const HELP = {
   minHC5: ["Min capacity: 5-minute handling capacity (target)", "The share of the building's population the elevators must be able to carry up from the lobby in the busiest 5 minutes. Typical targets: offices 12% or more, hotels about 10%, residential about 7%."],
 
   // ---- elevator group
-  cars: ["Cars", "Number of elevator cars in one group, all serving every floor. Above about 8 cars, people can't reach the arriving car in time, so tall buildings are split into zones served by separate groups."],
+  cars: ["Cars", "Number of elevator cars in one group (in a zoned building, in the selected zone). Above about 8 cars, people can't reach the arriving car in time, so tall buildings are split into zones served by separate groups."],
+  zones: ["Zones", "1 means one group serving every floor. A tall building is split into zones: each is its own group of cars serving the lobby and a band of floors, and the upper zones' cars run nonstop (express) past the lower floors. Zoning shortens round trips and saves cars and core area on the upper floors, at the cost of more lobby space and shafts at the bottom. Choosing a number fills in the best plan with that many zones; pick a zone below to edit its cars."],
+  zoneTop: ["Highest floor served", "The top floor of the selected zone. The zone above starts on the next floor; the top zone always reaches the top floor. Moving the split shifts floors (and people) between zones."],
   ratedLoad: ["Rated load", "The maximum weight a car is certified to carry. Persons per car = rated load ÷ 75 kg (EN 81-20, unverified), so 1,000 kg is 13 persons. Larger cars carry more per trip but need bigger shafts, and codes set minimum sizes for accessibility and fire service cars."],
   speed: ["Rated speed", "The car's top speed, in m/s or fpm (feet per minute; 1 m/s ≈ 197 fpm). Faster cars help on long runs, but on short hops between nearby floors they never reach top speed."],
-  recommend: ["Recommend a design", "Tries every combination of 1–8 cars, five standard car sizes and six speeds, and picks the smallest design that meets both targets: fewest cars, then smallest car, then slowest speed, as a proxy for cost and shaft space."],
+  recommend: ["Recommend a design", "Tries every combination of 1–8 cars, the standard car sizes and six speeds, and picks the smallest design that meets both targets: fewest cars, then smallest car, then slowest speed, as a proxy for cost and shaft space. Only car sizes that meet the chosen code's accessibility minimums are tried. If no single group can serve the building, it splits it into the fewest zones that work (up to 4), choosing the split floors for the fewest cars and least shaft space, with one car size for the whole building."],
 
   // ---- live simulation
   mode: ["Traffic", "Up-peak: the morning rush; people arrive at the lobby at random and ride up. Evacuation: everyone above the lobby is ready to leave at once, and the elevators carry them down to the lobby."],
@@ -31,7 +33,7 @@ export const HELP = {
   faults: ["Out of service and faults", "What-ifs for one car, to see how the rest of the group copes. Out of service: like maintenance; the car stops taking passengers, drops off whoever is inside, then parks. Stuck between floors: a breakdown; the car stops dead in the shaft with its riders trapped until you release it, then levels to the nearest floor and lets them out."],
 
   // ---- design check
-  designCheck: ["Design check", "How this design performs in the morning rush, calculated with the standard up-peak formulas (CIBSE Guide D / Barney) rather than simulated, so it updates instantly. 'Meets targets' means both the interval and the handling capacity meet your targets. The live simulation and the safety check test the same design by simulation."],
+  designCheck: ["Design check", "How this design performs in the morning rush, calculated with the standard up-peak formulas (CIBSE Guide D / Barney) rather than simulated, so it updates instantly. 'Meets targets' means both the interval and the handling capacity meet your targets; in a zoned building, every zone must (each against its own people). The live simulation and the safety check test the same design by simulation."],
   interval: ["Interval between departures", "Average time between cars leaving the lobby = round trip ÷ number of cars. It sets how long people wait. The bar shows this design; the black mark is your target."],
   hc5: ["5-minute handling capacity", "How many people the group can carry up from the lobby in 5 minutes, as a share of the population. It must cover the busiest 5 minutes of arrivals. The black mark is your target."],
   awt: ["Average wait", "Estimated average time a person waits at the lobby for a car during the morning rush, from the interval and how full the cars are."],
@@ -45,7 +47,7 @@ export const HELP = {
   riding: ["Riding", "People inside cars right now."],
   liveWait: ["Avg wait", "Average time from arriving at the landing to boarding a car, for people who arrived in the last 5 minutes (whole run in an evacuation). Compare with the design check's estimate."],
   liveMaxWait: ["Max wait", "Longest wait for a car in the same window: the worst experience, which averages hide."],
-  liveInterval: ["Interval", "Measured average time between cars leaving the lobby with passengers, last 5 minutes. Compare with the design check and your target."],
+  liveInterval: ["Interval", "Measured average time between cars leaving the lobby with passengers, last 5 minutes (in a zoned building, the longest of the zones). Compare with the design check and your target."],
   livePer5: ["Per 5 min", "People delivered per 5 minutes at the current rate. Compare with the handling capacity in the design check."],
   evacuated: ["Evacuated", "Share of the building's occupants who have reached the lobby."],
 

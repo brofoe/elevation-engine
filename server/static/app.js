@@ -13,8 +13,10 @@ const state = {
   presets: [],
   catalog: null,       // code families and their declarable facts
   file: null,          // the project (scenario.File), always SI units
-  evaluation: null,    // design.Candidate for the current inputs
+  evaluation: null,    // design.Plan (every zone) for the current inputs, plus typicalCar and relevant
   recommendation: null,
+  recKey: "",          // building and code the recommendation was made for
+  zoneSel: 0,          // zone the car inputs edit, in a zoned design
   assessment: null,    // compliance.Assessment from the last safety check
   assessKey: "",       // design the assessment was run for
   liveKey: "",         // design the live run was started with
@@ -78,6 +80,69 @@ function describeDesign(d, persons) {
   const p = persons ? ` (${persons} persons)` : "";
   return `${d.cars} car${d.cars === 1 ? "" : "s"} × ${U.fmt("mass", d.ratedLoadKg)}${p} at ${U.fmt("speed", d.speed)}`;
 }
+
+// ------------------------------------------------------------------ zones
+//
+// A design is one group, or zones (ADR-0011): state.file.design.zones,
+// lowest first, each { top, cars, ratedLoadKg, speed }. The last zone's top
+// is 0, meaning the building's top floor, so it follows the floor count.
+// The car inputs edit the selected zone.
+
+function zoned() { return (state.file.design.zones || []).length > 1; }
+function zoneCount() { return zoned() ? state.file.design.zones.length : 1; }
+function curDesign() {
+  const d = state.file.design;
+  if (!zoned()) return d;
+  state.zoneSel = Math.min(state.zoneSel, d.zones.length - 1);
+  return d.zones[state.zoneSel];
+}
+// zoneTag is a zone's short name for car labels: L, M, M1, H.
+function zoneTag(name) {
+  if (!name) return "";
+  const [word, n] = name.split(" ");
+  return word[0] + (n || "");
+}
+// carLabel names car i (numbered across zones): "Car 3", or "Car H2".
+function carLabel(i) {
+  const zs = state.started?.zones || [];
+  let n = i;
+  for (const z of zs) {
+    if (n < z.cars) {
+      const tag = z.name ? zoneTag(z.name) : "";
+      return `Car ${tag}${/\d$/.test(tag) ? "-" : ""}${n + 1}`; // M1-2, not M12
+    }
+    n -= z.cars;
+  }
+  return `Car ${i + 1}`;
+}
+function carZone(i) {
+  let n = i;
+  for (const z of state.started?.zones || []) {
+    if (n < z.cars) return z;
+    n -= z.cars;
+  }
+  return null;
+}
+// firstFloor is the lowest floor zone i of the file's design serves.
+function firstFloor(i) {
+  return i === 0 ? 2 : state.file.design.zones[i - 1].top + 1;
+}
+function topFloor(i) {
+  const zs = state.file.design.zones;
+  return i === zs.length - 1 || !zs[i].top ? state.file.building.floors : zs[i].top;
+}
+// planToDesign turns a design.Plan from the server into the file's design.
+function planToDesign(plan) {
+  const zs = plan.zones.map((z, i) => ({
+    top: i === plan.zones.length - 1 ? 0 : z.floors, cars: z.cars, ratedLoadKg: z.ratedLoadKg, speed: z.speed,
+  }));
+  if (zs.length === 1) return { cars: zs[0].cars, ratedLoadKg: zs[0].ratedLoadKg, speed: zs[0].speed };
+  return { cars: zs[0].cars, ratedLoadKg: zs[0].ratedLoadKg, speed: zs[0].speed, zones: zs };
+}
+function describePlan(plan) {
+  if (plan.zones.length === 1) return describeDesign(plan.zones[0], plan.zones[0].persons);
+  return `${plan.zones.length} zones, ${plan.cars} cars`;
+}
 function download(name, data) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
@@ -100,9 +165,10 @@ const FIELDS = [
   { id: "population", get: (f) => f.building.population, set: (f, v) => { f.building.population = Math.round(v); }, building: true },
   { id: "maxInterval", get: (f) => f.criteria.maxInterval, set: (f, v) => { f.criteria.maxInterval = v; }, building: true },
   { id: "minHC5", get: (f) => f.criteria.minHC5Percent, set: (f, v) => { f.criteria.minHC5Percent = v; }, building: true },
-  { id: "cars", get: (f) => f.design.cars, set: (f, v) => { f.design.cars = Math.round(v); } },
-  { id: "ratedLoad", kind: "mass", si: [100, 5000, 50], imperialStep: 100, get: (f) => f.design.ratedLoadKg, set: (f, v) => { f.design.ratedLoadKg = Math.round(v); } },
-  { id: "speed", kind: "speed", si: [0.25, 12, 0.1], imperialStep: 10, get: (f) => f.design.speed, set: (f, v) => { f.design.speed = Math.round(v * 1000) / 1000; } },
+  // The car inputs edit the single group, or the selected zone.
+  { id: "cars", get: () => curDesign().cars, set: (f, v) => { curDesign().cars = Math.round(v); } },
+  { id: "ratedLoad", kind: "mass", si: [100, 5000, 50], imperialStep: 100, get: () => curDesign().ratedLoadKg, set: (f, v) => { curDesign().ratedLoadKg = Math.round(v); } },
+  { id: "speed", kind: "speed", si: [0.25, 12, 0.1], imperialStep: 10, get: () => curDesign().speed, set: (f, v) => { curDesign().speed = Math.round(v * 1000) / 1000; } },
 ];
 
 function renderInputs() {
@@ -124,6 +190,87 @@ function renderInputs() {
   $("loads").innerHTML = LOADS.map((v) => `<option value="${U.toDisplay("mass", v)}">`).join("");
   $("speeds").innerHTML = SPEEDS.map((v) => `<option value="${U.toDisplay("speed", v)}">`).join("");
   renderPresetSelect();
+  renderZones();
+}
+
+// renderZones shows the zone count, the zone list (with each zone's
+// result once evaluated) and the selected zone's top floor.
+function renderZones() {
+  const n = zoneCount();
+  const floors = state.file.building.floors;
+  const avail = state.recommendation && state.recKey === recKey() ? state.recommendation.byZones.length : 4;
+  for (const b of $("zoneSeg").children) {
+    const k = +b.dataset.zones;
+    b.setAttribute("aria-pressed", String(k === n));
+    b.disabled = k > 1 && (k > avail || floors - 1 < 2 * k);
+  }
+  const list = $("zoneList");
+  list.hidden = $("zoneTopBox").hidden = !zoned();
+  $("carsTotal").hidden = !zoned();
+  if (!zoned()) return;
+  const d = state.file.design;
+  curDesign(); // clamps the selection
+  const ev = state.evaluation && state.evaluation.zones.length === n ? state.evaluation : null;
+  setText($("carsTotal"), `${d.zones.reduce((s, z) => s + z.cars, 0)} cars`);
+  list.innerHTML = d.zones.map((z, i) => {
+    const r = ev?.zones[i];
+    const pill = r ? passIcon(r.pass) : "";
+    return `<button type="button" class="zone-row" data-zone="${i}" aria-pressed="${i === state.zoneSel}">
+      <span class="zone-name">${esc(zoneName(i, n))} <span class="zone-floors">floors ${firstFloor(i)}–${topFloor(i)}</span></span>
+      <span class="zone-design">${z.cars} × ${esc(U.fmt("mass", z.ratedLoadKg))} · ${esc(U.fmt("speed", z.speed))}</span>${pill}</button>`;
+  }).join("");
+  const last = state.zoneSel === d.zones.length - 1;
+  const el = $("zoneTop");
+  el.disabled = last;
+  el.value = topFloor(state.zoneSel);
+  el.min = firstFloor(state.zoneSel);
+  el.max = last ? floors : topFloor(state.zoneSel + 1) - 1;
+  el.closest(".input").classList.remove("invalid");
+  setText($("zoneTopUnit"), last ? "the top floor" : `from floor ${firstFloor(state.zoneSel)}`);
+}
+
+// zoneName mirrors design.ZoneName.
+function zoneName(i, n) {
+  if (n <= 1) return "";
+  if (i === 0) return "Low-rise";
+  if (i === n - 1) return "High-rise";
+  return n === 3 ? "Mid-rise" : `Mid-rise ${i}`;
+}
+
+function passIcon(pass) {
+  return pass
+    ? `<span class="pill st-pass" title="Meets targets">${icon("check")}</span>`
+    : `<span class="pill st-fail" title="Misses targets">${icon("x")}</span>`;
+}
+
+function selectZone(i) {
+  state.zoneSel = i;
+  renderInputs();
+  renderCheck();
+}
+
+function recKey() {
+  const f = state.file;
+  return JSON.stringify([f.building, f.criteria, comp().code]);
+}
+
+// setZoneCount fills the design with the best plan for k zones (one group
+// when k is 1), asking the server for the plans if they are out of date.
+async function setZoneCount(k) {
+  if (state.recommendation?.byZones && state.recKey === recKey()) {
+    const plan = state.recommendation.byZones[k - 1];
+    if (!plan) return;
+    state.file.design = planToDesign(plan);
+    state.zoneSel = 0;
+    renderInputs();
+    renderRecNote(plan);
+    renderTradeoff();
+    await evaluate();
+    startRun({ replay: false });
+    return;
+  }
+  await recommend({ restart: false, apply: false });
+  if (state.recommendation) await setZoneCount(k);
 }
 
 function renderPresetSelect() {
@@ -172,7 +319,10 @@ async function evaluate() {
     if (seq !== evalSeq) return;
     state.evaluation = cand;
     renderCheck();
+    renderZones();
     renderCarPlaceholders();
+    renderDeclarations();
+    renderComplianceSummary();
   } catch (e) {
     if (seq !== evalSeq) return;
     state.evaluation = null;
@@ -193,13 +343,25 @@ function setMeter(id, value, target, lowerIsBetter, pass) {
 }
 
 function renderCheck() {
-  const c = state.evaluation;
-  if (!c) return;
+  const plan = state.evaluation;
+  if (!plan) return;
   const crit = state.file.criteria;
   const v = $("verdict");
-  v.className = `pill ${c.pass ? "st-pass" : "st-fail"}`;
-  v.innerHTML = c.pass ? `${icon("check")}Meets targets` : `${icon("x")}Misses targets`;
-  $("designLine").textContent = describeDesign({ cars: c.cars, ratedLoadKg: c.ratedLoadKg, speed: c.speed }, c.persons);
+  v.className = `pill ${plan.pass ? "st-pass" : "st-fail"}`;
+  v.innerHTML = plan.pass ? `${icon("check")}Meets targets` : `${icon("x")}Misses targets`;
+  const many = plan.zones.length > 1;
+  const sel = many ? Math.min(state.zoneSel, plan.zones.length - 1) : 0;
+  const c = plan.zones[sel];
+  $("designLine").textContent = describePlan(plan);
+
+  // Zoned: one row per zone (click to show its numbers below).
+  $("zoneCheck").hidden = $("meterZone").hidden = !many;
+  if (many) {
+    $("zoneCheckBody").innerHTML = plan.zones.map((z, i) => `<tr class="pick${i === sel ? " current" : ""}" data-zone="${i}" title="Show this zone">
+      <td>${esc(z.name)}</td><td>${Math.max(2, z.lowestServed || 2)}–${z.floors}</td>
+      <td>${z.interval.toFixed(1)} s</td><td>${z.hc5Percent.toFixed(1)}%</td><td>${passIcon(z.pass)}</td></tr>`).join("");
+    $("meterZone").textContent = `${c.name}: ${describeDesign(c, c.persons)}, ${c.population.toLocaleString()} people`;
+  }
 
   const intervalOK = c.interval <= crit.maxInterval;
   $("mInterval").innerHTML = secs(c.interval);
@@ -216,11 +378,11 @@ function renderCheck() {
   $("tRTT").innerHTML = secs(c.rtt);
 
   const fixes = $("fixes");
-  const items = (c.failures || []).map((f, i) => {
-    const fix = (c.fixes || [])[i];
+  const items = (plan.failures || []).map((f, i) => {
+    const fix = (plan.fixes || [])[i];
     return `<li>${icon("alert")}<span>${esc(cap(f))}${fix ? `: ${esc(fix)}.` : "."}</span></li>`;
   });
-  for (const extra of (c.fixes || []).slice((c.failures || []).length)) {
+  for (const extra of (plan.fixes || []).slice((plan.failures || []).length)) {
     items.push(`<li>${icon("alert")}<span>${esc(cap(extra))}.</span></li>`);
   }
   fixes.innerHTML = items.join("");
@@ -230,21 +392,28 @@ function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 
 // --------------------------------------------------------------- recommend
 
-async function recommend({ restart = true } = {}) {
+// recommend asks for the recommended design and, unless apply is false,
+// fills it in: one group when that meets the targets, otherwise the fewest
+// zones that do.
+async function recommend({ restart = true, apply = true } = {}) {
   const btn = $("recommendBtn");
   btn.disabled = true;
   try {
+    const key = recKey();
     const rec = await api("/api/recommend", state.file);
     state.recommendation = rec;
-    const d = rec.design;
-    state.file.design = { cars: d.cars, ratedLoadKg: d.ratedLoadKg, speed: d.speed };
+    state.recKey = key;
+    if (apply) {
+      state.file.design = planToDesign(rec.design);
+      state.zoneSel = 0;
+      renderRecNote(rec.design);
+    }
     renderInputs();
-    $("recNote").innerHTML = rec.pass
-      ? `${icon("check")} <b>${esc(describeDesign(state.file.design, d.persons))}</b> is the smallest group that meets both targets.`
-      : `<b>No single group of up to 8 cars meets the targets.</b> Filled in the closest design. Consider splitting the building into zones (separate low-rise and high-rise groups).`;
     renderTradeoff();
-    await evaluate();
-    if (restart) startRun({ replay: false });
+    if (apply) {
+      await evaluate();
+      if (restart) startRun({ replay: false });
+    }
   } catch (e) {
     toast(e.message);
   } finally {
@@ -252,20 +421,58 @@ async function recommend({ restart = true } = {}) {
   }
 }
 
+// renderRecNote explains the plan just filled in from the recommendation.
+function renderRecNote(plan) {
+  const rec = state.recommendation;
+  if (!rec) return;
+  const code = codeInfo()?.short || "the code";
+  const access = ` Only car sizes that meet ${esc(code)} accessibility minimums are considered.`;
+  const best = rec.pass && rec.design.zones.length === plan.zones.length;
+  let html;
+  const k = plan.zones.length;
+  if (!plan.pass && rec.pass) {
+    const need = rec.design.zones.length;
+    html = `<b>${esc(describePlan(plan))}</b> is the closest ${k === 1 ? "single group" : `${k}-zone plan`}, and it misses the targets. ${need === 1 ? "One group" : `${need} zones`} can meet them.`;
+  } else if (!plan.pass) {
+    html = `<b>No plan of up to 4 zones meets the targets.</b> Filled in the closest. Very tall buildings use sky lobbies, which this tool does not model; or revisit the population or targets.`;
+  } else if (plan.zones.length === 1) {
+    html = `${icon("check")} <b>${esc(describePlan(plan))}</b> is the smallest group that meets both targets.${access}`;
+  } else if (best) {
+    html = `${icon("check")} <b>${esc(describePlan(plan))}</b>: one group of up to 8 cars can't serve this building, so it is split into zones, each a group serving the lobby and its own floors. This is the plan with the fewest cars.${access}`;
+  } else {
+    const more = plan.cars - rec.design.cars;
+    const than = rec.design.zones.length === 1 ? "one group" : `${rec.design.zones.length} zones`;
+    html = `${icon("check")} <b>${esc(describePlan(plan))}</b> is the best ${k === 1 ? "single group" : `${k}-zone plan`}`
+      + (more > 0 ? `; it needs ${more} more car${more === 1 ? "" : "s"} than ${than} (${rec.design.cars}).` : ".") + access;
+  }
+  $("recNote").innerHTML = html;
+}
+
 function renderTradeoff() {
   const rec = state.recommendation;
   const box = $("tradeoff");
   if (!rec) { box.hidden = true; return; }
   box.hidden = false;
+  const n = zoneCount();
+  const zoning = rec.byZones.length > 1;
+  $("zoningTable").hidden = !zoning;
+  $("carCountTable").hidden = n > 1;
+  $("tradeoffTitle").textContent = zoning ? "Compare zoning and car counts" : "Compare car counts";
+  if (n > 1) $("tradeoffTitle").textContent = "Compare zoning";
+  $("zoningBody").innerHTML = rec.byZones.map((p, i) => {
+    const splits = p.zones.map((z) => `${Math.max(2, z.lowestServed || 2)}–${z.floors}`).join(", ");
+    return `<tr class="pick${i + 1 === n ? " current" : ""}" data-zones="${i + 1}" title="Use this plan">
+      <td>${i === 0 ? "One group" : i + 1}</td><td>${p.cars}</td><td>${splits}</td><td>${passIcon(p.pass)}</td></tr>`;
+  }).join("");
   const cur = state.file.design;
   $("tradeoffBody").innerHTML = rec.perCarCount.map((c, i) => {
-    const current = c.cars === cur.cars && c.ratedLoadKg === cur.ratedLoadKg && c.speed === cur.speed;
+    const current = n === 1 && c.cars === cur.cars && c.ratedLoadKg === cur.ratedLoadKg && c.speed === cur.speed;
     const status = c.pass ? `<span class="pill st-pass" title="Meets targets">${icon("check")}</span>` : `<span class="pill st-fail" title="Misses targets">${icon("x")}</span>`;
     return `<tr class="pick${current ? " current" : ""}" data-i="${i}" title="Use this design">
       <td>${c.cars}</td><td>${U.toDisplay("mass", c.ratedLoadKg).toLocaleString()}</td><td>${U.toDisplay("speed", c.speed)}</td>
       <td>${c.interval.toFixed(1)} s</td><td>${c.hc5Percent.toFixed(1)}%</td><td>${status}</td></tr>`;
   }).join("");
-  box.querySelector("thead").innerHTML = `<tr><th>Cars</th><th>${U.label("mass")}</th><th>${U.label("speed")}</th><th>Interval</th><th>HC5</th><th></th></tr>`;
+  $("carCountTable").querySelector("thead").innerHTML = `<tr><th>Cars</th><th>${U.label("mass")}</th><th>${U.label("speed")}</th><th>Interval</th><th>HC5</th><th></th></tr>`;
 }
 
 // ------------------------------------------------- code and fire strategy
@@ -312,20 +519,9 @@ function renderCompliance() {
   }
   for (const b of seg.children) b.setAttribute("aria-pressed", String(b.dataset.code === c.code));
 
-  const info = codeInfo();
-  for (const d of info.declarable) HELP[`decl:${d.name}`] = [d.short, `${cap(d.label)}.${d.unit ? ` In ${d.unit}.` : ""}`];
-  $("declList").innerHTML = info.declarable.map((d) => {
-    const v = c.declared[d.name];
-    const help = `<button class="help" data-help="decl:${esc(d.name)}"></button>`;
-    if (!d.yesNo) {
-      const val = v === undefined ? "" : v;
-      return `<div class="decl-row" id="decl-${esc(d.name)}"><span class="decl-label">${esc(d.short)} ${help}</span>
-        <div class="input num"><input type="number" min="1" max="600" step="1" inputmode="decimal" data-decl-num="${esc(d.name)}" value="${val}" placeholder="not set" aria-label="${esc(d.short)}"><span class="unit">${esc(d.unit)}</span></div></div>`;
-    }
-    const opt = (val, text, label) => `<button type="button" data-v="${val}" aria-pressed="${String(v === undefined ? val === "" : String(v) === val)}" aria-label="${label}">${text}</button>`;
-    return `<div class="decl-row" id="decl-${esc(d.name)}"><span class="decl-label">${esc(d.short)} ${help}</span>
-      <div class="seg tri" role="group" aria-label="${esc(d.short)}" data-decl="${esc(d.name)}">${opt("", "–", "Not declared")}${opt("1", "Yes", "Yes")}${opt("0", "No", "No")}</div></div>`;
-  }).join("");
+  $("declList").dataset.key = ""; // answers may have changed (load)
+  renderDeclarations();
+  $("carSizeZones").hidden = !zoned();
 
   const sys = U.getSystem();
   for (const fd of OPT_FIELDS) {
@@ -343,6 +539,46 @@ function renderCompliance() {
   renderComplianceSummary();
 }
 
+// relevantDeclarations splits the code's questions into those that matter
+// for this building (from the server's evaluation) and the rest, e.g. the
+// extra exit stair below 128 m, or express hoistways for a single group.
+function relevantDeclarations() {
+  const info = codeInfo();
+  const rel = state.evaluation?.relevant;
+  if (!rel) return [info.declarable, []];
+  const set = new Set(rel);
+  return [info.declarable.filter((d) => set.has(d.name)), info.declarable.filter((d) => !set.has(d.name))];
+}
+
+// renderDeclarations redraws the questions when the code or the set of
+// relevant ones changes (not on every evaluation, so focus isn't lost).
+function renderDeclarations() {
+  const info = codeInfo();
+  const [main, more] = relevantDeclarations();
+  const key = JSON.stringify([info.id, main.map((d) => d.name)]);
+  if ($("declList").dataset.key === key) return;
+  $("declList").dataset.key = key;
+  for (const d of info.declarable) HELP[`decl:${d.name}`] = [d.short, `${cap(d.label)}.${d.unit ? ` In ${d.unit}.` : ""}`];
+  $("declList").innerHTML = main.map(declRow).join("");
+  $("declListMore").innerHTML = more.map(declRow).join("");
+  $("declMore").hidden = !more.length;
+  $("declMoreTitle").textContent = `Not needed for this building (${more.length})`;
+}
+
+// declRow is one question: yes / no / not declared, or a number.
+function declRow(d) {
+  const v = comp().declared[d.name];
+  const help = `<button class="help" data-help="decl:${esc(d.name)}"></button>`;
+  if (!d.yesNo) {
+    const val = v === undefined ? "" : v;
+    return `<div class="decl-row" id="decl-${esc(d.name)}"><span class="decl-label">${esc(d.short)} ${help}</span>
+      <div class="input num"><input type="number" min="1" max="600" step="1" inputmode="decimal" data-decl-num="${esc(d.name)}" value="${val}" placeholder="not set" aria-label="${esc(d.short)}"><span class="unit">${esc(d.unit)}</span></div></div>`;
+  }
+  const opt = (val, text, label) => `<button type="button" data-v="${val}" aria-pressed="${String(v === undefined ? val === "" : String(v) === val)}" aria-label="${label}">${text}</button>`;
+  return `<div class="decl-row" id="decl-${esc(d.name)}"><span class="decl-label">${esc(d.short)} ${help}</span>
+    <div class="seg tri" role="group" aria-label="${esc(d.short)}" data-decl="${esc(d.name)}">${opt("", "–", "Not declared")}${opt("1", "Yes", "Yes")}${opt("0", "No", "No")}</div></div>`;
+}
+
 // renderCarPlaceholders shows the typical car the checklist assumes for
 // blank size fields (from the server's evaluation).
 function renderCarPlaceholders() {
@@ -355,9 +591,9 @@ function renderCarPlaceholders() {
 function renderComplianceSummary() {
   if (!state.catalog) return;
   const c = comp();
-  const info = codeInfo();
-  const total = info.declarable.length;
-  const answered = info.declarable.filter((d) => c.declared[d.name] !== undefined).length;
+  const [main] = relevantDeclarations();
+  const total = main.length;
+  const answered = main.filter((d) => c.declared[d.name] !== undefined).length;
   const pill = $("declCount");
   pill.className = `pill ${answered === total ? "st-pass" : "st-input"}`;
   setText(pill, `${answered}/${total} declared`);
@@ -408,6 +644,7 @@ function openDeclaration(name) {
   const row = $(`decl-${name}`);
   if (!row) return;
   $("declBox").open = true;
+  if (row.closest("#declMore")) $("declMore").open = true;
   row.scrollIntoView({ block: "center", behavior: "smooth" });
   row.classList.remove("flash");
   void row.offsetWidth; // restart the animation
@@ -422,8 +659,9 @@ function wireCompliance() {
     comp().code = b.dataset.code;
     renderCompliance();
     onComplianceChanged();
+    evaluate(); // which questions apply depends on the code
   });
-  $("declList").addEventListener("click", (e) => {
+  $("declBox").addEventListener("click", (e) => {
     const b = e.target.closest(".seg[data-decl] button");
     if (!b) return;
     const name = b.parentElement.dataset.decl;
@@ -432,7 +670,7 @@ function wireCompliance() {
     for (const x of b.parentElement.children) x.setAttribute("aria-pressed", String(x === b));
     onComplianceChanged();
   });
-  $("declList").addEventListener("input", (e) => {
+  $("declBox").addEventListener("input", (e) => {
     const el = e.target.closest("input[data-decl-num]");
     if (!el) return;
     const name = el.dataset.declNum;
@@ -534,17 +772,33 @@ function onStarted(m) {
   closeMenu();
   const chips = $("carChips");
   chips.innerHTML = "";
-  for (let i = 0; i < m.cars; i++) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "car-chip";
-    b.dataset.car = i;
-    b.innerHTML = `<span class="dot"></span>Car ${i + 1}<span class="meta"></span>`;
-    b.addEventListener("click", () => {
-      const r = b.getBoundingClientRect();
-      openMenu(i, r.left, r.bottom + 6);
-    });
-    chips.appendChild(b);
+  chips.classList.toggle("compact", m.cars > 10); // many cars: short chips, so the shafts keep their room
+  let i = 0;
+  for (const z of m.zones) {
+    let row = chips;
+    if (z.name) { // a zone's cars on their own row, after its name
+      row = document.createElement("div");
+      row.className = "zone-group";
+      const label = document.createElement("span");
+      label.className = "zone-label";
+      label.textContent = `${z.name} · ${z.lowest}–${z.top}`;
+      row.appendChild(label);
+      chips.appendChild(row);
+    }
+    for (let k = 0; k < z.cars; k++, i++) {
+      const car = i;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "car-chip";
+      b.dataset.car = car;
+      b.innerHTML = `<span class="dot"></span>${esc(m.cars > 10 ? carLabel(car).replace("Car ", "") : carLabel(car))}<span class="meta"></span>`;
+      b.setAttribute("aria-label", carLabel(car));
+      b.addEventListener("click", () => {
+        const r = b.getBoundingClientRect();
+        openMenu(car, r.left, r.bottom + 6);
+      });
+      row.appendChild(b);
+    }
   }
   $("demandBox").hidden = m.mode !== "upPeak";
   $("dispatchSeg").hidden = $("dispatchHelp").hidden = m.mode !== "evacuation";
@@ -592,15 +846,19 @@ function onFrame(fr) {
   if (play.getAttribute("aria-label") !== playLabel) play.setAttribute("aria-label", playLabel);
 
   // Car chips.
-  const capacity = state.started ? state.started.capacity : 0;
   for (const c of fr.cars) {
+    const capacity = state.started?.zones[c.zone]?.capacity || 0;
     const chip = document.querySelector(`.car-chip[data-car="${c.id}"]`);
     if (!chip) continue;
     const cls = `car-chip${c.stuck ? " stuck" : c.armed ? " armed" : c.recalled ? " recalled" : c.outOfService ? " oos" : ""}`;
     if (chip.className !== cls) chip.className = cls;
     const status = c.stuck ? "Stuck" : c.recalled ? "Recalled" : c.outOfService ? "Out of service"
       : c.direction > 0 ? `▲ ${c.target || ""}` : c.direction < 0 ? `▼ ${c.target || ""}` : `Floor ${c.floor}`;
-    const text = `${status} · ${c.load}/${capacity}${c.armed && !c.stuck ? " · fault armed" : ""}`;
+    const compact = fr.cars.length > 10;
+    // Compact chips keep the state short; the dot's colour shows recall.
+    const status2 = c.stuck ? "stuck" : c.outOfService && !c.recalled ? "off"
+      : c.direction > 0 ? `▲ ${c.target || ""}` : c.direction < 0 ? `▼ ${c.target || ""}` : `${c.floor === 1 ? "L" : c.floor}`;
+    const text = compact ? `${status2} · ${c.load}` : `${status} · ${c.load}/${capacity}${c.armed && !c.stuck ? " · fault armed" : ""}`;
     const meta = chip.querySelector(".meta");
     if (meta.textContent !== text) meta.textContent = text;
   }
@@ -683,7 +941,8 @@ function renderMenu() {
   const m = $("carMenu");
   if (m.dataset.key === key) return;
   m.dataset.key = key;
-  m.innerHTML = `<h4>Car ${i + 1}</h4>` + items.map(([kind, ic, title, desc]) =>
+  const z = carZone(i);
+  m.innerHTML = `<h4>${esc(carLabel(i))}${z?.name ? ` <small>${esc(z.name)} zone</small>` : ""}</h4>` + items.map(([kind, ic, title, desc]) =>
     `<button type="button" role="menuitem" data-kind="${kind}">${icon(ic)}<span><b>${title}</b><small>${desc}</small></span></button>`).join("");
 }
 
@@ -755,13 +1014,17 @@ function renderSafety() {
   const crit = a.criteria;
 
   const one = s.oneCarOut;
+  const oneLine = (o) => o.requirement
+    ? `with ${o.carsInService} car${o.carsInService === 1 ? "" : "s"} left, interval ${o.requirement.interval.mean.toFixed(1)} s (target ${crit.maxInterval} s); carries ${Math.round(o.deliveredPercent)}% of the target demand`
+    : (o.failures || [])[0] || "no car remains in service";
   let oneText;
-  if (one.requirement) {
-    oneText = `With ${one.carsInService} car${one.carsInService === 1 ? "" : "s"} left, interval ${one.requirement.interval.mean.toFixed(1)} s (target ${crit.maxInterval} s); carries ${Math.round(one.deliveredPercent)}% of the target demand.`;
+  if (s.zones?.length) {
+    oneText = s.zones.map((z) => `${z.name}: ${oneLine(z.oneCarOut)}.`).join(" ");
   } else {
-    oneText = cap((one.failures || [])[0] || "No car remains in service.") + ".";
+    oneText = cap(oneLine(one)) + ".";
   }
-  if (!one.pass) oneText += " Add a car, or agree with the owner that service degrades during maintenance.";
+  const onePass = s.zones?.length ? s.zones.every((z) => z.oneCarOut.pass) : one.pass;
+  if (!onePass) oneText += " Add a car, or agree with the owner that service degrades during maintenance.";
 
   const fr = s.fireRecall;
   const frText = fr.complete
@@ -774,6 +1037,7 @@ function renderSafety() {
     ? `${ev.people.toLocaleString()} people with all ${ev.cars} cars, upper floors first: top floor out in ${mins(ev.topFloor)}, half out in ${mins(ev.minutes50)}, everyone in ${mins(ev.minutes100)}. Longest wait ${mins(ev.maxWait / 60)}.`
       + (col.complete ? ` Collective control for comparison: top floor out in ${mins(col.topFloor)}, everyone in ${mins(col.minutes100)}.` : "")
       + (s.firefighterCars > 0 ? firefighterText(s) : "")
+      + (s.zones?.length ? ` By zone, everyone out in: ${s.zones.map((z) => `${z.name.toLowerCase()} ${mins(z.evacuation.minutes100)}`).join(", ")}.` : "")
     : `Not finished within ${mins(ev.minutes100)}.`;
 
   const cl = a.checklist;
@@ -782,8 +1046,13 @@ function renderSafety() {
   const sm = cl.summary;
 
   const sim = a.simulation;
-  const rq = sim.requirement;
-  const simText = `At the target demand (${Math.round(rq.arrivalsPer5m)} people per 5 min): interval ${rq.interval.mean.toFixed(1)} s (target ${crit.maxInterval} s), carries ${Math.round(rq.hc5.mean)} per 5 min, average wait ${rq.avgWait.mean.toFixed(0)} s.`
+  const simLine = (z) => {
+    const rq = z.requirement;
+    return `interval ${rq.interval.mean.toFixed(1)} s, carries ${Math.round(rq.hc5.mean)} of ${Math.round(rq.arrivalsPer5m)} people per 5 min, average wait ${rq.avgWait.mean.toFixed(0)} s`;
+  };
+  const simText = (sim.zones.length > 1
+    ? `At the target demand (interval target ${crit.maxInterval} s): ` + sim.zones.map((z) => `${z.name}, ${simLine(z)}${z.pass ? "" : " (misses)"}.`).join(" ")
+    : `At the target demand (${Math.round(sim.zones[0].requirement.arrivalsPer5m)} people per 5 min): ${simLine(sim.zones[0])}; target interval ${crit.maxInterval} s.`)
     + (sim.pass ? "" : " The formula is optimistic for this design: add a car, or use larger or faster cars.");
 
   out.innerHTML = `
@@ -792,7 +1061,7 @@ function renderSafety() {
     <div class="scenario"><div class="body">
       <div class="title"><span>Morning rush ${hb("simCheck")}</span>${statusPill(sim.pass ? "pass" : "fail")}</div><p>${esc(simText)}</p></div></div>
     <div class="scenario"><div class="body">
-      <div class="title"><span>One car out of service ${hb("oneCarOut")}</span>${statusPill(one.pass ? "pass" : "warn")}</div><p>${esc(oneText)}</p></div></div>
+      <div class="title"><span>One car out of service ${hb("oneCarOut")}</span>${statusPill(onePass ? "pass" : "warn")}</div><p>${esc(oneText)}</p></div></div>
     <div class="scenario"><div class="body">
       <div class="title"><span>Fire recall (Phase I) ${hb("recallScenario")}</span><span class="pill ${fr.complete ? "st-info" : "st-fail"}">${icon(fr.complete ? "fire" : "x")}${fr.complete ? "Measured" : "Fail"}</span></div><p>${esc(frText)}</p></div></div>
     <div class="scenario"><div class="body">
@@ -929,6 +1198,7 @@ async function load(file) {
   state.file = { ...base, ...f, run: { ...base.run, ...(f.run || {}) }, compliance: { ...base.compliance, ...(f.compliance || {}) } };
   state.assessment = null;
   state.recommendation = null;
+  state.zoneSel = 0;
   renderSafety();
   renderTradeoff();
   renderInputs();
@@ -975,12 +1245,9 @@ function setUnits(sys) {
   renderCheck();
   renderTradeoff();
   renderCompliance();
-  if (state.recommendation) {
-    const d = state.recommendation.design;
-    if ($("recNote").querySelector("b") && state.recommendation.pass) {
-      $("recNote").innerHTML = `${icon("check")} <b>${esc(describeDesign({ cars: d.cars, ratedLoadKg: d.ratedLoadKg, speed: d.speed }, d.persons))}</b> is the smallest group that meets both targets.`;
-    }
-  }
+  if (state.recommendation && state.evaluation && $("recNote").querySelector("b")) renderRecNote(state.evaluation);
+  renderCheck();
+  if (state.assessment) renderSafety();
 }
 
 function setMode(mode) {
@@ -1012,6 +1279,7 @@ function wire() {
     state.file.building = { floors: p.floors, floorHeight: p.floorHeight, population: p.population };
     state.file.criteria = { ...p.criteria };
     if (!state.file.name || prevPreset) state.file.name = p.name;
+    state.zoneSel = 0;
     renderInputs();
     recommend();
   });
@@ -1020,10 +1288,38 @@ function wire() {
     const row = e.target.closest("tr[data-i]");
     if (!row) return;
     const c = state.recommendation.perCarCount[+row.dataset.i];
+    const wasZoned = zoned();
     state.file.design = { cars: c.cars, ratedLoadKg: c.ratedLoadKg, speed: c.speed };
     renderInputs();
-    onDesignChanged();
+    renderTradeoff();
+    if (wasZoned) { evaluate(); startRun({ replay: false }); } else onDesignChanged();
   });
+  $("zoningBody").addEventListener("click", (e) => {
+    const row = e.target.closest("tr[data-zones]");
+    if (row) setZoneCount(+row.dataset.zones);
+  });
+  $("zoneSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-zones]");
+    if (b && !b.disabled && +b.dataset.zones !== zoneCount()) setZoneCount(+b.dataset.zones);
+  });
+  $("zoneList").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-zone]");
+    if (b) selectZone(+b.dataset.zone);
+  });
+  $("zoneCheckBody").addEventListener("click", (e) => {
+    const row = e.target.closest("tr[data-zone]");
+    if (row) selectZone(+row.dataset.zone);
+  });
+  $("zoneTop").addEventListener("input", () => {
+    const el = $("zoneTop");
+    const v = parseInt(el.value, 10);
+    const box = el.closest(".input");
+    if (!zoned() || !isFinite(v) || v < +el.min || v > +el.max) { box.classList.add("invalid"); return; }
+    box.classList.remove("invalid");
+    state.file.design.zones[state.zoneSel].top = v;
+    onDesignChanged(); // the evaluation redraws the zone list
+  });
+  $("zoneTop").addEventListener("blur", () => renderZones());
 
   $("playBtn").addEventListener("click", () => {
     if (state.frame?.finished) startRun({ replay: false });

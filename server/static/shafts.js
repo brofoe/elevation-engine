@@ -6,6 +6,7 @@
 const MIN_FLOOR_PX = 14;
 const MAX_FLOOR_PX = 44;
 const PAD = 14;
+const LABEL_H = 20; // zone names above the shafts, in a zoned building
 
 export class Shafts {
   constructor(canvas, wrap, onPick) {
@@ -21,7 +22,13 @@ export class Shafts {
     this.selected = -1;
     this.dirty = true;
     this.followLobby = true; // keep the lobby in view until the user scrolls
+    this.autoTop = -1; // scroll position this code last set
     wrap.addEventListener("scroll", () => {
+      // Only the user's own scrolling stops following the lobby. The event
+      // for a scroll this code made can arrive after the layout changed
+      // (e.g. the car chips re-wrapped), when it no longer looks like the
+      // bottom; ignore it.
+      if (Math.abs(wrap.scrollTop - this.autoTop) < 2) return;
       this.followLobby = wrap.scrollTop + wrap.clientHeight >= wrap.scrollHeight - 4;
     });
     this.readColors();
@@ -41,7 +48,26 @@ export class Shafts {
       accent: v("--accent"), interior: v("--car-interior"),
       critical: v("--critical"), serious: v("--serious"), seriousSoft: v("--serious-soft"),
     };
+    this.express = this.hatch(this.col.shaft, this.col.ink3);
     this.dirty = true;
+  }
+
+  // hatch is the pattern for an express zone: hoistway with no landings.
+  hatch(bg, line) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 8;
+    const x = c.getContext("2d");
+    x.fillStyle = bg;
+    x.fillRect(0, 0, 8, 8);
+    x.strokeStyle = line;
+    x.globalAlpha = 0.45;
+    x.lineWidth = 1.2;
+    x.beginPath();
+    x.moveTo(-2, 10); x.lineTo(10, -2);
+    x.moveTo(-2, 2); x.lineTo(2, -2);
+    x.moveTo(6, 10); x.lineTo(10, 6);
+    x.stroke();
+    return this.ctx.createPattern(c, "repeat");
   }
 
   setBuilding(info) {
@@ -53,7 +79,9 @@ export class Shafts {
 
   // Tall buildings scroll; show the lobby unless the user scrolled away.
   scrollToLobby() {
-    if (this.followLobby) this.wrap.scrollTop = this.wrap.scrollHeight;
+    if (!this.followLobby) return;
+    this.wrap.scrollTop = this.wrap.scrollHeight;
+    this.autoTop = this.wrap.scrollTop;
   }
 
   push(frame) {
@@ -72,16 +100,45 @@ export class Shafts {
     if (!this.info) return;
     const w = this.wrap.clientWidth;
     const floors = this.info.floors;
-    const avail = Math.max(200, this.wrap.clientHeight - 2 * PAD);
+    const zones = this.info.zones || [{ name: "", cars: this.info.cars, lowest: 2, top: floors }];
+    const top = zones.length > 1 ? LABEL_H : 0;
+    const avail = Math.max(200, this.wrap.clientHeight - 2 * PAD - top);
     const fh = Math.min(MAX_FLOOR_PX, Math.max(MIN_FLOOR_PX, avail / floors));
-    const h = Math.round(floors * fh + 2 * PAD);
+    const h = Math.round(floors * fh + 2 * PAD + top);
     const cars = this.info.cars;
     const labelW = 34;
-    const queueW = Math.min(150, Math.max(78, w * 0.24));
-    const gap = cars > 6 ? 6 : 10;
-    const room = w - labelW - queueW - 2 * PAD - 12;
-    const shaftW = Math.max(22, Math.min(78, (room - gap * (cars - 1)) / cars));
-    this.g = { w, h, fh, labelW, queueW, gap, shaftW, x0: PAD + labelW, qx: PAD + labelW + cars * shaftW + (cars - 1) * gap + 14 };
+    let queueW = Math.min(150, Math.max(78, w * 0.24));
+    let room = w - labelW - queueW - 2 * PAD - 12;
+    let gap = cars > 6 ? 6 : 10;
+    let zoneGap = zones.length > 1 ? Math.max(20, 3 * gap) : gap; // between zones' groups
+    const fit = () => (room - (cars - zones.length) * gap - (zones.length - 1) * zoneGap) / cars;
+    if (fit() < 14) { // narrow screen, many cars: tighten the gaps before the shafts
+      gap = 3;
+      zoneGap = zones.length > 1 ? 10 : gap;
+    }
+    if (fit() < 10) { // still too tight (a zoned tower on a phone): narrower queue and gaps
+      room += queueW - 60;
+      queueW = 60;
+      gap = 2;
+      zoneGap = zones.length > 1 ? 8 : gap;
+    }
+    const shaftW = Math.max(7, Math.min(78, fit()));
+    const inset = shaftW < 14 ? 1 : 3; // car inside its shaft
+    // Shaft positions, grouped by zone.
+    const xs = [], zoneOf = [];
+    let x = PAD + labelW;
+    zones.forEach((z, zi) => {
+      if (zi > 0) x += zoneGap - gap;
+      for (let k = 0; k < z.cars; k++) {
+        xs.push(x);
+        zoneOf.push(zi);
+        x += shaftW + gap;
+      }
+    });
+    this.zones = zones;
+    this.xs = xs;
+    this.zoneOf = zoneOf;
+    this.g = { w, h, fh, labelW, queueW, gap, shaftW, inset, top, x0: PAD + labelW, qx: x - gap + 14 };
     const dpr = window.devicePixelRatio || 1;
     this.canvas.style.height = h + "px";
     this.canvas.width = Math.round(w * dpr);
@@ -96,7 +153,7 @@ export class Shafts {
   }
 
   floorBottom(f) { return this.g.h - PAD - (f - 1) * this.g.fh; }
-  shaftX(i) { return this.g.x0 + i * (this.g.shaftW + this.g.gap); }
+  shaftX(i) { return this.xs[i]; }
 
   click(e) {
     if (!this.info || !this.g) return;
@@ -157,11 +214,37 @@ export class Shafts {
       }
     }
 
-    // Shafts.
+    // Shafts: each rises from the lobby to its zone's top floor; an express
+    // zone (no landings) is hatched.
     for (let i = 0; i < info.cars; i++) {
+      const z = this.zones[this.zoneOf[i]];
+      const yTop = this.floorBottom(z.top) - g.fh - 4;
+      const x = this.shaftX(i);
       ctx.fillStyle = col.shaft;
-      roundRect(ctx, this.shaftX(i), PAD - 4, g.shaftW, g.h - 2 * PAD + 8, 6);
+      roundRect(ctx, x, yTop, g.shaftW, g.h - PAD + 4 - yTop, 6);
       ctx.fill();
+      if (z.lowest > 2) {
+        ctx.fillStyle = this.express;
+        const y0 = this.floorBottom(z.lowest - 1) - g.fh, y1 = this.floorBottom(2);
+        ctx.fillRect(x + g.inset, y0, g.shaftW - 2 * g.inset, y1 - y0);
+      }
+    }
+    // Zone names over their groups.
+    if (this.zones.length > 1) {
+      ctx.font = "600 11px system-ui, -apple-system, Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = col.ink2;
+      let i = 0;
+      for (const z of this.zones) {
+        const x0 = this.shaftX(i), x1 = this.shaftX(i + z.cars - 1) + g.shaftW;
+        const long = `${z.name} ${z.lowest}–${z.top}`;
+        const short = `${z.name.split(" ").map((p) => /^\d/.test(p) ? p : p[0]).join("")} ${z.lowest}–${z.top}`;
+        const text = ctx.measureText(long).width <= x1 - x0 + 8 ? long : short;
+        ctx.fillText(text, (x0 + x1) / 2, PAD - 4 + g.top / 2 - 2);
+        i += z.cars;
+      }
+      ctx.textBaseline = "middle";
     }
 
     // Cars.
@@ -169,8 +252,8 @@ export class Shafts {
     for (let i = 0; i < f.cars.length; i++) {
       const c = f.cars[i];
       const pos = this.carPosition(i, now);
-      const x = this.shaftX(i) + 3;
-      const w = g.shaftW - 6;
+      const x = this.shaftX(i) + g.inset;
+      const w = g.shaftW - 2 * g.inset;
       const y = g.h - PAD - (pos / info.floorHeight) * g.fh - carH - 2;
       const body = c.stuck ? col.critical : c.recalled ? col.serious : c.outOfService ? col.ink3 : col.accent;
 
@@ -179,7 +262,7 @@ export class Shafts {
       ctx.fill();
       // Interior seen through the doors, then the two door panels.
       const ix = x + 3, iy = y + 3, iw = w - 6, ih = carH - 6;
-      if (ih > 2) {
+      if (ih > 2 && iw > 2) {
         ctx.fillStyle = col.interior;
         ctx.fillRect(ix, iy, iw, ih);
         const open = (c.doors || 0) * iw * 0.9;
