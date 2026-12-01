@@ -30,6 +30,15 @@
       "fix": "Plan an enclosed fire service elevator lobby of at least 13.9 m² (2.44 m minimum dimension) beside an exit stair on every floor."
     },
     {
+      "id": "ibc-fsae-water",
+      "topic": "Fire service access elevators",
+      "requirement": "Water from sprinklers outside the fire service elevator lobby is kept out of the fire service access elevator hoistway by an approved method.",
+      "clause": "IBC 2021 §3007.3",
+      "when": [{"fact": "topFloorHeightM", "op": ">", "value": 36.58}],
+      "require": [{"fact": "waterProtection", "op": "==", "value": 1}],
+      "fix": "Provide water protection for the fire service elevator hoistway: sloped lobby floors and drains, or a barrier at the hoistway door, coordinated with the sprinkler design."
+    },
+    {
       "id": "ibc-standby-power",
       "topic": "Standby power",
       "requirement": "In a high-rise (occupied floor more than 75 ft / 22.9 m above fire department access), elevators, including fire service access and occupant evacuation elevators, run on standby power, with emergency power operation per ASME A17.1.",
@@ -64,6 +73,15 @@
       "fix": "Choose a hoistway protection method (enclosed elevator lobbies, additional smoke-tight doors, or pressurization) and show it on the plans."
     },
     {
+      "id": "ibc-cars-per-hoistway",
+      "topic": "Hoistway and lobbies",
+      "requirement": "Where four or more elevator cars serve the same floors, they are in at least two separate hoistway enclosures, with no more than four cars in any one.",
+      "clause": "IBC 2021 §3002.2",
+      "when": [{"fact": "cars", "op": ">=", "value": 4}],
+      "require": [{"fact": "carsPerHoistway", "op": "<=", "valueFact": "carsPerHoistwayAllowed"}],
+      "fix": "Split the group into at least two rated hoistway enclosures of at most four cars each, for example two banks facing each other across the lobby."
+    },
+    {
       "id": "ibc-oee-or-stair",
       "topic": "Occupant evacuation",
       "requirement": "A building more than 420 ft (128 m) tall needs an additional exit stairway or occupant evacuation elevators.",
@@ -81,6 +99,14 @@
       "when": [{"fact": "floors", "op": ">=", "value": 4}],
       "require": [{"fact": "stretcherLongSideMm", "op": ">=", "value": 2134}, {"fact": "stretcherShortSideMm", "op": ">=", "value": 610}],
       "fix": "Provide at least one car with an interior long side of 2,134 mm (84 in) or more, e.g. a 1,600 kg deep car about 1,400 × 2,400 mm: enter the group's car size, or a separate fire service car of that size."
+    },
+    {
+      "id": "a17-car-area",
+      "topic": "Car size and load",
+      "requirement": "The car's floor area is no more than the code allows for its rated load, so a car full of people cannot be overloaded (A17.1 Table 2.16.1.1).",
+      "clause": "ASME A17.1-2019 §2.16.1",
+      "require": [{"fact": "carAreaM2", "op": "<=", "valueFact": "carAreaMaxM2"}, {"fact": "fireCarAreaM2", "op": "<=", "valueFact": "fireCarAreaMaxM2"}],
+      "fix": "Raise the rated load to suit the car's floor area, or make the car smaller. Each car must have at least the rated load its floor area implies."
     },
     {
       "id": "a117-car-size",

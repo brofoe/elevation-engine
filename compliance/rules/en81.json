@@ -48,6 +48,15 @@
       "fix": "Provide a secondary (standby) supply to the firefighters lift with fire-protected cabling."
     },
     {
+      "id": "en81-72-water",
+      "topic": "Firefighters lift",
+      "requirement": "Electrical equipment in the firefighting shaft and car is protected from firefighting water, and water in the pit is drained or kept below the equipment.",
+      "clause": "EN 81-72:2020 (protection against water)",
+      "when": [{"fact": "topFloorHeightM", "op": ">", "value": 18}],
+      "require": [{"fact": "waterProtection", "op": "==", "value": 1}],
+      "fix": "Specify water protection for the firefighters lift: protected equipment in the shaft and car, and pit drainage or a pit pump."
+    },
+    {
       "id": "en81-73-recall",
       "topic": "Fire recall and firefighter operation",
       "requirement": "On a fire alarm signal every lift returns to the designated recall level and stays there with doors open; the firefighters lift then runs under firefighter control.",
@@ -70,6 +79,14 @@
       "clause": "EN 81-58:2018; national regulation",
       "require": [{"fact": "landingDoorsFireRated", "op": "==", "value": 1}],
       "fix": "Specify landing doors tested to EN 81-58 with the integrity rating the fire strategy requires."
+    },
+    {
+      "id": "en81-20-car-area",
+      "topic": "Car size and load",
+      "requirement": "The car's available floor area is no more than EN 81-20 Table 6 allows for its rated load, so a car full of people cannot be overloaded.",
+      "clause": "EN 81-20:2020 §5.4.2.1 (Table 6)",
+      "require": [{"fact": "carAreaM2", "op": "<=", "valueFact": "carAreaMaxM2"}, {"fact": "fireCarAreaM2", "op": "<=", "valueFact": "fireCarAreaMaxM2"}],
+      "fix": "Raise the rated load to suit the car's floor area, or make the car smaller. Each car must have at least the rated load its floor area implies."
     },
     {
       "id": "en81-70-car-size",

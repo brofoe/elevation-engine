@@ -1,8 +1,8 @@
 {
   "status": "not-ready",
-  "headline": "Not ready: 6 problems to fix and 3 questions to answer.",
+  "headline": "Not ready: 6 problems to fix and 5 questions to answer.",
   "fails": 6,
-  "open": 3,
+  "open": 5,
   "actions": [
     {
       "kind": "fix",
@@ -48,6 +48,12 @@
     },
     {
       "kind": "answer",
+      "area": "Fire service access elevators",
+      "problem": "Water from sprinklers outside the fire service elevator lobby is kept out of the fire service access elevator hoistway by an approved method.",
+      "do": "Declare: Hoistway water protection."
+    },
+    {
+      "kind": "answer",
       "area": "Fire recall and firefighter operation",
       "problem": "Smoke detectors in each elevator lobby, machine room and hoistway (where required) start Phase I recall automatically.",
       "do": "Declare: Smoke detectors trigger recall."
@@ -57,6 +63,12 @@
       "area": "Hoistway and lobbies",
       "problem": "In a high-rise, elevator hoistway openings are protected against smoke by an enclosed elevator lobby, additional rated doors or hoistway pressurization.",
       "do": "Declare: Hoistway openings protected."
+    },
+    {
+      "kind": "answer",
+      "area": "Hoistway and lobbies",
+      "problem": "Where four or more elevator cars serve the same floors, they are in at least two separate hoistway enclosures, with no more than four cars in any one.",
+      "do": "Declare: Most cars in one hoistway."
     }
   ],
   "basis": [

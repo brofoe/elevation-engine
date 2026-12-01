@@ -13,7 +13,7 @@ SAFETY SCENARIOS (simulated)
     collective control (comparison): top floor out in 17.4 min, 50% in 7.4, 90% in 14.7, everyone in 17.4 min; longest wait 16.6 min
 
 COMPLIANCE CHECKLIST: EN 81-20/50:2020, EN 81-70:2021, EN 81-72:2020, EN 81-73:2020, EN 81-58:2018 (ISO 8100 equivalents) plus national building regulations
-2 fail, 8 need input, 6 pass, 0 not applicable. All clauses UNVERIFIED.
+2 fail, 9 need input, 7 pass, 0 not applicable. All clauses UNVERIFIED.
 
 FAIL  Redundancy: With one car out of service (maintenance or breakdown), the remaining cars still carry the target demand.
       [Design guidance: good practice for high-rise groups (not a code requirement), UNVERIFIED]
@@ -34,6 +34,11 @@ INPUT Standby power: The firefighters lift has a fire-protected secondary power 
       [EN 81-72:2020 (secondary power supply); national regulation, UNVERIFIED]
       Not known yet: standby power serves the elevators.
       Fix: Declare standbyPower (yes or no).
+
+INPUT Firefighters lift: Electrical equipment in the firefighting shaft and car is protected from firefighting water, and water in the pit is drained or kept below the equipment.
+      [EN 81-72:2020 (protection against water), UNVERIFIED]
+      Not known yet: the fire service elevator hoistway is protected from firefighting and sprinkler water (drainage, sealed lobby or protected equipment).
+      Fix: Declare waterProtection (yes or no).
 
 INPUT Fire recall and firefighter operation: On a fire alarm signal every lift returns to the designated recall level and stays there with doors open; the firefighters lift then runs under firefighter control.
       [EN 81-73:2020; EN 81-72:2020, UNVERIFIED]
@@ -78,6 +83,11 @@ pass  Firefighters lift: The firefighters lift doors give at least 800 mm clear 
 pass  Firefighters lift: The firefighters lift reaches the floor furthest from the fire service access level within 60 s of its doors closing.
       [EN 81-72:2020 (60 s travel time), UNVERIFIED]
       Fire service car run from the lobby to the top floor, doors closed to arrival is 23.7 s (at most 60 s).
+
+pass  Car size and load: The car's available floor area is no more than EN 81-20 Table 6 allows for its rated load, so a car full of people cannot be overloaded.
+      [EN 81-20:2020 §5.4.2.1 (Table 6), UNVERIFIED]
+      Car floor area is 2.8 m² (at most 2.9 m²); fire service car floor area is 2.8 m² (at most 2.9 m²).
+      Assumed, not entered: car floor area; fire service car floor area.
 
 pass  Accessibility: Cars are at least Type 2 (1,100 × 1,400 mm, 630 kg), so a wheelchair user and a companion fit.
       [EN 81-70:2021 (car types), UNVERIFIED]

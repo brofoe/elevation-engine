@@ -2,6 +2,7 @@ package compliance
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 
@@ -29,6 +30,8 @@ var Catalog = map[string]FactInfo{
 	"carWidthMm":      {Label: "car interior width", Unit: "mm"},
 	"carDepthMm":      {Label: "car interior depth", Unit: "mm"},
 	"doorWidthMm":     {Label: "car door clear width", Unit: "mm"},
+	"carAreaM2":       {Label: "car floor area", Unit: "m²"},
+	"carAreaMaxM2":    {Label: "largest car floor area allowed for the rated load", Unit: "m²"},
 	"intervalS":       {Label: "up-peak interval", Unit: "s"},
 	"hc5Pct":          {Label: "5-minute handling capacity", Unit: "%"},
 	"targetIntervalS": {Label: "target interval", Unit: "s"},
@@ -43,11 +46,16 @@ var Catalog = map[string]FactInfo{
 	"fireCarShortSideMm": {Label: "fire service car interior short side", Unit: "mm"},
 	"fireCarTravelS":     {Label: "fire service car run from the lobby to the top floor, doors closed to arrival", Unit: "s"},
 	"fireCarCount":       {Label: "number of fire service cars"},
+	"fireCarAreaM2":      {Label: "fire service car floor area", Unit: "m²"},
+	"fireCarAreaMaxM2":   {Label: "largest fire service car floor area allowed for its rated load", Unit: "m²"},
 	"fireCarsRequired":   {Label: "fire service cars required (two, or every elevator if fewer)"},
 
 	// The car with the longest interior (group or separate fire service car).
 	"stretcherLongSideMm":  {Label: "longest car interior, long side", Unit: "mm"},
 	"stretcherShortSideMm": {Label: "longest car interior, short side", Unit: "mm"},
+
+	// Core layout.
+	"carsPerHoistwayAllowed": {Label: "cars allowed in one hoistway (at most four, and at least two hoistways)"},
 
 	// From the safety simulations.
 	"oneCarOutIntervalS":    {Label: "simulated interval with one car out of service", Unit: "s"},
@@ -66,6 +74,8 @@ var Catalog = map[string]FactInfo{
 	"accessibleControls":          {Label: "accessible car controls, hall buttons and signals specified", YesNo: true, Declared: true, Short: "Accessible controls and signals"},
 	"firefightingLobby":           {Label: "firefighters lift is in a firefighting shaft with a protected lobby", YesNo: true, Declared: true, Short: "Firefighting shaft with protected lobby"},
 	"landingDoorsFireRated":       {Label: "landing doors have the required fire resistance", YesNo: true, Declared: true, Short: "Fire-rated landing doors"},
+	"carsPerHoistway":             {Label: "most passenger cars in any one hoistway enclosure", Unit: "cars", Declared: true, Short: "Most cars in one hoistway"},
+	"waterProtection":             {Label: "the fire service elevator hoistway is protected from firefighting and sprinkler water (drainage, sealed lobby or protected equipment)", YesNo: true, Declared: true, Short: "Hoistway water protection"},
 	"stretcherRequired":           {Label: "national rules require a stretcher-size firefighters lift", YesNo: true, Declared: true, Short: "National rules require a stretcher lift"},
 }
 
@@ -161,6 +171,42 @@ func TypicalCarSize(ratedLoadKg int) CarSize {
 	return best
 }
 
+// MaxCarAreaM2 returns the largest car floor area allowed for a passenger
+// car of the rated load, so that a full car cannot be overloaded by
+// people. The limit is what stops an architect drawing a car larger than
+// its rating.
+//
+// EN 81-20:2020 §5.4.2.1 Table 6 (interpolated, plus 0.16 m² per 100 kg
+// above 2,500 kg). ASME A17.1-2019 §2.16.1.1 for cars up to 50 ft² (about
+// 2,270 kg): W = 0.667 A² + 66.7 A (W in lb, A in ft²), which agrees with
+// EN within about 1% at 2,500 and 3,500 lb; larger ASME cars use the EN
+// table because the A17.1 formula for them is not encoded. Source: from
+// memory. Status: UNVERIFIED.
+func MaxCarAreaM2(code string, ratedLoadKg int) float64 {
+	if w := float64(ratedLoadKg) * 2.20462262; code == ASME && w <= 0.667*50*50+66.7*50 {
+		a := (-66.7 + math.Sqrt(66.7*66.7+4*0.667*w)) / (2 * 0.667) // ft²
+		return a * 0.09290304
+	}
+	table := [][2]float64{
+		{100, 0.37}, {180, 0.58}, {225, 0.70}, {300, 0.90}, {375, 1.10}, {400, 1.17},
+		{450, 1.30}, {525, 1.45}, {600, 1.60}, {630, 1.66}, {675, 1.75}, {750, 1.90},
+		{800, 2.00}, {825, 2.05}, {900, 2.20}, {975, 2.35}, {1000, 2.40}, {1050, 2.50},
+		{1125, 2.65}, {1200, 2.80}, {1250, 2.90}, {1275, 2.95}, {1350, 3.10},
+		{1425, 3.25}, {1500, 3.40}, {1600, 3.56}, {2000, 4.20}, {2500, 5.00},
+	}
+	kg := float64(ratedLoadKg)
+	if kg <= table[0][0] {
+		return table[0][1]
+	}
+	for i := 1; i < len(table); i++ {
+		if kg <= table[i][0] {
+			lo, hi := table[i-1], table[i]
+			return lo[1] + (hi[1]-lo[1])*(kg-lo[0])/(hi[0]-lo[0])
+		}
+	}
+	return 5.00 + 0.16*(kg-2500)/100
+}
+
 // Validate checks the project's code and declarations.
 func (p Project) Validate() error {
 	if p.Code != ASME && p.Code != EN {
@@ -204,8 +250,13 @@ func BuildFacts(p Project, r design.Result, c design.Criteria, s study.Safety) F
 	set("carWidthMm", float64(car.WidthMm))
 	set("carDepthMm", float64(car.DepthMm))
 	set("doorWidthMm", float64(car.DoorMm))
+	set("carAreaM2", float64(car.WidthMm*car.DepthMm)/1e6)
+	set("carAreaMaxM2", MaxCarAreaM2(p.Code, r.RatedLoadKg))
 	for _, name := range assumed {
 		f.Assumed[map[string]string{"width": "carWidthMm", "depth": "carDepthMm", "door": "doorWidthMm"}[name]] = true
+		if name == "width" {
+			f.Assumed["carAreaM2"] = true
+		}
 	}
 
 	fireLoad, fireSpeed, fireSize, fireAssumed := r.RatedLoadKg, r.Speed, car, assumed
@@ -220,12 +271,14 @@ func BuildFacts(p Project, r design.Result, c design.Criteria, s study.Safety) F
 	set("fireCarWidthMm", float64(fireSize.WidthMm))
 	set("fireCarDepthMm", float64(fireSize.DepthMm))
 	set("fireCarDoorMm", float64(fireSize.DoorMm))
+	set("fireCarAreaM2", float64(fireSize.WidthMm*fireSize.DepthMm)/1e6)
+	set("fireCarAreaMaxM2", MaxCarAreaM2(p.Code, fireLoad))
 	set("fireCarLongSideMm", float64(max(fireSize.WidthMm, fireSize.DepthMm)))
 	set("fireCarShortSideMm", float64(min(fireSize.WidthMm, fireSize.DepthMm)))
 	for _, name := range fireAssumed {
 		switch name {
 		case "width", "depth":
-			for _, n := range []string{"fireCarWidthMm", "fireCarDepthMm", "fireCarLongSideMm", "fireCarShortSideMm"} {
+			for _, n := range []string{"fireCarWidthMm", "fireCarDepthMm", "fireCarLongSideMm", "fireCarShortSideMm", "fireCarAreaM2"} {
 				f.Assumed[n] = true
 			}
 		case "door":
@@ -252,6 +305,10 @@ func BuildFacts(p Project, r design.Result, c design.Criteria, s study.Safety) F
 	if strAssumed {
 		f.Assumed["stretcherLongSideMm"], f.Assumed["stretcherShortSideMm"] = true, true
 	}
+
+	// IBC §3002.2: four or more cars need at least two hoistways, with at
+	// most four cars in any one.
+	set("carsPerHoistwayAllowed", float64(min(4, max(1, r.Cars-1))))
 
 	rise := float64(r.Floors-1) * r.FloorHeight
 	limits := sim.MotionLimits{MaxSpeed: fireSpeed, MaxAccel: r.MaxAccel, MaxJerk: r.MaxJerk}

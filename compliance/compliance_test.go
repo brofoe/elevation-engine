@@ -1,6 +1,7 @@
 package compliance
 
 import (
+	"math"
 	"testing"
 
 	"elevatorsim/design"
@@ -136,6 +137,14 @@ func TestKeyVerdicts(t *testing.T) {
 		t.Errorf("deep entered group car should satisfy the stretcher rule: %+v", it)
 	}
 
+	// IBC §3002.2: four cars may not share one hoistway; three may.
+	for n, want := range map[float64]Status{4: Fail, 3: Pass} {
+		h := assessed(t, 30, Project{Code: ASME, Declared: map[string]float64{"carsPerHoistway": n}})
+		if it := h["ibc-cars-per-hoistway"]; it.Status != want {
+			t.Errorf("4 cars, %v in one hoistway: %s (%s)", n, it.Status, it.Detail)
+		}
+	}
+
 	low := assessed(t, 8, Project{Code: ASME}) // 24.5 m
 	if it := low["ibc-fsae-load"]; it.Status != NotApplicable {
 		t.Errorf("24.5 m building needs no fire service access elevator: %+v", it)
@@ -147,6 +156,31 @@ func TestKeyVerdicts(t *testing.T) {
 	}
 	if it := en["en81-72-power"]; it.Status != Pass {
 		t.Errorf("declared standby power: %+v", it)
+	}
+}
+
+// TestMaxCarArea: the typical sizes assumed for blank inputs must fit their
+// own load limits under both codes (or every assumed design would fail),
+// an oversized car must fail, and the two codes roughly agree.
+func TestMaxCarArea(t *testing.T) {
+	for _, load := range []int{630, 800, 1000, 1250, 1600} {
+		c := TypicalCarSize(load)
+		area := float64(c.WidthMm*c.DepthMm) / 1e6
+		for _, code := range Codes {
+			if limit := MaxCarAreaM2(code, load); area > limit {
+				t.Errorf("%s: typical %d kg car %.2f m² exceeds its limit %.2f m²", code, load, area, limit)
+			}
+		}
+	}
+	if MaxCarAreaM2(EN, 1000) >= 2.8 {
+		t.Errorf("a 1,000 kg car may not be 2.0 x 1.4 m (2.8 m²) under EN 81-20")
+	}
+	if a, e := MaxCarAreaM2(ASME, 1600), MaxCarAreaM2(EN, 1600); math.Abs(a-e) > 0.03*e {
+		t.Errorf("1,600 kg: ASME %.2f m² vs EN %.2f m² differ by more than 3%%", a, e)
+	}
+	big := assessed(t, 30, Project{Code: EN, Car: CarSize{2600, 1700, 1100}}) // 4.4 m² for 1,250 kg
+	if it := big["en81-20-car-area"]; it.Status != Fail {
+		t.Errorf("oversized car: %+v", it)
 	}
 }
 

@@ -2,9 +2,9 @@ section,item,value,unit,target,status,reference,note
 Project,Name,20-floor office,,,,,
 Project,Code family,"EN 81-20/50:2020, EN 81-70:2021, EN 81-72:2020, EN 81-73:2020, EN 81-58:2018 (ISO 8100 equivalents) plus national building regulations",,,,,
 Project,Units,imperial,,,,,JSON exports are always SI
-Verdict,Status,not-ready,,,not-ready,,Not ready: 4 problems to fix and 4 questions to answer.
+Verdict,Status,not-ready,,,not-ready,,Not ready: 4 problems to fix and 5 questions to answer.
 Verdict,Problems to fix,4,,0,,,
-Verdict,Questions to answer,4,,0,,,
+Verdict,Questions to answer,5,,0,,,
 Building,Floors including the lobby,20,,,,,
 Building,Floor height,11.48,ft,,,,
 Building,Top floor above the lobby,218.2,ft,,,,
@@ -42,9 +42,11 @@ Checklist,"Firefighters lift: The firefighters lift is rated at least 630 kg wit
 Checklist,Firefighters lift: The firefighters lift doors give at least 800 mm clear width.,,,,pass,EN 81-72:2020 (door width) (UNVERIFIED),Fire service car door clear width is 1100 mm (at least 800 mm).
 Checklist,Firefighters lift: The firefighters lift reaches the floor furthest from the fire service access level within 60 s of its doors closing.,,,,pass,EN 81-72:2020 (60 s travel time) (UNVERIFIED),"Fire service car run from the lobby to the top floor, doors closed to arrival is 23.7 s (at most 60 s)."
 Checklist,Standby power: The firefighters lift has a fire-protected secondary power supply.,,,,pass,EN 81-72:2020 (secondary power supply); national regulation (UNVERIFIED),Standby power serves the elevators: yes.
+Checklist,"Firefighters lift: Electrical equipment in the firefighting shaft and car is protected from firefighting water, and water in the pit is drained or kept below the equipment.",,,,needs-input,EN 81-72:2020 (protection against water) (UNVERIFIED),"Not known yet: the fire service elevator hoistway is protected from firefighting and sprinkler water (drainage, sealed lobby or protected equipment)."
 Checklist,Fire recall and firefighter operation: On a fire alarm signal every lift returns to the designated recall level and stays there with doors open; the firefighters lift then runs under firefighter control.,,,,pass,EN 81-73:2020; EN 81-72:2020 (UNVERIFIED),"Phase I recall and Phase II firefighter operation specified on every car, with designated and alternate recall levels: yes."
 Checklist,"Fire recall and firefighter operation: The building's fire detection system sends the recall signal, including the alternate level when the main level is affected.",,,,needs-input,EN 81-73:2020 (interface with the fire detection system) (UNVERIFIED),"Not known yet: smoke detection in elevator lobbies, machine rooms and hoistways initiates recall."
 Checklist,"Hoistway and lobbies: Landing doors have the fire resistance the national regulation requires for the shaft, tested to EN 81-58.",,,,needs-input,EN 81-58:2018; national regulation (UNVERIFIED),Not known yet: landing doors have the required fire resistance.
+Checklist,"Car size and load: The car's available floor area is no more than EN 81-20 Table 6 allows for its rated load, so a car full of people cannot be overloaded.",,,,pass,EN 81-20:2020 §5.4.2.1 (Table 6) (UNVERIFIED),Car floor area is 2.8 m² (at most 2.9 m²); fire service car floor area is 2.8 m² (at most 2.9 m²).
 Checklist,"Accessibility: Cars are at least Type 2 (1,100 × 1,400 mm, 630 kg), so a wheelchair user and a companion fit.",,,,pass,EN 81-70:2021 (car types) (UNVERIFIED),Car interior width is 2000 mm (at least 1100 mm); car interior depth is 1400 mm (at least 1400 mm).
 Checklist,Accessibility: Car and landing doors give at least 800 mm clear width.,,,,pass,EN 81-70:2021 (door width) (UNVERIFIED),Car door clear width is 1100 mm (at least 800 mm).
 Checklist,"Accessibility: Controls, signals and handrails meet EN 81-70: reach heights, tactile markings, audible and visual signals.",,,,fail,EN 81-70:2021 (controls and signals) (UNVERIFIED),"Accessible car controls, hall buttons and signals specified: no. Fix: Specify EN 81-70 compliant fixtures (buttons 900–1,200 mm high, tactile markings, voice and visual announcements)."
@@ -58,9 +60,10 @@ Actions,2. Accessibility,,,,fix,,"Accessible car controls, hall buttons and sign
 Actions,3. Redundancy,,,,fix,,"Share of the target demand carried with one car out of service is 84.1 %; needs at least 98 %. Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours."
 Actions,4. Redundancy,,,,fix,,Simulated interval with one car out of service is 33.7 s; needs at most 30 s. Add a car or increase speed if waits with one car out are not acceptable to the owner.
 Actions,5. Firefighters lift,,,,answer,,A building with a floor more than 18 m above the fire service access level needs a firefighters lift in a firefighting shaft with a protected lobby. The height trigger is set by national regulation; 18 m is the UK value. Declare: Firefighting shaft with protected lobby.
-Actions,6. Fire recall and firefighter operation,,,,answer,,"The building's fire detection system sends the recall signal, including the alternate level when the main level is affected. Declare: Smoke detectors trigger recall."
-Actions,7. Hoistway and lobbies,,,,answer,,"Landing doors have the fire resistance the national regulation requires for the shaft, tested to EN 81-58. Declare: Fire-rated landing doors."
-Actions,8. Stretcher car,,,,answer,,"Where national rules require stretcher or evacuation use, the firefighters lift is at least 1,000 kg with a 1,100 × 2,100 mm car. Declare: National rules require a stretcher lift."
+Actions,6. Firefighters lift,,,,answer,,"Electrical equipment in the firefighting shaft and car is protected from firefighting water, and water in the pit is drained or kept below the equipment. Declare: Hoistway water protection."
+Actions,7. Fire recall and firefighter operation,,,,answer,,"The building's fire detection system sends the recall signal, including the alternate level when the main level is affected. Declare: Smoke detectors trigger recall."
+Actions,8. Hoistway and lobbies,,,,answer,,"Landing doors have the fire resistance the national regulation requires for the shaft, tested to EN 81-58. Declare: Fire-rated landing doors."
+Actions,9. Stretcher car,,,,answer,,"Where national rules require stretcher or evacuation use, the firefighters lift is at least 1,000 kg with a 1,100 × 2,100 mm car. Declare: National rules require a stretcher lift."
 Notes,"Up-peak traffic only (morning rush, everyone arriving at the lobby); collective control dispatch.",,,,,,
 Notes,"Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.",,,,,,
 Notes,"Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.",,,,,,

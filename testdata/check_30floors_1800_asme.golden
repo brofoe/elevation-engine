@@ -13,7 +13,7 @@ SAFETY SCENARIOS (simulated)
     collective control (comparison): top floor out in 18.2 min, 50% in 7.9, 90% in 14.9, everyone in 18.2 min; longest wait 17.3 min
 
 COMPLIANCE CHECKLIST: ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction)
-5 fail, 3 need input, 7 pass, 1 not applicable. All clauses UNVERIFIED.
+5 fail, 5 need input, 8 pass, 1 not applicable. All clauses UNVERIFIED.
 
 FAIL  Fire service access elevators: Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, at least two elevators (or every elevator, if fewer) are fire service access elevators.
       [IBC 2021 §3007.1, UNVERIFIED]
@@ -45,10 +45,20 @@ INPUT Fire service access elevators: Each fire service access elevator opens int
       Not known yet: enclosed fire service elevator lobby next to an exit stair on every floor.
       Fix: Declare fireServiceLobby (yes or no).
 
+INPUT Fire service access elevators: Water from sprinklers outside the fire service elevator lobby is kept out of the fire service access elevator hoistway by an approved method.
+      [IBC 2021 §3007.3, UNVERIFIED]
+      Not known yet: the fire service elevator hoistway is protected from firefighting and sprinkler water (drainage, sealed lobby or protected equipment).
+      Fix: Declare waterProtection (yes or no).
+
 INPUT Fire recall and firefighter operation: Smoke detectors in each elevator lobby, machine room and hoistway (where required) start Phase I recall automatically.
       [ASME A17.1-2019 §2.27.3.2; IBC 2021 §907.3.3; NFPA 72 §21.3, UNVERIFIED]
       Not known yet: smoke detection in elevator lobbies, machine rooms and hoistways initiates recall.
       Fix: Declare recallDetectors (yes or no).
+
+INPUT Hoistway and lobbies: Where four or more elevator cars serve the same floors, they are in at least two separate hoistway enclosures, with no more than four cars in any one.
+      [IBC 2021 §3002.2, UNVERIFIED]
+      Not known yet: most passenger cars in any one hoistway enclosure.
+      Fix: Declare carsPerHoistway (a number in cars).
 
 INPUT Accessibility: Hall call buttons, car controls and signals meet accessibility rules: reach heights, tactile and braille markings, audible and visible signals.
       [ICC A117.1-2017 §407.2, §407.4.6–§407.4.9, UNVERIFIED]
@@ -70,6 +80,11 @@ pass  Fire recall and firefighter operation: Every automatic elevator has Phase 
 pass  Stretcher car: A building of four or more stories needs at least one elevator, serving every floor, that takes a 24 × 84 in (610 × 2,134 mm) ambulance stretcher lying flat.
       [IBC 2021 §3002.4, UNVERIFIED]
       Longest car interior, long side is 2400 mm (at least 2134 mm); longest car interior, short side is 1400 mm (at least 610 mm).
+
+pass  Car size and load: The car's floor area is no more than the code allows for its rated load, so a car full of people cannot be overloaded (A17.1 Table 2.16.1.1).
+      [ASME A17.1-2019 §2.16.1, UNVERIFIED]
+      Car floor area is 3.4 m² (at most 3.6 m²); fire service car floor area is 3.4 m² (at most 3.6 m²).
+      Assumed, not entered: car floor area.
 
 pass  Accessibility: Accessible passenger cars are at least 68 × 51 in (1,727 × 1,295 mm) inside for a side door (Table 407.4.1 also allows 80 × 51 in with a centered door, or 54 × 80 in / 60 × 60 in with other doors).
       [ICC A117.1-2017 §407.4.1; 2010 ADA Standards §407.4.1, UNVERIFIED]
