@@ -604,9 +604,11 @@ type Assessment struct {
 	Safety    study.Safety    `json:"safety"`
 	Facts     Facts           `json:"facts"`
 	Checklist Checklist       `json:"checklist"`
+	Options   CarOptions      `json:"options"` // the cars the checklist's remedies apply
 }
 
 // Assess builds the facts for a design and evaluates the project's code.
+// Failed items list the remedies (CarOptions) that would make them pass.
 func Assess(p Project, d design.Plan, c design.Criteria, s study.Safety) (Assessment, error) {
 	if err := p.Validate(); err != nil {
 		return Assessment{}, err
@@ -615,10 +617,16 @@ func Assess(p Project, d design.Plan, c design.Criteria, s study.Safety) (Assess
 	if err != nil {
 		return Assessment{}, err
 	}
+	o, err := Options(p, d)
+	if err != nil {
+		return Assessment{}, err
+	}
 	f := BuildFacts(p, d, c, s)
+	cl := Evaluate(set, f)
+	addRemedies(&cl, set, p, d, c, s, o)
 	return Assessment{
 		Design: d, Criteria: c, Project: p, Safety: s, Facts: f,
-		Checklist: Evaluate(set, f),
+		Checklist: cl, Options: o,
 	}, nil
 }
 

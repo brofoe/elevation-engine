@@ -9,7 +9,8 @@
       "clause": "IBC 2021 §3007.1, §3007.2",
       "when": [{"fact": "topFloorHeightM", "op": ">", "value": 36.58}],
       "require": [{"fact": "fireCarLoadKg", "op": ">=", "value": 1588}],
-      "fix": "Make at least two cars 1,600 kg (3,500 lb) or larger and designate them fire service access elevators, or enter separate fire service cars."
+      "fix": "Make at least two cars 1,600 kg (3,500 lb) or larger and designate them fire service access elevators, or enter separate fire service cars.",
+      "remedies": ["fireCar"]
     },
     {
       "id": "ibc-fsae-count",
@@ -18,7 +19,8 @@
       "clause": "IBC 2021 §3007.1",
       "when": [{"fact": "topFloorHeightM", "op": ">", "value": 36.58}],
       "require": [{"fact": "fireCarCount", "op": ">=", "valueFact": "fireCarsRequired"}],
-      "fix": "Designate two fire service access elevators: two cars of the group, or set the number of separate fire service cars to two."
+      "fix": "Designate two fire service access elevators: two cars of the group, or set the number of separate fire service cars to two.",
+      "remedies": ["fireCar"]
     },
     {
       "id": "ibc-fsae-all-floors",
@@ -27,7 +29,8 @@
       "clause": "IBC 2021 §3007.1",
       "when": [{"fact": "topFloorHeightM", "op": ">", "value": 36.58}],
       "require": [{"fact": "fireCarAllFloors", "op": "==", "value": 1}],
-      "fix": "Each zoned group serves only its own floors. Add fire service access elevators that serve every floor (enter them as separate fire service cars; often a pair of service cars, or high-rise cars given landing doors on every floor for firefighters' use), or agree zone-by-zone fire service elevators with the authority."
+      "fix": "Each zoned group serves only its own floors. Add fire service access elevators that serve every floor (enter them as separate fire service cars; often a pair of service cars, or high-rise cars given landing doors on every floor for firefighters' use), or agree zone-by-zone fire service elevators with the authority.",
+      "remedies": ["fireCar"]
     },
     {
       "id": "ibc-fsae-lobby",
@@ -116,7 +119,8 @@
       "clause": "IBC 2021 §3002.4",
       "when": [{"fact": "floors", "op": ">=", "value": 4}],
       "require": [{"fact": "stretcherLongSideMm", "op": ">=", "value": 2134}, {"fact": "stretcherShortSideMm", "op": ">=", "value": 610}],
-      "fix": "Provide at least one car with an interior long side of 2,134 mm (84 in) or more, e.g. a 1,600 kg deep car about 1,400 × 2,400 mm: enter the group's car size, or a separate fire service car of that size."
+      "fix": "Provide at least one car with an interior long side of 2,134 mm (84 in) or more, e.g. a 1,600 kg deep car about 1,400 × 2,400 mm: enter the group's car size, or a separate fire service car of that size.",
+      "remedies": ["stretcherCar", "fireCar"]
     },
     {
       "id": "a17-car-area",
@@ -124,15 +128,21 @@
       "requirement": "The car's floor area is no more than the code allows for its rated load, so a car full of people cannot be overloaded (A17.1 Table 2.16.1.1).",
       "clause": "ASME A17.1-2019 §2.16.1",
       "require": [{"fact": "carAreaM2", "op": "<=", "valueFact": "carAreaMaxM2"}, {"fact": "fireCarAreaM2", "op": "<=", "valueFact": "fireCarAreaMaxM2"}],
-      "fix": "Raise the rated load to suit the car's floor area, or make the car smaller. Each car must have at least the rated load its floor area implies."
+      "fix": "Raise the rated load to suit the car's floor area, or make the car smaller. Each car must have at least the rated load its floor area implies.",
+      "remedies": ["typicalCar"]
     },
     {
       "id": "a117-car-size",
       "topic": "Accessibility",
-      "requirement": "Accessible passenger cars are at least 68 × 51 in (1,727 × 1,295 mm) inside for a side door (Table 407.4.1 also allows 80 × 51 in with a centered door, or 54 × 80 in / 60 × 60 in with other doors).",
+      "requirement": "Accessible passenger cars are at least 68 × 51 in (1,727 × 1,295 mm) inside with a side door, or 54 × 80 in (1,372 × 2,032 mm) or 60 × 60 in (1,524 × 1,524 mm) with any door (Table 407.4.1; the 80 × 51 in centered-door size is not checked).",
       "clause": "ICC A117.1-2017 §407.4.1; 2010 ADA Standards §407.4.1",
       "require": [{"fact": "carWidthMm", "op": ">=", "value": 1727}, {"fact": "carDepthMm", "op": ">=", "value": 1295}],
-      "fix": "Use a larger car (about 1,250 kg / 2,000 × 1,400 mm meets the side-door size) or enter the actual car size if it differs from the typical size assumed."
+      "or": [
+        [{"fact": "carWidthMm", "op": ">=", "value": 1372}, {"fact": "carDepthMm", "op": ">=", "value": 2032}],
+        [{"fact": "carWidthMm", "op": ">=", "value": 1524}, {"fact": "carDepthMm", "op": ">=", "value": 1524}]
+      ],
+      "fix": "Use a larger car (about 1,250 kg / 2,000 × 1,400 mm meets the side-door size) or enter the actual car size if it differs from the typical size assumed.",
+      "remedies": ["typicalCar"]
     },
     {
       "id": "a117-door-width",
@@ -140,7 +150,8 @@
       "requirement": "Car and hoistway doors give at least 36 in (915 mm) clear width.",
       "clause": "ICC A117.1-2017 §407.3.6",
       "require": [{"fact": "doorWidthMm", "op": ">=", "value": 915}],
-      "fix": "Specify doors with at least 915 mm (36 in) clear opening."
+      "fix": "Specify doors with at least 915 mm (36 in) clear opening.",
+      "remedies": ["typicalCar"]
     },
     {
       "id": "a117-controls",

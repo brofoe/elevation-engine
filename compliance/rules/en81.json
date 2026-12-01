@@ -18,7 +18,8 @@
       "clause": "EN 81-72:2020 (car size and rated load)",
       "when": [{"fact": "topFloorHeightM", "op": ">", "value": 18}],
       "require": [{"fact": "fireCarLoadKg", "op": ">=", "value": 630}, {"fact": "fireCarWidthMm", "op": ">=", "value": 1100}, {"fact": "fireCarDepthMm", "op": ">=", "value": 1400}],
-      "fix": "Use at least a 630 kg, 1,100 × 1,400 mm car as the firefighters lift."
+      "fix": "Use at least a 630 kg, 1,100 × 1,400 mm car as the firefighters lift.",
+      "remedies": ["stretcherCar", "fireCar"]
     },
     {
       "id": "en81-72-door",
@@ -27,7 +28,8 @@
       "clause": "EN 81-72:2020 (door width)",
       "when": [{"fact": "topFloorHeightM", "op": ">", "value": 18}],
       "require": [{"fact": "fireCarDoorMm", "op": ">=", "value": 800}],
-      "fix": "Specify firefighters lift doors of at least 800 mm clear width."
+      "fix": "Specify firefighters lift doors of at least 800 mm clear width.",
+      "remedies": ["stretcherCar", "fireCar"]
     },
     {
       "id": "en81-72-travel-time",
@@ -45,7 +47,8 @@
       "clause": "EN 81-72:2020 (scope); national building regulations",
       "when": [{"fact": "topFloorHeightM", "op": ">", "value": 18}],
       "require": [{"fact": "fireCarAllFloors", "op": "==", "value": 1}],
-      "fix": "Each zoned group serves only its own floors. Provide a firefighters lift that serves every floor (enter it as a separate fire service car; often a service lift, or a high-rise lift given landing doors on every floor), or agree zone-by-zone firefighting shafts with the authority."
+      "fix": "Each zoned group serves only its own floors. Provide a firefighters lift that serves every floor (enter it as a separate fire service car; often a service lift, or a high-rise lift given landing doors on every floor), or agree zone-by-zone firefighting shafts with the authority.",
+      "remedies": ["fireCar"]
     },
     {
       "id": "en81-72-power",
@@ -104,7 +107,8 @@
       "requirement": "The car's available floor area is no more than EN 81-20 Table 6 allows for its rated load, so a car full of people cannot be overloaded.",
       "clause": "EN 81-20:2020 §5.4.2.1 (Table 6)",
       "require": [{"fact": "carAreaM2", "op": "<=", "valueFact": "carAreaMaxM2"}, {"fact": "fireCarAreaM2", "op": "<=", "valueFact": "fireCarAreaMaxM2"}],
-      "fix": "Raise the rated load to suit the car's floor area, or make the car smaller. Each car must have at least the rated load its floor area implies."
+      "fix": "Raise the rated load to suit the car's floor area, or make the car smaller. Each car must have at least the rated load its floor area implies.",
+      "remedies": ["typicalCar"]
     },
     {
       "id": "en81-70-car-size",
@@ -112,7 +116,8 @@
       "requirement": "Cars are at least Type 2 (1,100 × 1,400 mm, 630 kg), so a wheelchair user and a companion fit.",
       "clause": "EN 81-70:2021 (car types)",
       "require": [{"fact": "carWidthMm", "op": ">=", "value": 1100}, {"fact": "carDepthMm", "op": ">=", "value": 1400}],
-      "fix": "Use at least a 630 kg, 1,100 × 1,400 mm car, or enter the actual car size if it differs from the typical size assumed."
+      "fix": "Use at least a 630 kg, 1,100 × 1,400 mm car, or enter the actual car size if it differs from the typical size assumed.",
+      "remedies": ["typicalCar"]
     },
     {
       "id": "en81-70-door-width",
@@ -120,7 +125,8 @@
       "requirement": "Car and landing doors give at least 800 mm clear width.",
       "clause": "EN 81-70:2021 (door width)",
       "require": [{"fact": "doorWidthMm", "op": ">=", "value": 800}],
-      "fix": "Specify doors with at least 800 mm clear opening."
+      "fix": "Specify doors with at least 800 mm clear opening.",
+      "remedies": ["typicalCar"]
     },
     {
       "id": "en81-70-controls",
@@ -137,7 +143,8 @@
       "clause": "EN 81-72:2020 (car size for stretcher use); national regulation",
       "when": [{"fact": "stretcherRequired", "op": "==", "value": 1}],
       "require": [{"fact": "fireCarLongSideMm", "op": ">=", "value": 2100}, {"fact": "fireCarShortSideMm", "op": ">=", "value": 1100}],
-      "fix": "Use a 1,000 kg, 1,100 × 2,100 mm (or larger) car as the firefighters lift and enter it as the fire service car."
+      "fix": "Use a 1,000 kg, 1,100 × 2,100 mm (or larger) car as the firefighters lift and enter it as the fire service car.",
+      "remedies": ["stretcherCar", "fireCar"]
     }
   ]
 }

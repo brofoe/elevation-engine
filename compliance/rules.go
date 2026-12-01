@@ -51,7 +51,14 @@ type Rule struct {
 	When        []Cond `json:"when,omitempty"`
 	Require     []Cond `json:"require"`
 	Any         bool   `json:"any,omitempty"`
-	Fix         string `json:"fix"` // what to change when the rule fails
+	// Or lists alternatives: the rule also passes when every condition of
+	// one group holds (e.g. the accessible car sizes of ADA Table
+	// 407.4.1). Require is the main form, used to describe a failure.
+	Or  [][]Cond `json:"or,omitempty"`
+	Fix string   `json:"fix"` // what to change when the rule fails
+	// Remedies name the one-click changes the UI may offer for a failure
+	// (see CarOptions); Assess keeps those that make the rule pass.
+	Remedies []string `json:"remedies,omitempty"`
 	// Advisory marks good practice the owner may knowingly accept (e.g.
 	// degraded service with one car out). A failed advisory is reported but
 	// does not make the design "not ready" (ADR-0010).
@@ -90,6 +97,7 @@ type Item struct {
 	Assumed     []string `json:"assumed,omitempty"`  // facts the result relies on that were assumed, not entered
 	Needs       []string `json:"needs,omitempty"`    // needs-input: the unknown facts, by name
 	Advisory    bool     `json:"advisory,omitempty"` // good practice, not a requirement; see Rule.Advisory
+	Remedies    []string `json:"remedies,omitempty"` // fail: one-click changes that make it pass (CarOptions)
 }
 
 // Summary counts items by status. Failed advisories are counted in
@@ -278,6 +286,21 @@ func evalRule(r Rule, f Facts) (it Item) {
 			passed = append(passed, res)
 		default:
 			failed = append(failed, res)
+		}
+	}
+	if !r.Any && len(failed) > 0 {
+		for _, alt := range r.Or {
+			var ok []condResult
+			for _, c := range alt {
+				note(c)
+				if res := evalCond(c, f); res.known && res.ok {
+					ok = append(ok, res)
+				}
+			}
+			if len(ok) == len(alt) {
+				it.Status, it.Detail = Pass, joinDescribe(ok, f, true)
+				return it
+			}
 		}
 	}
 	switch {

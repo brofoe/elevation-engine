@@ -199,6 +199,9 @@ func TestZonedBuilding(t *testing.T) {
 	if code := post(t, ts, "/api/evaluate", f, &ev); code != 200 || !ev.Pass || len(ev.Zones) != len(f.Design.Zones) {
 		t.Fatalf("evaluate zoned: %d %+v", code, ev.Plan)
 	}
+	if fc := ev.Options.FireCar; fc.Count != 2 || fc.RatedLoadKg != 1600 || fc.Size.DepthMm < 2134 {
+		t.Errorf("code-minimum fire service car under IBC: %+v", fc)
+	}
 	relevant := strings.Join(ev.Relevant, ",")
 	if !strings.Contains(relevant, "emergencyDoors") || !strings.Contains(relevant, "extraExitStair") {
 		t.Errorf("a 236 m zoned tower should be asked about emergency doors and the extra stair: %s", relevant)
@@ -215,8 +218,15 @@ func TestZonedBuilding(t *testing.T) {
 		}
 	}
 
-	// Separate fire service cars serving every floor clear the first.
-	f.Compliance.FireServiceCar = &compliance.FireCar{Count: 2, RatedLoadKg: 1600}
+	// The one-click fix offered is the code-minimum fire service car, and
+	// applying it (as the UI does) clears the failure.
+	for _, it := range a.Checklist.Items {
+		if it.ID == "ibc-fsae-all-floors" && strings.Join(it.Remedies, ",") != compliance.RemedyFireCar {
+			t.Errorf("every-floor failure should offer the fire service car: %v", it.Remedies)
+		}
+	}
+	fc := a.Options.FireCar
+	f.Compliance.FireServiceCar = &fc
 	if code := post(t, ts, "/api/assess", f, &a); code != 200 {
 		t.Fatal(code)
 	}

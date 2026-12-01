@@ -30,7 +30,16 @@ func TestRuleFilesAreWellFormed(t *testing.T) {
 			if r.Topic == "" || r.Requirement == "" || r.Clause == "" || r.Fix == "" || len(r.Require) == 0 {
 				t.Errorf("%s: rule %s is missing topic, requirement, clause, fix or require", code, r.ID)
 			}
-			for _, c := range append(append([]Cond{}, r.When...), r.Require...) {
+			for _, id := range r.Remedies {
+				if id != RemedyStretcher && id != RemedyFireCar && id != RemedyTypical {
+					t.Errorf("%s: rule %s names unknown remedy %q", code, r.ID, id)
+				}
+			}
+			conds := append(append([]Cond{}, r.When...), r.Require...)
+			for _, alt := range r.Or {
+				conds = append(conds, alt...)
+			}
+			for _, c := range conds {
 				if _, ok := Catalog[c.Fact]; !ok {
 					t.Errorf("%s: rule %s uses unknown fact %q", code, r.ID, c.Fact)
 				}
@@ -242,5 +251,72 @@ func TestAccessibleLoads(t *testing.T) {
 		if fmt.Sprint(got) != fmt.Sprint(want) {
 			t.Errorf("%s: %v, want %v", code, got, want)
 		}
+	}
+}
+
+// TestCarOptions checks the one-click cars: the stretcher shape for each
+// code and load, the code-minimum fire service car, and that the remedies
+// offered on failed items are the ones that fix them.
+func TestCarOptions(t *testing.T) {
+	for _, tc := range []struct {
+		code string
+		load int
+		want string
+	}{
+		{ASME, 1600, "&{1400 2400 1100}"},
+		{ASME, 1250, "<nil>"}, // a deep 1,250 kg car is narrower than ADA allows
+		{EN, 1250, "&{1200 2300 1100}"},
+		{EN, 1000, "&{1100 2100 900}"},
+	} {
+		got, err := StretcherCar(tc.code, tc.load)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fmt.Sprint(got) != tc.want {
+			t.Errorf("%s %d kg stretcher car: %v, want %s", tc.code, tc.load, got, tc.want)
+		}
+	}
+
+	// The code-minimum fire service car clears every fire service car rule
+	// in a tall building under both codes.
+	for code, ids := range map[string][]string{
+		ASME: {"ibc-fsae-load", "ibc-fsae-count", "ibc-fsae-all-floors", "ibc-stretcher", "a17-car-area"},
+		EN:   {"en81-72-car-size", "en81-72-door", "en81-72-all-floors", "en-stretcher", "en81-20-car-area"},
+	} {
+		fc, err := FireCarMinimum(code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		items := assessed(t, 30, Project{Code: code, FireServiceCar: &fc, Declared: map[string]float64{"stretcherRequired": 1}})
+		for _, id := range ids {
+			if it := items[id]; it.Status != Pass {
+				t.Errorf("%s with the code-minimum fire service car %+v: %s %s (%s)", code, fc, id, it.Status, it.Detail)
+			}
+		}
+	}
+
+	// Remedies: the 1,250 kg ASME group can't be a stretcher car, so the
+	// stretcher failure offers only the separate fire service car; an
+	// entered car too narrow for ADA offers the typical car.
+	tall := assessed(t, 30, Project{Code: ASME, Car: CarSize{1300, 1400, 900}})
+	for id, want := range map[string]string{
+		"ibc-fsae-load":   "[fireCar]",
+		"ibc-stretcher":   "[fireCar]",
+		"a117-car-size":   "[typicalCar]",
+		"a117-door-width": "[typicalCar]",
+	} {
+		if got := fmt.Sprint(tall[id].Remedies); got != want {
+			t.Errorf("%s remedies %s, want %s", id, got, want)
+		}
+	}
+	enTall := assessed(t, 30, Project{Code: EN, Declared: map[string]float64{"stretcherRequired": 1}})
+	if got := fmt.Sprint(enTall["en-stretcher"].Remedies); got != "[stretcherCar fireCar]" {
+		t.Errorf("EN stretcher remedies %s, want both", got)
+	}
+
+	// ADA Table 407.4.1 accepts a deep 54 x 80 in car with any door.
+	deep := assessed(t, 30, Project{Code: ASME, Car: CarSize{1400, 2400, 1100}})
+	if it := deep["a117-car-size"]; it.Status != Pass {
+		t.Errorf("1,400 x 2,400 deep car should meet the ADA size: %+v", it)
 	}
 }

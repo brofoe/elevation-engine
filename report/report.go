@@ -42,6 +42,9 @@ type Action struct {
 	Area    string `json:"area"`    // capacity, simulation or the checklist topic
 	Problem string `json:"problem"` // what is wrong or unknown
 	Do      string `json:"do"`      // what to change or declare
+	// Remedies are one-click changes that fix a checklist failure
+	// (compliance.Item.Remedies), for the UI.
+	Remedies []string `json:"remedies,omitempty"`
 }
 
 // Report is the combined architect report.
@@ -207,6 +210,7 @@ func verdict(r Report, c design.Criteria) Verdict {
 			advice = append(advice, Action{Kind: "advice", Area: it.Topic, Problem: it.Detail, Do: it.Fix})
 		case it.Status == compliance.Fail:
 			fix(it.Topic, it.Detail, it.Fix)
+			v.Actions[len(v.Actions)-1].Remedies = it.Remedies
 		case it.Status == compliance.NeedsInput:
 			var asks []string
 			for _, n := range it.Needs {

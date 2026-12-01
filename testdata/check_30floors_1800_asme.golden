@@ -97,7 +97,7 @@ pass  Car size and load: The car's floor area is no more than the code allows fo
       Car floor area is 2.8 m² (at most 2.9 m²); fire service car floor area is 3.4 m² (at most 3.6 m²).
       Assumed, not entered: car floor area.
 
-pass  Accessibility: Accessible passenger cars are at least 68 × 51 in (1,727 × 1,295 mm) inside for a side door (Table 407.4.1 also allows 80 × 51 in with a centered door, or 54 × 80 in / 60 × 60 in with other doors).
+pass  Accessibility: Accessible passenger cars are at least 68 × 51 in (1,727 × 1,295 mm) inside with a side door, or 54 × 80 in (1,372 × 2,032 mm) or 60 × 60 in (1,524 × 1,524 mm) with any door (Table 407.4.1; the 80 × 51 in centered-door size is not checked).
       [ICC A117.1-2017 §407.4.1; 2010 ADA Standards §407.4.1, UNVERIFIED]
       Car interior width is 2000 mm (at least 1727 mm); car interior depth is 1400 mm (at least 1295 mm).
       Assumed, not entered: car interior depth; car interior width.
