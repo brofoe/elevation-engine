@@ -42,7 +42,7 @@ The audience is mainly the NovoPath review and the demo video, and first impress
 
 ### High value: could change a verdict, or the brief asks for it by name
 
-1. ~~**Compare A/B.**~~ Done (ADR-0013): workspaces A and B, and Compare. Next: put the comparison in the downloadable report (CSV and PDF), and add energy and core area to it once they exist.
+1. ~~**Compare A/B.**~~ Done (ADR-0013): workspaces A and B, and Compare. ADR-0018 added the one-click "B is A with N cars" and the comparison as a printable page (PDF) and a CSV. Next: add energy and core area to it once they exist.
 2. **Hoistway and core area.** Architects size the core. From the car size and the code's clearances, give the hoistway's width and depth, then the core area per zone (shafts, lobby depth) and the floor area that zoning frees above the low-rise. This turns "21 cars" into square metres per floor, which is what the plan needs.
 3. **Lunch and down-peak traffic.** Offices are often sized by lunch two-way traffic, not up-peak. Add time-of-day profiles to `sim.Traffic` and a "governing peak" to the verdict. This could flip the capacity verdict for the 20-floor office.
 4. **Energy use and operating cost.** The brief lists it in the report. Energy per trip from the S-curve profile (car, load and counterweight at 40–50% balance, drive efficiency, regeneration on or off), plus standby, scaled to kWh per year and cost at an entered tariff. Report it per design, and in Compare A/B.

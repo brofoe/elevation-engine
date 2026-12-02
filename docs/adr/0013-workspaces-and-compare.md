@@ -41,7 +41,7 @@ The brief asks for a side-by-side A/B comparison of two designs. Architects deci
 ## Known limitations
 
 - Two workspaces, not N. Workspaces last until the page is reloaded; Save keeps the active one as a file.
-- The comparison isn't in the downloadable report yet (no comparison CSV or PDF).
+- ~~The comparison isn't in the downloadable report yet.~~ Done in ADR-0018: a printable comparison (PDF) and a CSV.
 - Live runs aren't shown side by side; each workspace replays its own run when it becomes active.
 
 ## Consequences
