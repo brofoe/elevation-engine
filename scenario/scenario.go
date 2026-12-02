@@ -97,7 +97,7 @@ func Defaults() File {
 		Building:   Building{Floors: 20, FloorHeight: 3.5, Population: 1200},
 		Criteria:   design.OfficeCriteria(),
 		Design:     CarDesign{Cars: 6, RatedLoadKg: 1250, Speed: 3.5},
-		Compliance: compliance.Project{Code: compliance.ASME},
+		Compliance: compliance.Project{Code: compliance.DefaultCode},
 		Run:        Run{Mode: UpPeak, Seed: 1, DemandPercent: 100, Dispatch: EvacuationDispatch},
 	}
 }

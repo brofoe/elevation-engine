@@ -3,32 +3,74 @@ package compliance
 import (
 	"fmt"
 	"math"
+	"slices"
+	"strings"
 	"testing"
 
 	"elevatorsim/design"
 	"elevatorsim/study"
 )
 
-// TestRuleFilesAreWellFormed catches typos in the rule data: unknown facts
-// or operators, duplicate IDs and missing citations or fixes.
+// TestRuleFilesAreWellFormed loads every file in rules/, the design
+// guidance included, and catches mistakes in the rule data: unknown keys,
+// facts or operators, duplicate IDs, missing citations or fixes, wording
+// that claims certification, and a code family header the Go code can't
+// use. A new code family is a new rules file (docs/ADDING-A-CODE.md); this
+// test is its first check.
 func TestRuleFilesAreWellFormed(t *testing.T) {
 	ops := map[string]bool{">": true, ">=": true, "<": true, "<=": true, "==": true, "!=": true}
-	for _, code := range Codes {
-		set, err := LoadRules(code)
+	entries, err := ruleFiles.ReadDir("rules")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if Codes[0] != DefaultCode || len(Codes) != len(entries)-1 {
+		t.Errorf("Codes = %v from %d rules files; want the default %s first and every file but the guidance", Codes, len(entries), DefaultCode)
+	}
+	ids := map[string]string{} // rule id to its file: the checklist merges code and guidance rules
+	for _, e := range entries {
+		code := strings.TrimSuffix(e.Name(), ".json")
+		set, err := readRules(code)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if set.Code != code || set.Name == "" || len(set.Rules) == 0 {
-			t.Errorf("%s: bad header %q %q with %d rules", code, set.Code, set.Name, len(set.Rules))
+		if set.Code != code || set.Name == "" || set.Short == "" || len(set.Rules) == 0 {
+			t.Errorf("%s: bad header (code %q, name %q, short %q) with %d rules", e.Name(), set.Code, set.Name, set.Short, len(set.Rules))
 		}
-		ids := map[string]bool{}
-		for _, r := range set.Rules {
-			if ids[r.ID] {
-				t.Errorf("%s: duplicate rule %s", code, r.ID)
+		if code == guidanceFile {
+			if set.FireService != nil || set.CarArea != "" {
+				t.Errorf("%s: the design guidance must not set fireService or carArea", e.Name())
 			}
-			ids[r.ID] = true
+		} else {
+			if !slices.Contains(Codes, code) {
+				t.Errorf("%s: not offered in Codes %v", e.Name(), Codes)
+			}
+			if fs := set.FireService; fs == nil || fs.Cars < 1 || fs.RatedLoadKg <= 0 || fs.Basis == "" {
+				t.Errorf("%s: fireService needs cars, ratedLoadKg and basis: %+v", e.Name(), fs)
+			}
+			if set.CarArea != CarAreaASME && set.CarArea != CarAreaEN {
+				t.Errorf("%s: carArea %q is neither %q nor %q", e.Name(), set.CarArea, CarAreaASME, CarAreaEN)
+			}
+			if fc, err := FireCarMinimum(code); err != nil {
+				t.Errorf("%s: %v", e.Name(), err)
+			} else if fc.Size.WidthMm == 0 {
+				t.Errorf("%s: no stretcher car of %d kg passes the code's own size rules; raise fireService.ratedLoadKg", e.Name(), fc.RatedLoadKg)
+			}
+			if _, err := LoadRules(code); err != nil {
+				t.Errorf("%s: %v", e.Name(), err)
+			}
+		}
+		for _, r := range set.Rules {
+			if f, ok := ids[r.ID]; ok {
+				t.Errorf("%s: rule %s already in %s", e.Name(), r.ID, f)
+			}
+			ids[r.ID] = e.Name()
 			if r.Topic == "" || r.Requirement == "" || r.Clause == "" || r.Fix == "" || len(r.Require) == 0 {
 				t.Errorf("%s: rule %s is missing topic, requirement, clause, fix or require", code, r.ID)
+			}
+			for _, text := range []string{r.Requirement, r.Fix, r.Clause} {
+				if w := claimWord(text); w != "" {
+					t.Errorf("%s: rule %s says %q; the checklist screens, it never certifies", code, r.ID, w)
+				}
 			}
 			for _, id := range r.Remedies {
 				if id != RemedyStretcher && id != RemedyFireCar && id != RemedyTypical {
@@ -50,6 +92,31 @@ func TestRuleFilesAreWellFormed(t *testing.T) {
 					t.Errorf("%s: rule %s uses unknown operator %q", code, r.ID, c.Op)
 				}
 			}
+		}
+	}
+}
+
+// claimWord returns a word in s that would claim certification or
+// compliance, or "".
+func claimWord(s string) string {
+	for _, w := range []string{"certif", "compliant", "complies"} {
+		if strings.Contains(strings.ToLower(s), w) {
+			return w
+		}
+	}
+	return ""
+}
+
+func TestRulesRefuseUnknownKeysAndCodes(t *testing.T) {
+	if _, err := parseRules("x", []byte(`{"code": "x", "name": "X", "rules": [{"id": "a", "requre": []}]}`)); err == nil {
+		t.Error("a misspelt key loaded; it would drop a condition silently")
+	}
+	for _, code := range []string{guidanceFile, "nfpa"} {
+		if _, err := LoadRules(code); err == nil {
+			t.Errorf("LoadRules(%q) loaded", code)
+		}
+		if err := (Project{Code: code}).Validate(); err == nil {
+			t.Errorf("a project under %q validated", code)
 		}
 	}
 }

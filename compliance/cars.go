@@ -1,6 +1,7 @@
 package compliance
 
 import (
+	"fmt"
 	"slices"
 
 	"elevatorsim/design"
@@ -103,15 +104,20 @@ func StretcherCar(code string, ratedLoadKg int) (*CarSize, error) {
 }
 
 // FireCarMinimum returns the separate fire service car the code asks for
-// at least: under IBC §3007 two cars of 3,500 lb (1,600 kg); under
-// EN 81-72 one firefighters lift per firefighting shaft, here 1,000 kg so
-// it takes a stretcher (§5.2.1, where national rules ask for one). Both in
-// a stretcher shape. Speed 0 runs at the group's speed. Source: UNVERIFIED.
+// at least, from its rules file: under IBC §3007 two cars of 3,500 lb
+// (1,600 kg); under EN 81-72 one firefighters lift per firefighting shaft,
+// here 1,000 kg so it takes a stretcher (§5.2.1, where national rules ask
+// for one). Both in a stretcher shape. Speed 0 runs at the group's speed.
+// Source: UNVERIFIED.
 func FireCarMinimum(code string) (FireCar, error) {
-	fc := FireCar{Count: 2, RatedLoadKg: 1600}
-	if code == EN {
-		fc = FireCar{Count: 1, RatedLoadKg: 1000}
+	set, err := readRules(code)
+	if err != nil {
+		return FireCar{}, err
 	}
+	if set.FireService == nil {
+		return FireCar{}, fmt.Errorf("the %s rules name no fire service car", code)
+	}
+	fc := FireCar{Count: set.FireService.Cars, RatedLoadKg: set.FireService.RatedLoadKg}
 	size, err := StretcherCar(code, fc.RatedLoadKg)
 	if err != nil {
 		return FireCar{}, err

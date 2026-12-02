@@ -11,34 +11,94 @@
 package compliance
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 //go:embed rules/*.json
 var ruleFiles embed.FS
 
-// Code families the checklist can be run against.
+// The code families shipped. A code family is data: a rules file in
+// rules/ whose header says what the Go code needs to know about it (see
+// RuleSet), so adding one needs no Go change (docs/ADDING-A-CODE.md).
 const (
 	ASME = "asme-ibc" // ASME A17.1 / IBC / ICC A117.1 (North America)
 	EN   = "en81"     // EN 81 / ISO 8100 plus national regulations (Europe)
 )
 
-// Codes lists the selectable code families.
-var Codes = []string{ASME, EN}
+// DefaultCode is the code family a new project is checked against.
+const DefaultCode = ASME
+
+// Codes lists the selectable code families: every rules file except the
+// design guidance, the default first, then by name.
+var Codes = func() []string {
+	entries, err := ruleFiles.ReadDir("rules")
+	if err != nil {
+		panic(err)
+	}
+	out := []string{DefaultCode}
+	for _, e := range entries {
+		name := strings.TrimSuffix(e.Name(), ".json")
+		if name != guidanceFile && name != DefaultCode {
+			out = append(out, name)
+		}
+	}
+	return out
+}()
+
+// CodeChoices lists the codes in words, e.g. "asme-ibc, en81 or x".
+func CodeChoices() string {
+	n := len(Codes)
+	if n < 2 {
+		return strings.Join(Codes, "")
+	}
+	return strings.Join(Codes[:n-1], ", ") + " or " + Codes[n-1]
+}
 
 // guidanceFile holds design-guidance rules applied under every code.
 const guidanceFile = "guidance"
 
-// RuleSet is one rules file.
+// Car-area methods: how a code limits a passenger car's floor area for its
+// rated load (MaxCarAreaM2).
+const (
+	CarAreaASME = "asme-a17.1" // ASME A17.1 §2.16.1.1 formula
+	CarAreaEN   = "en81-20"    // EN 81-20 Table 6
+)
+
+// RuleSet is one rules file. Its header carries what the code family
+// changes outside the rules themselves.
 type RuleSet struct {
 	Code  string `json:"code"`
-	Name  string `json:"name"` // editions the rules were written against
-	Rules []Rule `json:"rules"`
+	Name  string `json:"name"`  // editions the rules were written against
+	Short string `json:"short"` // short name, for the code switch and documents
+	// FireService is what the code asks of fire service elevators, for
+	// the safety simulations and the one-click fire service cars; nil for
+	// the design guidance.
+	FireService *FireService `json:"fireService,omitempty"`
+	// CarArea is the method limiting car area per rated load: CarAreaASME
+	// or CarAreaEN.
+	CarArea string `json:"carArea,omitempty"`
+	Rules   []Rule `json:"rules"`
+}
+
+// FireService is a code's fire service elevators.
+type FireService struct {
+	// Cars is how many of the group's cars firefighters take when the
+	// group's cars are the fire service cars (never more than the group
+	// has), and how many separate cars the code minimum proposes.
+	Cars int `json:"cars"`
+	// RatedLoadKg is the separate fire service car's proposed minimum.
+	RatedLoadKg int `json:"ratedLoadKg"`
+	// Basis says where the numbers come from, in a few words for the UI,
+	// e.g. "two under IBC §3007". UNVERIFIED like every clause.
+	Basis string `json:"basis"`
 }
 
 // Rule is one checklist item. It applies when every When condition holds;
@@ -145,7 +205,7 @@ func (f Facts) label(name string) string {
 // LoadRules returns the rules for code, followed by the design-guidance
 // rules that apply under every code.
 func LoadRules(code string) (RuleSet, error) {
-	set, err := readRules(code)
+	set, err := Family(code)
 	if err != nil {
 		return RuleSet{}, err
 	}
@@ -157,13 +217,47 @@ func LoadRules(code string) (RuleSet, error) {
 	return set, nil
 }
 
-func readRules(name string) (RuleSet, error) {
-	data, err := ruleFiles.ReadFile("rules/" + name + ".json")
-	if err != nil {
-		return RuleSet{}, fmt.Errorf("unknown code %q (choose %s)", name, strings.Join(Codes, " or "))
+// Family returns a code family's own rules file (header and rules), without
+// the design guidance.
+func Family(code string) (RuleSet, error) {
+	if !slices.Contains(Codes, code) {
+		return RuleSet{}, fmt.Errorf("unknown code %q (choose %s)", code, CodeChoices())
 	}
+	return readRules(code)
+}
+
+var (
+	setsMu sync.Mutex
+	sets   = map[string]RuleSet{}
+)
+
+// readRules parses a rules file once and returns a copy, so callers may
+// append to its rules. Unknown fields are an error: a misspelt key would
+// otherwise drop a condition silently.
+func readRules(name string) (RuleSet, error) {
+	setsMu.Lock()
+	defer setsMu.Unlock()
+	set, ok := sets[name]
+	if !ok {
+		data, err := ruleFiles.ReadFile("rules/" + name + ".json")
+		if err != nil {
+			return RuleSet{}, fmt.Errorf("unknown code %q (choose %s)", name, CodeChoices())
+		}
+		if set, err = parseRules(name, data); err != nil {
+			return RuleSet{}, err
+		}
+		sets[name] = set
+	}
+	set.Rules = slices.Clone(set.Rules)
+	return set, nil
+}
+
+// parseRules decodes one rules file, refusing unknown keys.
+func parseRules(name string, data []byte) (RuleSet, error) {
 	var set RuleSet
-	if err := json.Unmarshal(data, &set); err != nil {
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&set); err != nil {
 		return RuleSet{}, fmt.Errorf("rules/%s.json: %w", name, err)
 	}
 	return set, nil

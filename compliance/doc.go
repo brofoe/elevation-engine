@@ -65,13 +65,8 @@ func RulesMarkdown(w io.Writer) error {
 }
 
 func setTitle(set RuleSet) string {
-	switch set.Code {
-	case ASME:
-		return "ASME A17.1 / IBC"
-	case EN:
-		return "EN 81 / ISO 8100"
-	case guidanceFile:
-		return "Design guidance"
+	if set.Short != "" {
+		return set.Short
 	}
 	return set.Code
 }

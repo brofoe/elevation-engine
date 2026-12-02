@@ -3,6 +3,7 @@ package compliance
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -185,18 +186,18 @@ func (fc *FireCar) Cars() int {
 
 // FirefighterCars returns how many of the passenger group's cars
 // firefighters take in a fire: none when separate fire service cars are
-// provided; otherwise two under ASME/IBC (IBC §3007.1) and one under EN
-// (one firefighters lift per firefighting shaft), never more than the
-// group has. Source: UNVERIFIED.
+// provided; otherwise the code's fire service cars (its rules file: two
+// under IBC §3007.1, one firefighters lift per firefighting shaft under
+// EN 81-72), never more than the group has. Source: UNVERIFIED.
 func FirefighterCars(p Project, groupCars int) int {
 	if p.FireServiceCar != nil {
 		return 0
 	}
-	n := 2
-	if p.Code == EN {
-		n = 1
+	set, err := readRules(p.Code)
+	if err != nil || set.FireService == nil {
+		return 0
 	}
-	return min(n, groupCars)
+	return min(set.FireService.Cars, groupCars)
 }
 
 // Simulate runs the safety scenarios for a design, including the
@@ -312,10 +313,12 @@ func AccessibleLoads(code string, loads []int) ([]int, error) {
 // above 2,500 kg). ASME A17.1-2019 §2.16.1.1 for cars up to 50 ft² (about
 // 2,270 kg): W = 0.667 A² + 66.7 A (W in lb, A in ft²), which agrees with
 // EN within about 1% at 2,500 and 3,500 lb; larger ASME cars use the EN
-// table because the A17.1 formula for them is not encoded. Source: from
-// memory. Status: UNVERIFIED.
+// table because the A17.1 formula for them is not encoded. The code's
+// rules file chooses the method (RuleSet.CarArea). Source: from memory.
+// Status: UNVERIFIED.
 func MaxCarAreaM2(code string, ratedLoadKg int) float64 {
-	if w := float64(ratedLoadKg) * 2.20462262; code == ASME && w <= 0.667*50*50+66.7*50 {
+	set, _ := readRules(code)
+	if w := float64(ratedLoadKg) * 2.20462262; set.CarArea == CarAreaASME && w <= 0.667*50*50+66.7*50 {
 		a := (-66.7 + math.Sqrt(66.7*66.7+4*0.667*w)) / (2 * 0.667) // ft²
 		return a * 0.09290304
 	}
@@ -341,8 +344,8 @@ func MaxCarAreaM2(code string, ratedLoadKg int) float64 {
 
 // Validate checks the project's code and declarations.
 func (p Project) Validate() error {
-	if p.Code != ASME && p.Code != EN {
-		return fmt.Errorf("unknown code %q (choose %s)", p.Code, strings.Join(Codes, " or "))
+	if !slices.Contains(Codes, p.Code) {
+		return fmt.Errorf("unknown code %q (choose %s)", p.Code, CodeChoices())
 	}
 	for name, v := range p.Declared {
 		info, ok := Catalog[name]

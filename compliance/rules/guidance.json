@@ -1,6 +1,7 @@
 {
   "code": "guidance",
   "name": "Design guidance applied under every code (not code requirements)",
+  "short": "Design guidance",
   "rules": [
     {
       "id": "guide-up-peak",

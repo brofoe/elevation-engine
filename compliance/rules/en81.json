@@ -1,6 +1,9 @@
 {
   "code": "en81",
   "name": "EN 81-20/50:2020, EN 81-70:2021, EN 81-72:2020, EN 81-73:2020, EN 81-58:2018 (ISO 8100 equivalents) plus national building regulations",
+  "short": "EN 81 / ISO 8100",
+  "fireService": {"cars": 1, "ratedLoadKg": 1000, "basis": "one firefighters lift under EN 81-72"},
+  "carArea": "en81-20",
   "rules": [
     {
       "id": "en-firefighting-shaft",
@@ -134,7 +137,7 @@
       "requirement": "Controls, signals and handrails meet EN 81-70: reach heights, tactile markings, audible and visual signals.",
       "clause": "EN 81-70:2021 (controls and signals)",
       "require": [{"fact": "accessibleControls", "op": "==", "value": 1}],
-      "fix": "Specify EN 81-70 compliant fixtures (buttons 900–1,200 mm high, tactile markings, voice and visual announcements)."
+      "fix": "Specify fixtures meeting EN 81-70 (buttons 900–1,200 mm high, tactile markings, voice and visual announcements)."
     },
     {
       "id": "en-stretcher",

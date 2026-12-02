@@ -1,6 +1,9 @@
 {
   "code": "asme-ibc",
   "name": "ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction)",
+  "short": "ASME A17.1 / IBC",
+  "fireService": {"cars": 2, "ratedLoadKg": 1600, "basis": "two under IBC §3007"},
+  "carArea": "asme-a17.1",
   "rules": [
     {
       "id": "ibc-fsae-load",

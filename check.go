@@ -23,7 +23,7 @@ func checkCmd(args []string) error {
 	space := design.DefaultSearchSpace()
 	opts := study.DefaultOptions()
 	opts.Seeds, opts.Minutes = 10, 30
-	p := compliance.Project{Code: compliance.ASME}
+	p := compliance.Project{Code: compliance.DefaultCode}
 
 	fs.IntVar(&in.Floors, "floors", in.Floors, "total floors including the lobby")
 	fs.Float64Var(&in.FloorHeight, "floor-height", in.FloorHeight, "average floor-to-floor height in meters")
@@ -33,7 +33,7 @@ func checkCmd(args []string) error {
 	cars := fs.Int("cars", 0, "only consider this many cars (0 = use the recommendation)")
 	load := fs.Int("load", 0, "only consider this rated load in kg")
 	speed := fs.Float64("speed", 0, "only consider this speed in m/s")
-	fs.StringVar(&p.Code, "code", p.Code, "code family: "+strings.Join(compliance.Codes, " or "))
+	fs.StringVar(&p.Code, "code", p.Code, "code family: "+compliance.CodeChoices())
 	carSize := fs.String("car", "", "car interior WIDTHxDEPTH in mm, e.g. 2000x1400 (default: typical for the rated load)")
 	fs.IntVar(&p.Car.DoorMm, "door", 0, "car door clear width in mm (default: typical for the rated load)")
 	fireCar := fs.String("fire-car", "", "separate fire service car LOADKG:WIDTHxDEPTH:DOOR[:SPEED], e.g. 1600:1400x2400:1100")
