@@ -1,6 +1,7 @@
 package report
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -82,5 +83,41 @@ func TestCompare(t *testing.T) {
 	}
 	if !fixed {
 		t.Errorf("the stretcher item should be fixed in B: %+v", c.Items)
+	}
+}
+
+// TestCompareGolden locks the comparison documents (ADR-0018) for the
+// customer's example: the 20-floor office with 6 cars against 8 of the same
+// size and speed. CSV in metric, the printable page in imperial.
+func TestCompareGolden(t *testing.T) {
+	f := project(compliance.ASME)
+	if f.Design.Cars != 6 {
+		t.Fatalf("the default office has %d cars; the golden expects 6", f.Design.Cars)
+	}
+	g := f
+	g.Name = "20-floor office, 8 cars"
+	g.Design.Cars = 8
+	a, err := Run(f, testOptions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := Run(g, testOptions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := Compare(a, b)
+	var csvOut, page bytes.Buffer
+	if err := CompareCSV(&csvOut, c, Metric); err != nil {
+		t.Fatal(err)
+	}
+	golden(t, "office20_6v8_metric.csv.golden", csvOut.Bytes())
+	if err := CompareHTML(&page, c, Imperial); err != nil {
+		t.Fatal(err)
+	}
+	golden(t, "office20_6v8_imperial.html.golden", page.Bytes())
+	for _, want := range []string{"Not a compliance certification", "2 more passenger cars", "2756 lb at 689 fpm"} {
+		if !strings.Contains(strings.ToLower(page.String()), strings.ToLower(want)) && !strings.Contains(csvOut.String(), want) {
+			t.Errorf("documents miss %q", want)
+		}
 	}
 }

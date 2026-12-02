@@ -4,39 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} - elevator report</title>
-<style>
-  :root { --ink: #1a1a1a; --ink2: #555; --line: #d9d9d9; --fail: #b42324; --failbg: #fbe7e7; --input: #8a5a00; --inputbg: #fff4d9; --pass: #006c10; --passbg: #e5f6e8; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: #fff; color: var(--ink); font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 860px; margin: 0 auto; padding: 32px 24px 48px; }
-  h1 { font-size: 22px; margin: 0 0 2px; }
-  h2 { font-size: 15px; margin: 26px 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--ink); break-after: avoid; }
-  .sub { color: var(--ink2); margin: 0; }
-  .verdict { margin-top: 18px; padding: 14px 16px; border-radius: 8px; border: 1px solid var(--line); }
-  .verdict.not-ready { background: var(--failbg); border-color: #e8b4b4; }
-  .verdict.incomplete { background: var(--inputbg); border-color: #ecd59a; }
-  .verdict.ready { background: var(--passbg); border-color: #a9d8b0; }
-  .verdict b.head { font-size: 16px; display: block; }
-  ol { margin: 8px 0 0; padding-left: 20px; }
-  ol li { margin: 3px 0; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-size: 11.5px; color: var(--ink2); font-weight: 600; }
-  td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  tr { break-inside: avoid; }
-  .st { display: inline-block; min-width: 46px; text-align: center; font-weight: 700; font-size: 11px; padding: 1px 6px; border-radius: 4px; }
-  .st.fail { color: var(--fail); background: var(--failbg); }
-  .st.needs-input { color: var(--input); background: var(--inputbg); }
-  .st.pass { color: var(--pass); background: var(--passbg); }
-  .st.not-applicable { color: var(--ink2); background: #eee; }
-  .st.warn { color: var(--input); background: var(--inputbg); }
-  .clause { color: var(--ink2); font-size: 11.5px; }
-  .uv { font-size: 10px; font-weight: 700; color: var(--input); }
-  .note { color: var(--ink2); font-size: 12px; }
-  .print { position: fixed; top: 12px; right: 12px; padding: 8px 14px; border: 0; border-radius: 6px; background: #257de0; color: #fff; font-weight: 600; cursor: pointer; }
-  @media (max-width: 520px) { main { padding: 20px 12px 32px; } th, td { padding: 4px 3px; } td.n { white-space: normal; } }
-  @media print { .print { display: none; } main { padding: 0; max-width: none; } body { font-size: 11px; } @page { margin: 16mm; } }
-</style>
+{{template "style"}}
 </head>
 <body>
 <button class="print" onclick="window.print()">Print / Save as PDF</button>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{(index .Sides 0).Title}} vs {{(index .Sides 1).Title}} - design comparison</title>
+{{template "style"}}
+<style>
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+  .side { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; break-inside: avoid; }
+  .side .who { display: flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .side .who i { font-style: normal; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; color: #fff; font-size: 12px; background: #2f5d8a; }
+  .side.b .who i { background: #6b4fa8; }
+  .side p { margin: 2px 0; color: var(--ink2); }
+  .side .plan { color: var(--ink); }
+  .side .vd { margin-top: 8px; padding: 6px 8px; border-radius: 6px; }
+  .side .vd.not-ready { background: var(--failbg); }
+  .side .vd.incomplete { background: var(--inputbg); }
+  .side .vd.ready { background: var(--passbg); }
+  ul.bottom { margin: 0; padding-left: 18px; }
+  ul.bottom li { margin: 3px 0; }
+  tr.group th { padding-top: 12px; color: var(--ink); font-size: 12px; border-bottom: 1px solid var(--ink); }
+  td small { display: block; color: var(--ink2); font-size: 11px; }
+  td.better { font-weight: 700; color: var(--pass); background: var(--passbg); }
+  td.better::before { content: "✓ "; }
+  @media (max-width: 520px) { .sides { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<button class="print" onclick="window.print()">Print / Save as PDF</button>
+<main>
+  <h1>Design comparison: A and B</h1>
+  <p class="sub">{{(index .Sides 0).Title}} against {{(index .Sides 1).Title}} · {{.System}} units</p>
+
+  <div class="sides">
+    {{- range .Sides}}
+    <div class="side {{.Key}}">
+      <div class="who"><i>{{upper .Key}}</i>{{.Title}}</div>
+      <p>{{.Building}} · {{.Code}}</p>
+      {{range .Plan}}<p class="plan">{{.}}</p>{{end}}
+      <div class="vd {{.Verdict.Status}}"><b>{{verdictLabel .Verdict.Status}}.</b> {{.Verdict.Headline}}</div>
+    </div>
+    {{- end}}
+  </div>
+
+  <h2>Bottom line</h2>
+  <ul class="bottom">{{range .Summary}}<li>{{.}}</li>{{end}}</ul>
+  {{if not .SameBuilding}}<p class="note">A and B are different buildings or targets, so this compares two projects rather than two designs for one building.</p>{{end}}
+
+  <h2>Measures</h2>
+  <table>
+    <tr><th>Measure</th><th class="n">A</th><th class="n">B</th></tr>
+    {{- range .Groups}}
+    <tr class="group"><th colspan="3">{{.Name}}</th></tr>
+    {{- range .Rows}}
+    <tr><td>{{.Label}}{{with .Note}}<small>{{.}}</small>{{end}}</td><td class="n{{if eq .Better "a"}} better{{end}}">{{.A}}</td><td class="n{{if eq .Better "b"}} better{{end}}">{{.B}}</td></tr>
+    {{- end}}
+    {{- end}}
+  </table>
+  <p class="note">A tick marks the better value: fewer cars, shorter times and fewer problems, more capacity. Simulated differences within the 95% confidence intervals, and differences under 0.5%, get no tick. Hoistway length adds up every car's rise, including separate fire service cars.</p>
+
+  <h2>Checklist items that differ</h2>
+  {{if .Items}}
+  <table>
+    <tr><th>Requirement</th><th class="n" style="width:70px">A</th><th class="n" style="width:70px">B</th></tr>
+    {{- range .Items}}
+    <tr><td><b>{{.Topic}}:</b> {{.Requirement}}</td><td class="n">{{if .A}}<span class="st {{.A}}">{{statusLabel .A}}</span>{{else}}–{{end}}</td><td class="n">{{if .B}}<span class="st {{.B}}">{{statusLabel .B}}</span>{{else}}–{{end}}</td></tr>
+    {{- end}}
+  </table>
+  {{else}}
+  <p class="note">A and B get the same result on every checklist item.</p>
+  {{end}}
+  <p class="note"><b>{{.Disclaimer}}</b></p>
+</main>
+</body>
+</html>

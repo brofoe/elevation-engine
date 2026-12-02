@@ -1,0 +1,34 @@
+section,item,A,B,unit,better,note
+Comparison,Units,metric,metric,,,JSON exports are always SI
+Comparison,Design,20-floor office,"20-floor office, 8 cars",,,
+Comparison,Building,"20 floors at 3.50 m, 1200 people above the lobby","20 floors at 3.50 m, 1200 people above the lobby",,,
+Comparison,Code family,ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction),ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction),,,
+Comparison,Cars,6 cars × 1250 kg at 3.50 m/s,8 cars × 1250 kg at 3.50 m/s,,,
+Comparison,Verdict,not-ready,not-ready,,,
+Comparison,Headline,"Not ready: 4 problems to fix, 5 questions to answer and 2 advisory warnings for the owner to accept or fix.",Not ready: 3 problems to fix and 5 questions to answer.,,,
+Bottom line,B has 2 more passenger cars compared with A.,,,,,
+Bottom line,"Better on 13 of 19 measures: A on 2, B on 11; the rest are the same or within simulation noise.",,,,,
+Bottom line,"Checklist: 2 items differ; A does better on 0, B on 2.",,,,,
+Design,Zones,1,1,,,
+Design,Passenger cars,6,8,,A,
+Design,"Hoistway length, all cars",399,532,m,A,sum of every car's rise
+Design,Largest rated load,1250,1250,kg,,
+Design,Fastest speed,3.50,3.50,m/s,,
+Capacity (formula),Interval,26.0,19.5,s,B,
+Capacity (formula),5-minute handling capacity,12.3,16.4,%,B,
+Capacity (formula),Average wait,22.1,16.5,s,B,
+Capacity (formula),Average time to destination,64.6,64.6,s,,
+Simulation,Interval,25.4,14.7,s,B,
+Simulation,Average wait,28.6,9.8,s,B,
+Simulation,Share of demand carried,96.8,98.6,%,B,
+Safety,"Demand carried, one car out",84.1,98.5,%,B,
+Safety,"Fire recall, all cars at the lobby",36.8,36.5,s,,average
+Safety,"Evacuation, everyone out",17.0,12.9,min,B,
+Safety,Evacuation with firefighters' cars taken,24.4,17.0,min,B,
+Checklist,Problems to fix,4,3,,B,
+Checklist,Questions to answer,5,5,,,
+Checklist,Advisory warnings,2,0,,B,
+Checklist item that differs,"Redundancy: With one car out of service (maintenance or breakdown), the remaining cars still carry the target demand.",warn,pass,,B,guide-one-car-out-capacity
+Checklist item that differs,"Redundancy: With one car out of service, the interval stays within the target.",warn,pass,,B,guide-one-car-out-interval
+Notes,"A better mark means lower is better for times, cars and problems and higher for capacity; none is given within simulation noise or rounding, or across different buildings.",,,,,
+Notes,"Screening aid only, not a compliance certification. Clause references and limits are UNVERIFIED until checked against the adopted code editions; the authority having jurisdiction and a qualified elevator consultant decide compliance.",,,,,

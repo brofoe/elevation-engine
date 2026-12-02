@@ -75,9 +75,23 @@ func TestAPI(t *testing.T) {
 		t.Errorf("compare with a broken B: %d %v", code, cmpErr)
 	}
 
+	// The comparison downloads as CSV in the requested units (ADR-0018).
+	b, _ := json.Marshal(map[string]scenario.File{"a": f, "b": g})
+	resp, err := http.Post(ts.URL+"/api/compare?format=csv&units=imperial", "application/json", bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmpCSV := new(bytes.Buffer)
+	_, _ = cmpCSV.ReadFrom(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.Contains(resp.Header.Get("Content-Disposition"), "-vs-") ||
+		!strings.HasPrefix(cmpCSV.String(), "section,item,A,B") || !strings.Contains(cmpCSV.String(), ",ft,") {
+		t.Errorf("compare csv: %d %q %.200s", resp.StatusCode, resp.Header.Get("Content-Disposition"), cmpCSV)
+	}
+
 	// The report downloads as CSV, in the requested units.
-	b, _ := json.Marshal(f)
-	resp, err := http.Post(ts.URL+"/api/report?format=csv&units=imperial", "application/json", bytes.NewReader(b))
+	b, _ = json.Marshal(f)
+	resp, err = http.Post(ts.URL+"/api/report?format=csv&units=imperial", "application/json", bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
 	}

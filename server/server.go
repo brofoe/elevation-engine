@@ -317,6 +317,8 @@ func (s *server) assess(w http.ResponseWriter, r *http.Request) {
 
 // compare checks two projects (workspaces A and B) and returns them side
 // by side (report.Compare). Body: {"a": scenario.File, "b": scenario.File}.
+// ?format=csv or html (with units=metric|imperial) gives the comparison as
+// a document (ADR-0018); the default is JSON in SI.
 func (s *server) compare(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		A scenario.File `json:"a"`
@@ -343,7 +345,21 @@ func (s *server) compare(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, report.Compare(reps[0], reps[1]))
+	c := report.Compare(reps[0], reps[1])
+	units := r.URL.Query().Get("units")
+	switch r.URL.Query().Get("format") {
+	case "csv":
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+slug(c.A.Title)+"-vs-"+slug(c.B.Title)+`.csv"`)
+		_ = report.CompareCSV(w, c, units)
+	case "html":
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_ = report.CompareHTML(w, c, units)
+	case "", "json":
+		writeJSON(w, c)
+	default:
+		writeError(w, errors.New("format must be json, csv or html"))
+	}
 }
 
 // report returns the architect report as JSON (SI) or CSV

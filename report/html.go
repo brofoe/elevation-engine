@@ -1,29 +1,37 @@
 package report
 
 import (
-	_ "embed"
+	"embed"
 	"html/template"
 	"io"
 	"strconv"
+	"strings"
 
 	"elevatorsim/design"
 	"elevatorsim/study"
 )
 
-//go:embed report.html.tmpl
-var htmlSource string
+// The printed documents: the report, the comparison and the style they
+// share (common.tmpl).
+//
+//go:embed *.tmpl
+var templateFS embed.FS
 
-var htmlTemplate = template.Must(template.New("report").Funcs(template.FuncMap{
+var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"pct":        func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) },
 	"min":        func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) },
 	"s":          func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) },
 	"itemStatus": itemStatus,
+	"upper":      strings.ToUpper,
+	"verdictLabel": func(st string) string {
+		return map[string]string{NotReady: "Not ready", Incomplete: "Questions open", Ready: "Ready for review"}[st]
+	},
 	"statusLabel": func(st string) string {
 		return map[string]string{
 			"pass": "Pass", "fail": "Fail", "warn": "Warn", "needs-input": "Input", "not-applicable": "N/A",
 		}[st]
 	},
-}).Parse(htmlSource))
+}).ParseFS(templateFS, "*.tmpl"))
 
 // htmlData is what the template sees: the report plus unit-converted
 // strings, so the template stays free of unit logic.
@@ -95,5 +103,5 @@ func HTML(w io.Writer, r Report, system string) error {
 			data.Zones = append(data.Zones, hz)
 		}
 	}
-	return htmlTemplate.Execute(w, data)
+	return templates.ExecuteTemplate(w, "report.html.tmpl", data)
 }

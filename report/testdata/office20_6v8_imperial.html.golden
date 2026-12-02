@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>20-floor office vs 20-floor office, 8 cars - design comparison</title>
+<style>
+  :root { --ink: #1a1a1a; --ink2: #555; --line: #d9d9d9; --fail: #b42324; --failbg: #fbe7e7; --input: #8a5a00; --inputbg: #fff4d9; --pass: #006c10; --passbg: #e5f6e8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 24px 48px; }
+  h1 { font-size: 22px; margin: 0 0 2px; }
+  h2 { font-size: 15px; margin: 26px 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--ink); break-after: avoid; }
+  .sub { color: var(--ink2); margin: 0; }
+  .verdict { margin-top: 18px; padding: 14px 16px; border-radius: 8px; border: 1px solid var(--line); }
+  .verdict.not-ready { background: var(--failbg); border-color: #e8b4b4; }
+  .verdict.incomplete { background: var(--inputbg); border-color: #ecd59a; }
+  .verdict.ready { background: var(--passbg); border-color: #a9d8b0; }
+  .verdict b.head { font-size: 16px; display: block; }
+  ol { margin: 8px 0 0; padding-left: 20px; }
+  ol li { margin: 3px 0; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11.5px; color: var(--ink2); font-weight: 600; }
+  td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tr { break-inside: avoid; }
+  .st { display: inline-block; min-width: 46px; text-align: center; font-weight: 700; font-size: 11px; padding: 1px 6px; border-radius: 4px; }
+  .st.fail { color: var(--fail); background: var(--failbg); }
+  .st.needs-input { color: var(--input); background: var(--inputbg); }
+  .st.pass { color: var(--pass); background: var(--passbg); }
+  .st.not-applicable { color: var(--ink2); background: #eee; }
+  .st.warn { color: var(--input); background: var(--inputbg); }
+  .clause { color: var(--ink2); font-size: 11.5px; }
+  .uv { font-size: 10px; font-weight: 700; color: var(--input); }
+  .note { color: var(--ink2); font-size: 12px; }
+  .print { position: fixed; top: 12px; right: 12px; padding: 8px 14px; border: 0; border-radius: 6px; background: #257de0; color: #fff; font-weight: 600; cursor: pointer; }
+  @media (max-width: 520px) { main { padding: 20px 12px 32px; } th, td { padding: 4px 3px; } td.n { white-space: normal; } }
+  @media print { .print { display: none; } main { padding: 0; max-width: none; } body { font-size: 11px; } @page { margin: 16mm; } }
+</style>
+<style>
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+  .side { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; break-inside: avoid; }
+  .side .who { display: flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .side .who i { font-style: normal; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; color: #fff; font-size: 12px; background: #2f5d8a; }
+  .side.b .who i { background: #6b4fa8; }
+  .side p { margin: 2px 0; color: var(--ink2); }
+  .side .plan { color: var(--ink); }
+  .side .vd { margin-top: 8px; padding: 6px 8px; border-radius: 6px; }
+  .side .vd.not-ready { background: var(--failbg); }
+  .side .vd.incomplete { background: var(--inputbg); }
+  .side .vd.ready { background: var(--passbg); }
+  ul.bottom { margin: 0; padding-left: 18px; }
+  ul.bottom li { margin: 3px 0; }
+  tr.group th { padding-top: 12px; color: var(--ink); font-size: 12px; border-bottom: 1px solid var(--ink); }
+  td small { display: block; color: var(--ink2); font-size: 11px; }
+  td.better { font-weight: 700; color: var(--pass); background: var(--passbg); }
+  td.better::before { content: "✓ "; }
+  @media (max-width: 520px) { .sides { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<button class="print" onclick="window.print()">Print / Save as PDF</button>
+<main>
+  <h1>Design comparison: A and B</h1>
+  <p class="sub">20-floor office against 20-floor office, 8 cars · imperial units</p>
+
+  <div class="sides">
+    <div class="side a">
+      <div class="who"><i>A</i>20-floor office</div>
+      <p>20 floors at 11.48 ft, 1200 people above the lobby · ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction)</p>
+      <p class="plan">6 cars × 2756 lb at 689 fpm</p>
+      <div class="vd not-ready"><b>Not ready.</b> Not ready: 4 problems to fix, 5 questions to answer and 2 advisory warnings for the owner to accept or fix.</div>
+    </div>
+    <div class="side b">
+      <div class="who"><i>B</i>20-floor office, 8 cars</div>
+      <p>20 floors at 11.48 ft, 1200 people above the lobby · ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction)</p>
+      <p class="plan">8 cars × 2756 lb at 689 fpm</p>
+      <div class="vd not-ready"><b>Not ready.</b> Not ready: 3 problems to fix and 5 questions to answer.</div>
+    </div>
+  </div>
+
+  <h2>Bottom line</h2>
+  <ul class="bottom"><li>B has 2 more passenger cars compared with A.</li><li>Better on 13 of 19 measures: A on 2, B on 11; the rest are the same or within simulation noise.</li><li>Checklist: 2 items differ; A does better on 0, B on 2.</li></ul>
+  
+
+  <h2>Measures</h2>
+  <table>
+    <tr><th>Measure</th><th class="n">A</th><th class="n">B</th></tr>
+    <tr class="group"><th colspan="3">Design</th></tr>
+    <tr><td>Zones</td><td class="n">1</td><td class="n">1</td></tr>
+    <tr><td>Passenger cars</td><td class="n better">6</td><td class="n">8</td></tr>
+    <tr><td>Hoistway length, all cars<small>sum of every car&#39;s rise</small></td><td class="n better">1309 ft</td><td class="n">1745 ft</td></tr>
+    <tr><td>Largest rated load</td><td class="n">2756 lb</td><td class="n">2756 lb</td></tr>
+    <tr><td>Fastest speed</td><td class="n">689 fpm</td><td class="n">689 fpm</td></tr>
+    <tr class="group"><th colspan="3">Capacity (formula)</th></tr>
+    <tr><td>Interval</td><td class="n">26.0 s</td><td class="n better">19.5 s</td></tr>
+    <tr><td>5-minute handling capacity</td><td class="n">12.3%</td><td class="n better">16.4%</td></tr>
+    <tr><td>Average wait</td><td class="n">22.1 s</td><td class="n better">16.5 s</td></tr>
+    <tr><td>Average time to destination</td><td class="n">64.6 s</td><td class="n">64.6 s</td></tr>
+    <tr class="group"><th colspan="3">Simulation</th></tr>
+    <tr><td>Interval</td><td class="n">25.4 s</td><td class="n better">14.7 s</td></tr>
+    <tr><td>Average wait</td><td class="n">28.6 s</td><td class="n better">9.8 s</td></tr>
+    <tr><td>Share of demand carried</td><td class="n">96.8%</td><td class="n better">98.6%</td></tr>
+    <tr class="group"><th colspan="3">Safety</th></tr>
+    <tr><td>Demand carried, one car out</td><td class="n">84.1%</td><td class="n better">98.5%</td></tr>
+    <tr><td>Fire recall, all cars at the lobby<small>average</small></td><td class="n">36.8 s</td><td class="n">36.5 s</td></tr>
+    <tr><td>Evacuation, everyone out</td><td class="n">17.0 min</td><td class="n better">12.9 min</td></tr>
+    <tr><td>Evacuation with firefighters&#39; cars taken</td><td class="n">24.4 min</td><td class="n better">17.0 min</td></tr>
+    <tr class="group"><th colspan="3">Checklist</th></tr>
+    <tr><td>Problems to fix</td><td class="n">4</td><td class="n better">3</td></tr>
+    <tr><td>Questions to answer</td><td class="n">5</td><td class="n">5</td></tr>
+    <tr><td>Advisory warnings</td><td class="n">2</td><td class="n better">0</td></tr>
+  </table>
+  <p class="note">A tick marks the better value: fewer cars, shorter times and fewer problems, more capacity. Simulated differences within the 95% confidence intervals, and differences under 0.5%, get no tick. Hoistway length adds up every car's rise, including separate fire service cars.</p>
+
+  <h2>Checklist items that differ</h2>
+  
+  <table>
+    <tr><th>Requirement</th><th class="n" style="width:70px">A</th><th class="n" style="width:70px">B</th></tr>
+    <tr><td><b>Redundancy:</b> With one car out of service (maintenance or breakdown), the remaining cars still carry the target demand.</td><td class="n"><span class="st warn">Warn</span></td><td class="n"><span class="st pass">Pass</span></td></tr>
+    <tr><td><b>Redundancy:</b> With one car out of service, the interval stays within the target.</td><td class="n"><span class="st warn">Warn</span></td><td class="n"><span class="st pass">Pass</span></td></tr>
+  </table>
+  
+  <p class="note"><b>Screening aid only, not a compliance certification. Clause references and limits are UNVERIFIED until checked against the adopted code editions; the authority having jurisdiction and a qualified elevator consultant decide compliance.</b></p>
+</main>
+</body>
+</html>
