@@ -1,6 +1,7 @@
 package study
 
 import (
+	"math"
 	"reflect"
 	"testing"
 
@@ -64,5 +65,31 @@ func TestMeanCI(t *testing.T) {
 	}
 	if one := meanCI([]float64{7}); one.Mean != 7 || one.CI95 != 0 {
 		t.Errorf("single value: %+v", one)
+	}
+}
+
+// TestTrafficProfiles checks the two-way checks: one per profile at its
+// demand, travel time being the wait plus the ride, and a design that
+// meets up-peak keeping up with lunch traffic.
+func TestTrafficProfiles(t *testing.T) {
+	v := smallValidation(t)
+	ps := design.Profiles()
+	if len(v.Traffic) != len(ps) {
+		t.Fatalf("%d traffic checks, want %d", len(v.Traffic), len(ps))
+	}
+	for i, tc := range v.Traffic {
+		p, ch := ps[i], tc.Check
+		if tc.Profile != p || ch.Name != p.ID {
+			t.Errorf("check %d is %q for %+v, want %+v", i, ch.Name, tc.Profile, p)
+		}
+		if want := p.Per5Min(v.Design.Population, v.Criteria); ch.ArrivalsPer5m != want {
+			t.Errorf("%s: %v arrivals per 5 min, want %v", p.ID, ch.ArrivalsPer5m, want)
+		}
+		if math.Abs(ch.AvgTravel.Mean-(ch.AvgWait.Mean+ch.AvgRide.Mean)) > 0.01 {
+			t.Errorf("%s: travel %.2f s is not wait %.2f + ride %.2f", p.ID, ch.AvgTravel.Mean, ch.AvgWait.Mean, ch.AvgRide.Mean)
+		}
+	}
+	if lunch := v.Traffic[0].Check; !lunch.DeliveredOK() {
+		t.Errorf("lunch: carries %.0f of %.0f per 5 min with %.1f left over", lunch.HC5.Mean, lunch.ArrivalsPer5m, lunch.Unserved.Mean)
 	}
 }

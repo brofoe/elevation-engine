@@ -125,6 +125,20 @@ func printValidation(w io.Writer, chosen *design.Candidate, v study.Validation) 
 		fmt.Fprintln(w, "Simulation shows the design does NOT meet the targets at the required demand.")
 	}
 
+	if len(v.Traffic) > 0 {
+		fmt.Fprintln(w, "\nTWO-WAY TRAFFIC (sized for up-peak; these are advice, ADR-0024)")
+		tw = tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
+		fmt.Fprintln(tw, "\tArrivals per 5 min\tCarried per 5 min\tAvg wait s\t95th pct wait s\tAvg travel s\tKeeps up\t")
+		for _, t := range v.Traffic {
+			ch := t.Check
+			fmt.Fprintf(tw, "%s (%s)\t%.0f\t%.1f ± %.1f\t%.1f ± %.1f\t%.1f ± %.1f\t%.1f ± %.1f\t%s\t\n", t.Profile.Name, t.Profile.Mix(),
+				ch.ArrivalsPer5m, ch.HC5.Mean, ch.HC5.CI95, ch.AvgWait.Mean, ch.AvgWait.CI95, ch.P95Wait.Mean, ch.P95Wait.CI95,
+				ch.AvgTravel.Mean, ch.AvgTravel.CI95, map[bool]string{true: "yes", false: "NO"}[ch.DeliveredOK()])
+		}
+		tw.Flush()
+		fmt.Fprintln(w, "Travel is from arriving at the landing to leaving the car: the wait plus the ride.")
+	}
+
 	fmt.Fprintln(w, "\nNotes:")
 	fmt.Fprintln(w, "  - Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call), ADA/A17.1 guidance (unverified);")
 	fmt.Fprintln(w, "    the formulas have no minimum, so simulation is slower where only one or two people leave per stop.")

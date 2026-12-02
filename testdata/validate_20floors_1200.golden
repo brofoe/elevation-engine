@@ -21,6 +21,12 @@ REQUIREMENT CHECK: arrivals at the target, 12% of 1200 people per 5 minutes
      Passengers per trip                  12.6 ± 0.7        
 Simulation shows the design does NOT meet the targets at the required demand.
 
+TWO-WAY TRAFFIC (sized for up-peak; these are advice, ADR-0024)
+                                                         Arrivals per 5 min  Carried per 5 min   Avg wait s  95th pct wait s  Avg travel s  Keeps up
+       Lunch peak (45% in, 45% out, 10% between floors)                 144        147.2 ± 3.4  45.3 ± 11.2     113.8 ± 26.5  117.6 ± 15.6       yes
+  Mid-day two-way (40% in, 40% out, 20% between floors)                 108        108.9 ± 3.1   31.3 ± 3.9      82.1 ± 11.5    87.3 ± 7.4       yes
+Travel is from arriving at the landing to leaving the car: the wait plus the ride.
+
 Notes:
   - Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call), ADA/A17.1 guidance (unverified);
     the formulas have no minimum, so simulation is slower where only one or two people leave per stop.

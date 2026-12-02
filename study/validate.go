@@ -45,6 +45,7 @@ type Check struct {
 	AvgWait       Stat              `json:"avgWait"`
 	P95Wait       Stat              `json:"p95Wait"`
 	AvgRide       Stat              `json:"avgRide"`
+	AvgTravel     Stat              `json:"avgTravel"` // wait plus ride
 	Interval      Stat              `json:"interval"`
 	RTT           Stat              `json:"rtt"`
 	AvgLoad       Stat              `json:"avgLoad"`
@@ -60,6 +61,16 @@ type Validation struct {
 	Options     Options         `json:"options"`
 	Capacity    Check           `json:"capacity"`    // arrivals at the design's calculated capacity
 	Requirement Check           `json:"requirement"` // arrivals at the target demand
+	// Traffic is the design under each two-way profile
+	// (design.Profiles), for wait, travel time and throughput beyond the
+	// up-peak it is sized for.
+	Traffic []TrafficCheck `json:"traffic"`
+}
+
+// TrafficCheck is the design under one two-way traffic profile.
+type TrafficCheck struct {
+	Profile design.Profile `json:"profile"`
+	Check   Check          `json:"check"`
 }
 
 // SimConfig builds the simulation configuration matching design r.
@@ -90,18 +101,29 @@ func Validate(r design.Result, c design.Criteria, o Options) (Validation, error)
 	if err := cfg.Validate(); err != nil {
 		return Validation{}, err
 	}
-	v := Validation{Design: r, Criteria: c, Options: o}
+	v := Validation{Design: r, Criteria: c, Options: o, Traffic: []TrafficCheck{}}
 	v.Capacity = runCheck("capacity",
-		"arrivals at the design's calculated handling capacity", cfg, r.HC5, o)
+		"arrivals at the design's calculated handling capacity", cfg, r.HC5, upPeak, o)
 	v.Requirement = requirementCheck(cfg, r.Population, c, o)
+	for _, p := range design.Profiles() {
+		mix := func(perSecond float64) sim.Traffic {
+			return sim.TwoWay{PerSecond: perSecond, Incoming: p.Incoming, Outgoing: p.Outgoing}
+		}
+		per5m := p.Per5Min(r.Population, c)
+		v.Traffic = append(v.Traffic, TrafficCheck{Profile: p, Check: runCheck(p.ID,
+			fmt.Sprintf("%s: %s, %.0f people per 5 minutes", p.Name, p.Mix(), per5m), cfg, per5m, mix, o)})
+	}
 	return v, nil
 }
+
+// upPeak is the traffic of the sizing checks.
+func upPeak(perSecond float64) sim.Traffic { return sim.UpPeak{PerSecond: perSecond} }
 
 // requirementCheck simulates arrivals at the demand the criteria require.
 func requirementCheck(cfg sim.Config, population int, c design.Criteria, o Options) Check {
 	return runCheck("requirement",
 		fmt.Sprintf("arrivals at the target, %.0f%% of %d people per 5 minutes", c.MinHC5Percent, population),
-		cfg, float64(population)*c.MinHC5Percent/100, o)
+		cfg, float64(population)*c.MinHC5Percent/100, upPeak, o)
 }
 
 // IntervalOK reports whether the simulated interval meets the target.
@@ -136,11 +158,13 @@ func forSeeds[T any](n int, f func(i int) T) []T {
 	return out
 }
 
-func runCheck(name, desc string, cfg sim.Config, per5m float64, o Options) Check {
+// runCheck simulates o.Seeds runs of the traffic made by traffic at per5m
+// arrivals per 5 minutes.
+func runCheck(name, desc string, cfg sim.Config, per5m float64, traffic func(perSecond float64) sim.Traffic, o Options) Check {
 	runs := forSeeds(o.Seeds, func(i int) metrics.Metrics {
 		c := cfg
 		c.Seed = o.FirstSeed + uint64(i)
-		return simulate(c, per5m/300, o)
+		return simulate(c, traffic(per5m/300), o)
 	})
 
 	stat := func(f func(metrics.Metrics) float64) Stat {
@@ -152,24 +176,25 @@ func runCheck(name, desc string, cfg sim.Config, per5m float64, o Options) Check
 	}
 	return Check{
 		Name: name, Description: desc, ArrivalsPer5m: per5m, Runs: runs,
-		AvgWait:  stat(func(m metrics.Metrics) float64 { return m.AvgWait }),
-		P95Wait:  stat(func(m metrics.Metrics) float64 { return m.P95Wait }),
-		AvgRide:  stat(func(m metrics.Metrics) float64 { return m.AvgRide }),
-		Interval: stat(func(m metrics.Metrics) float64 { return m.Interval }),
-		RTT:      stat(func(m metrics.Metrics) float64 { return m.RTT }),
-		AvgLoad:  stat(func(m metrics.Metrics) float64 { return m.AvgLoad }),
-		HC5:      stat(func(m metrics.Metrics) float64 { return m.HC5 }),
-		Unserved: stat(func(m metrics.Metrics) float64 { return float64(m.Unserved) }),
+		AvgWait:   stat(func(m metrics.Metrics) float64 { return m.AvgWait }),
+		P95Wait:   stat(func(m metrics.Metrics) float64 { return m.P95Wait }),
+		AvgRide:   stat(func(m metrics.Metrics) float64 { return m.AvgRide }),
+		AvgTravel: stat(func(m metrics.Metrics) float64 { return m.AvgTravel }),
+		Interval:  stat(func(m metrics.Metrics) float64 { return m.Interval }),
+		RTT:       stat(func(m metrics.Metrics) float64 { return m.RTT }),
+		AvgLoad:   stat(func(m metrics.Metrics) float64 { return m.AvgLoad }),
+		HC5:       stat(func(m metrics.Metrics) float64 { return m.HC5 }),
+		Unserved:  stat(func(m metrics.Metrics) float64 { return float64(m.Unserved) }),
 	}
 }
 
-// simulate runs one seed of up-peak traffic and measures it.
-func simulate(cfg sim.Config, perSecond float64, o Options) metrics.Metrics {
+// simulate runs one seed of traffic t and measures it.
+func simulate(cfg sim.Config, t sim.Traffic, o Options) metrics.Metrics {
 	s, err := sim.New(cfg)
 	if err != nil {
 		panic(err) // cfg was validated by the caller
 	}
-	if err := s.SetTraffic(sim.UpPeak{PerSecond: perSecond}); err != nil {
+	if err := s.SetTraffic(t); err != nil {
 		panic(err)
 	}
 	perMinute := int(60 / sim.TickSeconds)

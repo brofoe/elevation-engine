@@ -31,6 +31,9 @@ type Metrics struct {
 	P95Wait float64 `json:"p95Wait"`
 	MaxWait float64 `json:"maxWait"`
 	AvgRide float64 `json:"avgRide"` // boarding to alighting
+	// AvgTravel is arrival at the landing to alighting at the destination:
+	// the wait plus the ride, the passenger's whole journey.
+	AvgTravel float64 `json:"avgTravel"`
 
 	// Lobby departures with passengers aboard, in the window.
 	Departures int     `json:"departures"`
@@ -45,7 +48,7 @@ type Metrics struct {
 func Compute(s *sim.Simulation, w Window) Metrics {
 	var m Metrics
 	var waits []float64
-	var rideSum float64
+	var rideSum, travelSum float64
 	for _, p := range s.Passengers {
 		if !w.contains(p.ArriveTick) {
 			continue
@@ -58,6 +61,7 @@ func Compute(s *sim.Simulation, w Window) Metrics {
 		m.Served++
 		waits = append(waits, seconds(p.BoardTick-p.ArriveTick))
 		rideSum += seconds(p.AlightTick - p.BoardTick)
+		travelSum += seconds(p.AlightTick - p.ArriveTick)
 	}
 	if m.Served > 0 {
 		sort.Float64s(waits)
@@ -65,6 +69,7 @@ func Compute(s *sim.Simulation, w Window) Metrics {
 		m.P95Wait = waits[int(math.Ceil(0.95*float64(len(waits))))-1]
 		m.MaxWait = waits[len(waits)-1]
 		m.AvgRide = rideSum / float64(m.Served)
+		m.AvgTravel = travelSum / float64(m.Served)
 	}
 
 	var lastAny = -1

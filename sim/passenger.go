@@ -47,6 +47,39 @@ func (UpPeak) Trip(r *rand.Rand, b Building) (int, int) {
 	return 1, low + r.IntN(b.Floors-low+1)
 }
 
+// TwoWay is two-way traffic, such as the lunch peak: Poisson arrivals, each
+// trip incoming (lobby to a floor above), outgoing (a floor above to the
+// lobby) or interfloor (between two floors above the lobby), by the given
+// shares; the rest of the trips are interfloor. Floors are chosen
+// uniformly from those the group serves (equal floor populations). A
+// group serving one floor above the lobby has no interfloor trips: they
+// become outgoing.
+type TwoWay struct {
+	PerSecond float64 // mean arrival rate
+	Incoming  float64 // share of trips from the lobby up, 0..1
+	Outgoing  float64 // share of trips down to the lobby, 0..1
+}
+
+func (t TwoWay) NextGap(r *rand.Rand) float64 { return r.ExpFloat64() / t.PerSecond }
+
+func (t TwoWay) Trip(r *rand.Rand, b Building) (int, int) {
+	low := max(2, b.LowestServed)
+	n := b.Floors - low + 1 // floors served above the lobby
+	x := r.Float64()
+	switch {
+	case x < t.Incoming:
+		return 1, low + r.IntN(n)
+	case x < t.Incoming+t.Outgoing || n < 2:
+		return low + r.IntN(n), 1
+	}
+	o := low + r.IntN(n)
+	d := low + r.IntN(n-1)
+	if d >= o {
+		d++
+	}
+	return o, d
+}
+
 // waitQueue holds waiting passenger IDs at one landing, one queue per
 // direction, oldest first.
 type waitQueue [2][]int
@@ -83,6 +116,14 @@ func (s *Simulation) AddPassenger(origin, dest int) error {
 func (s *Simulation) SetTraffic(t Traffic) error {
 	if u, ok := t.(UpPeak); ok && u.PerSecond <= 0 {
 		return fmt.Errorf("arrival rate must be positive, got %v", u.PerSecond)
+	}
+	if w, ok := t.(TwoWay); ok {
+		if w.PerSecond <= 0 {
+			return fmt.Errorf("arrival rate must be positive, got %v", w.PerSecond)
+		}
+		if w.Incoming < 0 || w.Outgoing < 0 || w.Incoming+w.Outgoing > 1+1e-9 {
+			return fmt.Errorf("traffic shares %v in and %v out must be 0 or more and add up to at most 1", w.Incoming, w.Outgoing)
+		}
 	}
 	s.traffic = t
 	if t != nil {
