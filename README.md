@@ -1,12 +1,17 @@
 # ElevatorSim
 
-Size, simulate and safety-check elevator systems for high-rise buildings. Built for architects: pick a building, get a recommended elevator group, watch it run, inject failures and a fire recall, and see a code checklist (ASME A17.1/IBC or EN 81).
+Size, simulate and safety-check the elevators of a high-rise building. It is built for architects: start from a preset building, get a recommended elevator group, check it by simulation, run the safety scenarios (fire recall with firefighter service, power loss on standby power, evacuation by elevator), compare two designs, and print a report for the code official with a spreadsheet of the numbers.
 
-> Screening aid only, not a compliance certification. Code clauses are UNVERIFIED until checked against the adopted code text.
+> **Screening aid only, not a compliance certification.** Code clauses and limits are UNVERIFIED until checked against the adopted code editions. The authority having jurisdiction and a qualified elevator consultant decide compliance.
+
+- **Design doc:** [docs/DESIGN.md](docs/DESIGN.md) (requirements, architecture, tool choices, testing).
+- **Decisions:** [docs/adr](docs/adr), 26 records.
+- **Assumptions and the code rules modelled:** [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md).
+- **Demo script:** [docs/DEMO.md](docs/DEMO.md).
 
 ## Run it
 
-You need [Go 1.26 or newer](https://go.dev/dl/).
+You need [Go 1.26 or newer](https://go.dev/dl/). Everything else is in the repository: the UI, three.js and OpenSeadragon are embedded in the binary, so it works offline.
 
 ```
 git clone <this repository>
@@ -14,22 +19,49 @@ cd ElevatorSim
 go run . serve
 ```
 
-The UI opens at http://localhost:8080. Use `-addr localhost:8081` if that port is taken, or `-open=false` to skip opening the browser.
+The UI opens at http://localhost:8080.
+
+- Use `-addr localhost:8081` if that port is taken.
+- Use `-open=false` to skip opening the browser.
+- Use `-data ""` to run without the slide store (captured runs are kept in a SQLite file).
 
 ## Using the UI
 
-- **Left:** start from a preset building, edit floors, population and targets, then press **Recommend a design** (or set cars, load and speed yourself). *Compare car counts* shows the trade-off.
-- **Center:** the live simulation. Play/pause (Space), step (`.`), 1×/10×/100×, up-peak or evacuation traffic. **Fire recall** sends every car to the lobby. Click a car to take it out of service or make it stuck between floors.
-- **Right:** the design check updates as you type. Live metrics come from the running simulation. **Run safety check** simulates one car out of service, a fire recall and an evacuation, then evaluates the code checklist.
-- **Header:** metric/imperial, light/dark, **Save** (a project file that replays the run exactly, what-ifs included), **Load**, **Export JSON**.
+The tabs are **Simulate**, **Compare A·B**, **Report** and **Inspector**. The header has metric/imperial, light/dark, **Save**, **Load** and **Export**.
+
+1. **Pick a preset** (Building, left). There are six, from a 12-floor office to a 60-floor supertall that needs zoning. Edit floors, population and targets as needed.
+2. **Press Recommend a design** (Elevators). It fills cars, rated load and speed with the smallest group that meets the targets, or a zoning plan. Any value can then be overridden. The **Design check** (right) updates as you type.
+3. **Watch it run** (center).
+   - Controls: play/pause (Space), step (`.`), 1×/10×/100×, and a 2D or 3D view.
+   - Traffic: up-peak, lunch, two-way or evacuation.
+   - What-ifs, all in one click:
+     - **Power loss** and **Fire recall**.
+     - Click a car to take it out of service or make it stuck.
+     - Click a recalled car to hand it to firefighters (Phase II).
+4. **Answer the code questions** (Code & fire strategy, left): ASME A17.1/IBC or EN 81, the declarations, car size and a separate fire service car.
+5. **Run safety check** (right). It simulates the morning rush, lunch and two-way traffic, one car out of service, fire recall with Phase II, evacuation and a power loss, then checks the code rules. The result is one verdict with the actions to take, often a one-click fix.
+6. **Compare A·B.** For example, "B is A with 8 cars" puts 6 cars against 8 side by side, with the better value marked only when it is beyond simulation noise.
+7. **Report.**
+   - The printable report becomes a PDF via the browser's print dialog.
+   - The Excel workbook and CSV hold the underlying numbers, every simulated run included.
+   - JSON holds the raw results.
+8. **Save** writes a project file. Loading it replays the run exactly, what-ifs included. **Capture slide** keeps a run as a zoomable slide in the Inspector.
 
 ## Command line
 
 ```
-go run . size -floors 20 -population 1200        # recommend cars, size and speed
-go run . validate -floors 20 -population 1200    # check the recommendation by simulation
-go run . check -floors 30 -population 1800       # safety scenarios + compliance checklist
-go test ./...
+go run . size -floors 20 -population 1200         # recommend cars, size and speed (-json)
+go run . size -floors 60 -floor-height 4 -population 3540   # too tall for one group: a zoning plan
+go run . validate -floors 20 -population 1200     # Monte Carlo check of the design, 20 seeds in parallel
+go run . check -floors 30 -population 1800 -code asme-ibc -declare standbyPower=yes,standbyCars=2,evacuationTargetMin=20
+go run . run -cars 3 -rate 30 -minutes 2 -log events   # a raw simulation as an event log
 ```
 
-Design decisions are in [docs/adr](docs/adr).
+## Tests
+
+```
+go vet ./... && gofmt -l . && go test ./...
+go test . -update && go test ./report -update && go test ./compliance -update   # after an intended output change
+```
+
+The architect-facing outputs (the `size`, `validate` and `check` text, and the report's HTML, CSV, workbook and verdict) are locked by golden files. The code rules table in docs/ASSUMPTIONS.md is generated from the rule files and locked by a test.
