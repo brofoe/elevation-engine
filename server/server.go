@@ -150,10 +150,11 @@ type Catalog struct {
 
 // CodeInfo is one selectable code family.
 type CodeInfo struct {
-	ID         string         `json:"id"`
-	Short      string         `json:"short"` // for the code switch
-	Name       string         `json:"name"`  // editions the rules were written against
-	Declarable []DeclaredFact `json:"declarable"`
+	ID          string                  `json:"id"`
+	Short       string                  `json:"short"` // for the code switch
+	Name        string                  `json:"name"`  // editions the rules were written against
+	FireService *compliance.FireService `json:"fireService,omitempty"`
+	Declarable  []DeclaredFact          `json:"declarable"`
 }
 
 // DeclaredFact is one fact the architect can declare.
@@ -165,14 +166,13 @@ type DeclaredFact struct {
 func (s *server) catalog(w http.ResponseWriter, r *http.Request) {
 	var out Catalog
 	for _, code := range compliance.Codes {
-		set, err := compliance.LoadRules(code)
+		set, err := compliance.Family(code)
 		if err != nil {
 			writeError(w, err)
 			return
 		}
 		names, _ := compliance.Declarable(code)
-		short := map[string]string{compliance.ASME: "ASME A17.1 / IBC", compliance.EN: "EN 81 / ISO 8100"}[code]
-		ci := CodeInfo{ID: code, Short: short, Name: set.Name}
+		ci := CodeInfo{ID: code, Short: set.Short, Name: set.Name, FireService: set.FireService}
 		for _, n := range names {
 			ci.Declarable = append(ci.Declarable, DeclaredFact{Name: n, FactInfo: compliance.Catalog[n]})
 		}
@@ -204,7 +204,7 @@ func (s *server) evaluate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if f.Compliance.Code == "" {
-		f.Compliance.Code = compliance.ASME
+		f.Compliance.Code = compliance.DefaultCode
 	}
 	relevant, err := compliance.Relevant(f.Compliance, plan, f.Criteria)
 	if err != nil {
@@ -260,7 +260,7 @@ func (s *server) recommend(w http.ResponseWriter, r *http.Request) {
 	space := design.DefaultSearchSpace()
 	code := f.Compliance.Code
 	if code == "" {
-		code = compliance.ASME
+		code = compliance.DefaultCode
 	}
 	loads, err := compliance.AccessibleLoads(code, space.Loads)
 	if err != nil {
@@ -410,7 +410,7 @@ func (s *server) report(w http.ResponseWriter, r *http.Request) {
 // buildReport evaluates, simulates (cached) and checks a project.
 func (s *server) buildReport(f scenario.File) (report.Report, compliance.Assessment, error) {
 	if f.Compliance.Code == "" {
-		f.Compliance.Code = compliance.ASME
+		f.Compliance.Code = compliance.DefaultCode
 	}
 	if err := f.Compliance.Validate(); err != nil {
 		return report.Report{}, compliance.Assessment{}, err

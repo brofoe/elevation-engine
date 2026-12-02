@@ -487,7 +487,7 @@ function renderTradeoff() {
 
 function comp() {
   const c = state.file.compliance;
-  c.code ||= "asme-ibc";
+  c.code ||= state.catalog?.codes[0]?.id || "asme-ibc"; // the first code is the default
   c.car ||= { widthMm: 0, depthMm: 0, doorMm: 0 };
   c.declared ||= {};
   return c;
@@ -589,7 +589,7 @@ function renderCarChoices() {
   const min = opt?.fireCar;
   setText($("fireCarHint"), fc
     ? (min && sameFireCar(fc, min) ? `The ${code} minimum: ${fireCarText(min)}, taking a stretcher. Edit below if yours differ.` : "Your fire service cars, outside the passenger group.")
-    : `The passenger cars are the fire service cars (${c.code === "en81" ? "one firefighters lift under EN 81-72" : "two under IBC §3007"}), so they must meet the fire service size and serve every floor.${min ? ` Separate cars start at the ${code} minimum: ${fireCarText(min)}.` : ""}`);
+    : `The passenger cars are the fire service cars${codeInfo()?.fireService ? ` (${codeInfo().fireService.basis})` : ""}, so they must meet the fire service size and serve every floor.${min ? ` Separate cars start at the ${code} minimum: ${fireCarText(min)}.` : ""}`);
   $("fcMinimum").hidden = !fc || !min || sameFireCar(fc, min);
 }
 
@@ -792,11 +792,12 @@ function wireCompliance() {
     if (!b || (b.dataset.fc === "separate") === !!c.fireServiceCar) return;
     if (b.dataset.fc === "group") c.fireServiceCar = undefined;
     else {
-      // Start from the code minimum (IBC §3007: two 1,600 kg cars; EN
-      // 81-72: one stretcher lift), checked by the server.
+      // Start from the code minimum (its rules file: IBC §3007 two
+      // 1,600 kg cars; EN 81-72 one stretcher lift), checked by the server.
       const min = carOptions()?.fireCar;
+      const fs = codeInfo()?.fireService;
       c.fireServiceCar = min ? structuredClone(min)
-        : { count: c.code === "en81" ? 1 : 2, ratedLoadKg: 1600, speed: 0, size: { widthMm: 0, depthMm: 0, doorMm: 0 } };
+        : { count: fs?.cars || 1, ratedLoadKg: fs?.ratedLoadKg || 1600, speed: 0, size: { widthMm: 0, depthMm: 0, doorMm: 0 } };
     }
     renderCompliance();
     onComplianceChanged();
