@@ -60,6 +60,11 @@ export class View3D {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.maxPolarAngle = Math.PI * 0.495; // stay above the ground
+    // Zoom toward the point under the pointer (or between the fingers), not
+    // the middle of the view, so any part of the tower can be looked at
+    // close up; the orbit centre follows. The fit button brings it back.
+    this.controls.zoomToCursor = true;
+    this.controls.zoomSpeed = 2; // about 10% a wheel notch: a 60-floor tower to one car in ~30 notches
     this.controls.addEventListener("change", () => { this.dirty = true; if (this.scene.fog) this.fog(); });
     this.controls.addEventListener("start", () => this.setTour(false));
     // On touch screens a vertical swipe must still scroll the page (the
@@ -462,7 +467,7 @@ export class View3D {
     this.controls.target.copy(target);
     const dir = new THREE.Vector3(0.42, 0.26, 1).normalize();
     this.camera.position.copy(target).addScaledVector(dir, dist + front);
-    this.controls.minDistance = 6;
+    this.controls.minDistance = 4; // close enough to see riders in a car
     this.controls.maxDistance = dist * 3;
     this.camera.far = dist * 8;
     this.camera.updateProjectionMatrix();

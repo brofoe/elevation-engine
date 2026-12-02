@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-01: 3D zoom ignored the mouse
+- Symptom: in the 3D view, scrolling always zoomed toward the middle of the tower, so a car or floor near the edge slid out of view instead of coming closer (reported by the user).
+- Cause: OrbitControls dollies toward its orbit target by default; `zoomToCursor` was off. Each wheel notch also zoomed only 5%, so a close-up took about 60 notches.
+- Fix: `zoomToCursor = true` and `zoomSpeed = 2`, and the closest distance went from 6 m to 4 m (`server/static/view3d.js`). The orbit centre follows the zoom; the fit button brings the whole building back, and the hint and its help say so.
+- Guard: comment at the option; checked in Chrome by zooming on the lobby cars and on the top floor (each stays under the pointer), then fitting.
+
 ## 2026-12-01: Slide colors were wrong in the viewer
 - Symptom: in the Inspector, a lightly used floor's ochre shade showed as bright lemon yellow, door halos as cyan, and the floor grid vanished on the light theme, though the tiles' pixels were right (checked by reading a tile back).
 - Cause: OpenSeadragon 5 draws with WebGL by default, and its drawer treated the tiles' non-premultiplied translucent pixels as premultiplied, brightening every partly transparent color.
