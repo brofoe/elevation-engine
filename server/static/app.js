@@ -1674,7 +1674,7 @@ async function getInspector() {
   if (!state.inspector) {
     const { Inspector } = await import("./inspector.js");
     state.inspector = new Inspector({
-      list: $("slideList"), empty: $("slideEmpty"), main: $("slideMain"), head: $("slideHead"),
+      list: $("slideList"), empty: $("slideEmpty"), main: $("slideMain"), head: $("slideHead"), key: $("slideKey"),
       stage: $("slideStage"), osd: $("osd"), axes: $("slideAxes"), pins: $("notePins"),
       tools: $("slideTools"), probe: $("slideProbe"), props: $("slideProps"),
     }, {

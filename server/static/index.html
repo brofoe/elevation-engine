@@ -440,14 +440,15 @@
       </div>
       <div class="insp-main" id="slideMain" hidden>
         <div class="insp-head" id="slideHead"></div>
+        <div class="slide-key" id="slideKey" aria-label="Key"></div>
         <div class="slide-stage" id="slideStage">
-          <div class="osd" id="osd" role="img" aria-label="Slide: car paths over time, floors up the side; click a point to inspect it"></div>
+          <div class="osd" id="osd" role="img" aria-label="Slide: three panels over time, car paths, people waiting per floor and each car's load; click a point to inspect it"></div>
           <canvas class="slide-axes" id="slideAxes" aria-hidden="true"></canvas>
           <div class="note-pins" id="notePins"></div>
           <div class="slide-tools" id="slideTools" role="group" aria-label="Zoom">
             <button type="button" class="btn icon small" data-slide="in" aria-label="Zoom in" title="Zoom in"><svg class="i"><use href="#i-plus"/></svg></button>
             <button type="button" class="btn icon small" data-slide="out" aria-label="Zoom out" title="Zoom out"><svg class="i"><use href="#i-minus"/></svg></button>
-            <button type="button" class="btn small" data-slide="floors" title="Every floor fills the height">Floors</button>
+            <button type="button" class="btn small" data-slide="floors" title="All three panels fill the height, from the start of the run">Fit</button>
             <button type="button" class="btn small" data-slide="whole" title="The whole run"><svg class="i"><use href="#i-fit"/></svg>Whole run</button>
           </div>
         </div>

@@ -1,9 +1,10 @@
 // Inspector: captured runs as slides (ADR-0017). The list is the slide
-// store; the viewer is OpenSeadragon on the server's Deep Zoom pyramid
-// (time across, floors up), with an axis overlay, what-if markers, notes
-// pinned to points, and a probe that asks the server what happened where
-// you click. JS computes no engine numbers: every figure comes from
-// /api/slides.
+// store; the viewer is OpenSeadragon on the server's Deep Zoom pyramid:
+// three panels on one time axis (ADR-0020): car paths, waiting and car
+// load. Around it: a key strip, an axis overlay with panel titles, floor
+// and car labels, what-if markers, notes pinned to points, and a probe that
+// asks the server what happened where you click. JS computes no engine
+// numbers: every figure and color comes from /api/slides.
 
 const OSD_SRC = "./vendor/openseadragon/openseadragon.min.js";
 let osdLoading;
@@ -78,6 +79,7 @@ export class Inspector {
       const b = e.target.closest("[data-slide]");
       if (!b || !this.viewer) return;
       const vp = this.viewer.viewport;
+      this.fitted = false;
       if (b.dataset.slide === "in") vp.zoomBy(2);
       else if (b.dataset.slide === "out") vp.zoomBy(0.5);
       else if (b.dataset.slide === "whole") this.fitWhole();
@@ -166,6 +168,7 @@ export class Inspector {
     this.els.main.hidden = false;
     for (const c of this.els.list.querySelectorAll("[data-acc]")) c.setAttribute("aria-pressed", String(c.dataset.acc === acc));
     this.renderHead();
+    this.renderKey();
     this.renderProps();
     this.renderProbe();
     if (!this.viewer) this.makeViewer(OSD);
@@ -198,6 +201,11 @@ export class Inspector {
     });
     this.viewer = v;
     v.addHandler("open", () => { this.fitFloors(true); this.draw(); });
+    // The viewer learns its size a frame late when it opens as the tab
+    // appears (on a phone the first fit left the slide short of the
+    // stage), and a phone turns: refit until the user moves the view.
+    v.addHandler("resize", () => { if (this.fitted && this.info) this.fitFloors(true); });
+    for (const ev of ["canvas-press", "canvas-scroll", "canvas-pinch"]) v.addHandler(ev, () => { this.fitted = false; });
     v.addHandler("update-viewport", () => this.draw());
     v.addHandler("canvas-click", (e) => {
       if (!e.quick || !this.info) return;
@@ -209,8 +217,9 @@ export class Inspector {
     v.addHandler("open-failed", () => this.hooks.toast("Could not open the slide."));
   }
 
-  // fitFloors: every floor fills the height; starts at the beginning.
+  // fitFloors: every panel fills the height; starts at the beginning.
   fitFloors(immediately = false) {
+    this.fitted = true;
     const g = this.info.geometry;
     const el = this.els.osd;
     const w = Math.min(g.width, g.height * (el.clientWidth / Math.max(1, el.clientHeight)));
@@ -228,10 +237,22 @@ export class Inspector {
     const p = this.viewer.viewport.imageToViewerElementCoordinates(new window.OpenSeadragon.Point(x, y));
     return [p.x + this.els.osd.offsetLeft, p.y + this.els.osd.offsetTop];
   }
-  // y of a height in floors above the lobby, in image pixels.
+  // y of a height in floors above the lobby, in image pixels (car paths).
   yOf(floors) {
-    const g = this.info.geometry;
-    return g.height - g.floorPx / 2 - floors * g.floorPx;
+    const p = this.info.geometry.panels[0];
+    return p.y + p.h - p.rowPx / 2 - floors * p.rowPx;
+  }
+
+  // where says what an image point is, as the probe will: the floor in the
+  // car paths and waiting panels, the car in the load panel.
+  where(y) {
+    const g = this.info.geometry, [paths, wait] = g.panels, gap = wait.y - (paths.y + paths.h);
+    const clamp = (f) => Math.max(1, Math.min(this.info.floors, f));
+    if (y < paths.y + paths.h + gap / 2) return { floor: clamp(Math.round((paths.y + paths.h - y) / paths.rowPx + 0.5)) };
+    if (y < wait.y + wait.h + gap / 2 || !g.lanes.length) return { floor: clamp(this.info.floors - Math.floor((y - wait.y) / wait.rowPx)) };
+    let lane = g.lanes[0];
+    for (const l of g.lanes) if (y >= l.y) lane = l;
+    return { car: lane.car };
   }
 
   draw() {
@@ -260,7 +281,6 @@ export class Inspector {
     const [x0] = this.px(0, 0), [x1] = this.px(g.width, 0);
     const pxPerSec = (x1 - x0) / (g.width * ts);
     const [, yTop] = this.px(0, 0), [, yBot] = this.px(0, g.height);
-    const floorPx = (yBot - yTop) / this.info.floors;
     ctx.font = "11px system-ui, sans-serif";
     ctx.textBaseline = "middle";
     const gutter = this.els.osd.offsetLeft, foot = H - this.els.osd.offsetTop - this.els.osd.clientHeight;
@@ -319,16 +339,57 @@ export class Inspector {
     }
     ctx.restore(); // the clip
 
-    // Floor labels in the left gutter, thinned so they never collide.
+    // The left gutter: each panel's title (turned, like an axis title),
+    // then its floor or car labels, thinned so they never collide.
+    const scale = (yBot - yTop) / g.height; // screen px per image px
+    const top = (p) => yTop + p.y * scale, bottom = (p) => yTop + (p.y + p.h) * scale;
+    const floorLabels = (p) => {
+      const rowPx = p.rowPx * scale;
+      const every = [1, 2, 5, 10, 20, 50].find((n) => n * rowPx >= 14) || 100;
+      for (let f = 1; f <= this.info.floors; f++) {
+        if (f !== 1 && f % every) continue;
+        const y = bottom(p) - (f - 0.5) * rowPx;
+        if (y < 6 || y > H - foot - 4) continue;
+        ctx.fillText(f === 1 ? "L" : String(f), gutter - 7, y);
+      }
+    };
     ctx.save();
     ctx.fillStyle = ink; ctx.textAlign = "right";
-    const every = [1, 2, 5, 10, 20, 50].find((n) => n * floorPx >= 15) || 100;
-    for (let f = 1; f <= this.info.floors; f++) {
-      if (f !== 1 && f % every) continue;
-      const y = yBot - (f - 0.5) * floorPx;
-      if (y < 6 || y > H - foot - 4) continue;
-      ctx.fillText(f === 1 ? "L" : String(f), gutter - 7, y);
+    for (const p of g.panels) {
+      if (p.kind === "paths" || p.kind === "waiting") floorLabels(p);
     }
+    const lanePx = g.panels[2].rowPx * scale;
+    if (lanePx >= 9) {
+      ctx.font = `${Math.min(11, Math.floor(lanePx * 0.8))}px ${css.getPropertyValue("--font-mono").trim() || "monospace"}`;
+      for (const l of g.lanes) {
+        const y = yTop + (l.y + g.panels[2].rowPx / 2 + 1) * scale;
+        if (y < 6 || y > H - foot - 4) continue;
+        const label = this.info.cars[l.car]?.label || "";
+        ctx.fillStyle = ink;
+        ctx.fillText(label, gutter - 7, y);
+        ctx.fillStyle = this.info.legend.cars[l.car];
+        ctx.fillRect(gutter - 11 - ctx.measureText(label).width - 6, y - 3, 6, 6);
+      }
+    }
+    // Panel titles, turned, at the gutter's left edge; the number alone
+    // when the panel is too short for its title.
+    ctx.font = `600 10.5px ${css.getPropertyValue("--font-display").trim() || "system-ui"}`;
+    ctx.textAlign = "center";
+    g.panels.forEach((p, i) => {
+      const a = Math.max(2, top(p)), b = Math.min(H - foot - 2, bottom(p));
+      if (b - a < 12) return;
+      const text = `${i + 1}  ${p.title.toUpperCase()}`;
+      const label = ctx.measureText(text).width + 8 <= b - a ? text : String(i + 1);
+      ctx.save();
+      ctx.translate(9, (a + b) / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = strong;
+      ctx.fillText(label, 0, 0);
+      ctx.restore();
+      ctx.strokeStyle = ink; ctx.globalAlpha = 0.35; // a bracket along the panel
+      ctx.beginPath(); ctx.moveTo(17.5, a + 2); ctx.lineTo(17.5, b - 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    });
     ctx.restore();
 
     // Time along the bottom: the step that keeps labels about 80 px apart.
@@ -385,6 +446,7 @@ export class Inspector {
 
   // zoomTo centers a point at a zoom where a floor is about 28 px tall.
   zoomTo(x, y) {
+    this.fitted = false;
     const vp = this.viewer.viewport;
     const g = this.info.geometry;
     const H = this.els.osd.clientHeight;
@@ -415,7 +477,7 @@ export class Inspector {
     const out = this.els.probe;
     const p = this.probe;
     if (!p) {
-      out.innerHTML = `<p class="probe-hint">Click anywhere on the slide to see that floor and moment: who was waiting, the nearest car and its stops. Double-click or scroll to zoom.</p>`;
+      out.innerHTML = `<p class="probe-hint">Click a point on the slide. In <b>1 Car paths</b> or <b>2 Waiting</b>: that floor at that moment, who was waiting and the nearest car's stops. In <b>3 Car load</b>: that car, its riders and its stops. Double-click or scroll to zoom.</p>`;
       return;
     }
     const stopRow = (s, cls) => `<tr class="${cls}"><td>${floorName(s.floor)}</td><td>${t(s.open, true)}</td><td>${dur(Math.max(0, s.close - s.open))}</td><td>${s.boarded}</td><td>${s.alighted}</td></tr>`;
@@ -434,9 +496,12 @@ export class Inspector {
           <b>#${w.id}</b> to ${w.dest === 1 ? "the lobby" : `floor ${w.dest}`}
           <small>arrived ${t(w.arrive)} · ${w.board ? `waited ${dur(w.wait)}, took car ${esc(w.car)}` : `still waiting (${dur(w.wait)})`}${w.alight ? `, out at ${t(w.alight)}` : ""}</small>
         </button></li>`).join("")}</ul>${p.moreWaiting ? `<p class="muted">and ${p.moreWaiting} more</p>` : ""}` : "";
+    const head = p.panel === "load" && c
+      ? `Car ${esc(c.label)} <span class="muted">at ${t(p.seconds, true)}, ${p.floor === 1 ? "at the lobby" : `floor ${p.floor}`}</span>`
+      : `${floorName(p.floor)} <span class="muted">at ${t(p.seconds, true)}</span>`;
     out.innerHTML = `
       <div class="probe-head">
-        <h3>${floorName(p.floor)} <span class="muted">at ${t(p.seconds, true)}</span></h3>
+        <h3>${head}</h3>
         <button type="button" class="btn small" data-probe="note"><svg class="i"><use href="#i-pin"/></svg>Pin a note here</button>
       </div>
       <form class="note-form" hidden><label class="sr-only" for="noteText">Note</label>
@@ -512,6 +577,38 @@ export class Inspector {
       <button type="button" class="btn small danger" data-act="delete" title="Delete this slide and its notes"><svg class="i"><use href="#i-x"/></svg>Delete</button>`;
   }
 
+  whereText(y) {
+    const w = this.where(y);
+    return w.car !== undefined ? `car ${esc(this.info.cars[w.car]?.label)}` : floorName(w.floor).toLowerCase().replace("lobby", "the lobby");
+  }
+
+  // renderKey is the legend strip over the slide: one group per panel, in
+  // the colors the tiles use (from the server), and the what-if marker.
+  renderKey() {
+    const i = this.info, L = i.legend;
+    const zones = i.zones.filter(Boolean);
+    const chip = (ci) => `<span class="k-car"><i style="background:${L.cars[ci]}"></i>${esc(i.cars[ci].label)}</span>`;
+    let cars;
+    if (zones.length) {
+      cars = i.zones.map((z, zi) => {
+        const list = i.cars.map((c, ci) => (c.zone === zi ? ci : -1)).filter((ci) => ci >= 0);
+        return list.length ? `<span class="k-zone"><small>${esc(z)}</small>${list.map(chip).join("")}</span>` : "";
+      }).join("");
+    } else {
+      cars = i.cars.map((_, ci) => chip(ci)).join("");
+    }
+    const heat = L.heat.map((h) => `<span class="k-step"><i style="background:${h.color}"></i>${h.max ? `${h.min}–${h.max}` : `${h.min}+`}</span>`).join("");
+    this.els.key.innerHTML = `
+      <div class="k-group"><span class="k-title"><b>1</b>Car paths</span><span class="k-items">${cars}<span class="k-item"><i class="k-dash" style="background:${L.cars[0]}"></i>doors open</span></span></div>
+      <div class="k-group"><span class="k-title"><b>2</b>Waiting</span><span class="k-items"><span class="k-scale">${heat}</span><span class="k-item">people on the floor</span></span></div>
+      <div class="k-group"><span class="k-title"><b>3</b>Car load</span><span class="k-items">
+        <span class="k-item"><i class="k-fill" style="--c:${L.cars[0]}"></i>riders (full lane = full car)</span>
+        <span class="k-item"><i class="k-band" style="background:${L.stuck}"></i>stuck</span>
+        <span class="k-item"><i class="k-band" style="background:${L.recalled}"></i>recalled</span>
+        <span class="k-item"><i class="k-band k-hatch" style="--c:${L.oos}"></i>out of service</span></span></div>
+      ${i.actions.length ? `<div class="k-group"><span class="k-items"><span class="k-item"><i class="k-whatif"></i>what-if</span></span></div>` : ""}`;
+  }
+
   renderProps() {
     const i = this.info, g = i.geometry, s = i.summary;
     const created = new Date(i.created).toLocaleString([], { dateStyle: "medium", timeStyle: "medium" });
@@ -529,7 +626,7 @@ export class Inspector {
           ${row("Cars", `${i.cars.length}${zones.length ? ` in ${zones.length} zones` : ""}`)}
           ${row("Passengers", i.passengers)}
           ${row("What-ifs", i.actions.length ? i.actions.map((a) => `${t(a.tick * i.tickSeconds)} ${a.kind === "recall" ? "fire recall" : `car ${esc(i.cars[a.car]?.label)} ${ACTION_TEXT[a.kind]}`}`).join("<br>") : "none")}
-          ${row("Image", `${g.width.toLocaleString()} × ${g.height.toLocaleString()} px, ${g.maxLevel + 1} levels`, "Full resolution: 1 px per 0.1 s across, 40 px per floor")}
+          ${row("Image", `${g.width.toLocaleString()} × ${g.height.toLocaleString()} px, ${g.maxLevel + 1} levels`, "Full resolution: 1 px per 0.1 s across; car paths 40 px a floor, waiting 12 px a floor, 30 px a car's lane")}
           ${row("Scan", `${(i.scanBytes / 1024).toFixed(0)} kB`)}
           ${row("SHA-256", `<code>${esc(i.hash.slice(0, 16))}…</code>`, i.hash)}
         </table>
@@ -545,19 +642,9 @@ export class Inspector {
         </table>
       </section>
       <section>
-        <h4>Legend</h4>
-        <ul class="slide-legend">
-          ${zones.length ? zones.map((z, k) => `<li><i class="sw zone${k}"></i><span>${esc(z)} cars</span></li>`).join("") : `<li><i class="sw car"></i><span>Car path: height over time</span></li>`}
-          <li><i class="sw thick"></i><span>Thicker line: more riders</span></li>
-          <li><i class="sw halo"></i><span>Halo: doors open at a stop</span></li>
-          <li><i class="sw stuck"></i><span>Stuck</span><i class="sw recalled"></i><span>Recalled</span><i class="sw oos"></i><span>Out of service</span></li>
-          <li><i class="sw heat"></i><span>Shading: people waiting on the floor (darkest at ${i.heatFull}+)</span></li>
-        </ul>
-      </section>
-      <section>
         <h4>Notes <small class="muted">${i.notes.length || ""}</small></h4>
         ${i.notes.length ? `<ol class="notes">${i.notes.map((n) => `
-          <li><button type="button" class="note-go" data-go="${n.id}">${esc(n.text)}<small>${t(n.x * i.tickSeconds)}, ${floorName(Math.max(1, Math.min(i.floors, Math.round((g.height - n.y) / g.floorPx + 0.5))))}</small></button>
+          <li><button type="button" class="note-go" data-go="${n.id}">${esc(n.text)}<small>${t(n.x * i.tickSeconds)}, ${this.whereText(n.y)}</small></button>
           <button type="button" class="btn icon small" data-del="${n.id}" aria-label="Delete note"><svg class="i"><use href="#i-x"/></svg></button></li>`).join("")}</ol>`
           : `<p class="muted">Click a point on the slide, then Pin a note here.</p>`}
       </section>`;
