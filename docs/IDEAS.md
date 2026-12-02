@@ -8,8 +8,8 @@ Reassessed on 2026-12-01 against the NovoPath brief and the cut line in CLAUDE.m
 |---|---|
 | Recommender (formulas, validated by simulation) | Done: one group or up to 4 zones; accessible car sizes only (ADR-0004, 0005, 0011) |
 | Architect report (wait, interval, HC5, checklist; PDF, CSV, JSON; metric/imperial) | Done, plus a title block with a design reference, an Excel workbook with every run (ADR-0009, ADR-0022), and energy use and operating cost (ADR-0025) |
-| Compliance, both code families, data-driven | Done: 38 rules (17 ASME/IBC, 16 EN, 5 design guidance), cited and UNVERIFIED, advisories, one-click car remedies (ADR-0007, 0010, 0012); a code family is one rules file, added with no Go change (ADR-0023) |
-| Safety scenarios | Phase I recall, one car out, evacuation by elevator (with the evacuation dispatcher and firefighters' cars taken), stuck and out-of-service cars. **Missing:** Phase II firefighter service, power loss with generator, door, sensor and overload faults |
+| Compliance, both code families, data-driven | Done: 41 rules (18 ASME/IBC, 17 EN, 6 design guidance), cited and UNVERIFIED, advisories, one-click car remedies (ADR-0007, 0010, 0012); a code family is one rules file, added with no Go change (ADR-0023) |
+| Safety scenarios | Phase I recall with Phase II firefighter service, power loss on standby power, evacuation by elevator (with the evacuation dispatcher, with firefighters' cars taken and on standby power), one car out, stuck and out-of-service cars; all live what-ifs (ADR-0026). **Missing:** door, sensor and overload faults |
 | Buildings and presets | Done: 6 presets from 12 to 60 floors, wide and slim |
 | Traffic | Sized for up-peak; the lunch peak and mid-day two-way traffic are simulated for every design (wait, travel time, people carried per 5 min) and are live run modes (ADR-0024). **Missing:** down-peak and passenger traits (wheelchair, luggage) |
 | Dispatch | Collective plus the evacuation dispatcher. **Missing:** cost-based group control, destination dispatch, head-to-head comparison |
@@ -17,7 +17,7 @@ Reassessed on 2026-12-01 against the NovoPath brief and the cut line in CLAUDE.m
 | UI | One screen, presets, Recommend, live shafts, what-ifs, save/load replay, help everywhere, phone layout, workspaces A/B with Compare (ADR-0013), tabs, 3D view, Inspector with captured runs as zoomable slides (ADR-0014–0017). **Missing:** the Report dashboard |
 | Process | 12 ADRs, a fix log, unit, determinism and golden tests. **Missing:** an up-to-date README or design doc, and the demo video |
 
-The architect path, from preset to recommended design to safety check to verdict to fixes to report, works end to end for every preset, including the supertall one. The biggest gaps against the brief are **Phase II and power loss**, **down-peak** and **dispatch comparison**.
+The architect path, from preset to recommended design to safety check to verdict to fixes to report, works end to end for every preset, including the supertall one. The biggest gaps against the brief are **down-peak** and **dispatch comparison** (Phase II and power loss were added on 2026-12-02, ADR-0026).
 
 ## UI plan (decided with the user, 2026-12-01)
 
@@ -46,11 +46,11 @@ The audience is mainly the NovoPath review and the demo video, and first impress
 2. **Hoistway and core area.** Architects size the core. From the car size and the code's clearances, give the hoistway's width and depth, then the core area per zone (shafts, lobby depth) and the floor area that zoning frees above the low-rise. This turns "21 cars" into square metres per floor, which is what the plan needs.
 3. ~~**Lunch and down-peak traffic.**~~ Lunch and mid-day two-way done (ADR-0024), as advice next to the up-peak sizing. Down-peak is still missing.
 4. ~~**Energy use and operating cost.**~~ Done (ADR-0025): energy per simulated trip from its S-curve, load and counterweight, regeneration on or off, scaled to a year by usage plus standby, priced with a tariff and maintenance; in the report, workbook, CSV, Compare and the Simulate tab.
-5. **Power loss on standby power.** IBC and EN ask for standby power; the checklist only asks whether it's declared. Simulate a generator that runs N cars at a time (recall them in turn, then evacuate with N), and give the time to bring everyone down. This can make "standby power: yes" a measured result.
+5. ~~**Power loss on standby power.**~~ Done (ADR-0026). IBC and EN ask for standby power; the checklist only asks whether it's declared. Simulate a generator that runs N cars at a time (recall them in turn, then evacuate with N), and give the time to bring everyone down. This can make "standby power: yes" a measured result.
 
 ### Medium value: safety breadth and realism
 
-6. **Phase II firefighter service.** A car under in-car control, called from the fire floor, that occupants can't use. The evacuation already removes firefighters' cars; Phase II would show the firefighters' own travel times.
+6. ~~**Phase II firefighter service.**~~ Done (ADR-0026). A car under in-car control, called from the fire floor, that occupants can't use. The evacuation already removes firefighters' cars; Phase II would show the firefighters' own travel times.
 7. **A fire floor in the UI.** The engine already supports `sim.Evacuation{FireFloor}`. A floor picker on the Evacuation mode, and the fire floor and the floors above in the evacuation scenario.
 8. **Passenger traits.** Wheelchair users (about twice the floor space, longer transfer), luggage in hotels. This lowers real capacity, especially in the hotel preset.
 9. **Destination dispatch and a dispatch comparison.** The brief names it, and it sits third in the cut line. Destination dispatch lets fewer cars meet up-peak, which could change a recommendation.
