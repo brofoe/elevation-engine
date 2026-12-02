@@ -17,7 +17,13 @@ This page lists what the numbers rest on. The code rules at the end are generate
 - Arrivals follow a Poisson process at the target demand: the target handling capacity (12% of the population in 5 minutes by default) spread evenly over time.
 - Passengers per car: rated load ÷ 75 kg, rounded down (EN 81-20, unverified). ASME sizes cars by platform area instead, which the checklist checks as a car-size rule. The sizing formula assumes cars leave the lobby 80% full on average.
 - Design targets by default (office): interval at most 30 s, handling capacity at least 12% of the population per 5 minutes. Both can be changed.
-- Not modelled yet: lunch and two-way traffic, down-peak, and individual passenger traits (mobility aids, luggage).
+- **Lunch and two-way traffic** are simulated for every design as well, but they don't size it (ADR-0024). Trips are up from the lobby, down to it, or between two floors above it, with floors chosen at random as above:
+  - **Lunch peak:** 45% up, 45% down, 10% between floors, at the up-peak target demand.
+  - **Mid-day two-way:** 40% up, 40% down, 20% between floors, at 75% of it.
+
+  These mixes are assumptions from CIBSE Guide D practice for offices (unverified). If the cars can't keep up with one, the verdict gives advice, not a failure.
+- **Measures, for each traffic:** the people carried per 5 minutes (peak throughput), the average and 95th percentile wait (arrival at the landing to boarding), and the average travel time (arrival at the landing to leaving the car: the wait plus the ride).
+- Not modelled yet: down-peak, a different population per floor, and individual passenger traits (mobility aids, luggage).
 
 ## Cars, motion and doors
 
