@@ -21,6 +21,7 @@ import (
 
 	"elevatorsim/compliance"
 	"elevatorsim/design"
+	"elevatorsim/energy"
 	"elevatorsim/report"
 	"elevatorsim/scenario"
 	"elevatorsim/store"
@@ -302,6 +303,7 @@ type Assessed struct {
 	compliance.Assessment
 	Simulation report.Simulation `json:"simulation"`
 	Verdict    report.Verdict    `json:"verdict"`
+	Energy     energy.Year       `json:"energy"`
 }
 
 func (s *server) assess(w http.ResponseWriter, r *http.Request) {
@@ -314,7 +316,7 @@ func (s *server) assess(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, Assessed{Assessment: a, Simulation: rep.Simulation, Verdict: rep.Verdict})
+	writeJSON(w, Assessed{Assessment: a, Simulation: rep.Simulation, Verdict: rep.Verdict, Energy: rep.Energy})
 }
 
 // compare checks two projects (workspaces A and B) and returns them side
@@ -413,6 +415,9 @@ func (s *server) buildReport(f scenario.File) (report.Report, compliance.Assessm
 		f.Compliance.Code = compliance.DefaultCode
 	}
 	if err := f.Compliance.Validate(); err != nil {
+		return report.Report{}, compliance.Assessment{}, err
+	}
+	if err := f.EnergyInputs().Validate(); err != nil {
 		return report.Report{}, compliance.Assessment{}, err
 	}
 	plan, err := f.Evaluate()

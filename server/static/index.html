@@ -229,6 +229,34 @@
         </details>
       </div>
     </section>
+
+    <section class="card" aria-labelledby="energyTitle" id="energyCard">
+      <div class="card-head"><h2 id="energyTitle">Energy &amp; cost <button class="help" data-help="energyCard"></button></h2></div>
+      <div class="stack">
+        <label class="field"><span>Electricity price <button class="help" data-help="tariff"></button></span>
+          <div class="input"><input id="enPrice" type="number" min="0" max="10" step="0.01" inputmode="decimal"><span class="unit" id="enPriceUnit">per kWh</span></div></label>
+        <label class="field"><span>Maintenance <button class="help" data-help="maintenance"></button></span>
+          <div class="input"><input id="enMaint" type="number" min="0" step="100" inputmode="decimal"><span class="unit" id="enMaintUnit">per car a year</span></div></label>
+        <div class="field"><span>Drives <button class="help" data-help="regen"></button></span>
+          <div class="seg block" role="group" aria-label="Drives" id="regenSeg">
+            <button type="button" data-regen="0" aria-pressed="true">Standard</button>
+            <button type="button" data-regen="1" aria-pressed="false">Regenerative</button>
+          </div>
+        </div>
+        <details class="disclose" id="usageBox">
+          <summary><span>Usage and currency</span><small id="usageSummary"></small></summary>
+          <div class="grid2">
+            <label class="field"><span>Trips a day <button class="help" data-help="trips"></button></span>
+              <div class="input"><input id="enTrips" type="number" min="0.5" max="50" step="0.5" inputmode="decimal"><span class="unit">/ person</span></div></label>
+            <label class="field"><span>Days a year</span>
+              <div class="input"><input id="enDays" type="number" min="1" max="366" step="1" inputmode="numeric"></div></label>
+          </div>
+          <label class="field"><span>Currency</span>
+            <div class="input"><input id="enCur" type="text" maxlength="8" autocomplete="off" spellcheck="false"></div></label>
+          <small class="hint">A preset sets the usage for its building type. Costs are shown in this currency.</small>
+        </details>
+      </div>
+    </section>
   </div>
 
   <!-- ============ center: live simulation ============ -->

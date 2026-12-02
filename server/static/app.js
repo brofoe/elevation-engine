@@ -511,6 +511,85 @@ function codeInfo() {
 }
 
 // renderCompliance redraws the whole card: on start, load, code or unit change.
+// ------------------------------------------------------------------ energy
+//
+// Energy & cost inputs (ADR-0025): a tariff, maintenance, the drives and
+// the building's usage. Amounts are in the chosen currency, with no unit
+// conversion; the estimate itself comes from the server.
+
+function energyIn() {
+  state.file.energy ||= structuredClone(state.defaults.energy);
+  return state.file.energy;
+}
+
+function renderEnergy() {
+  const e = energyIn();
+  const put = (id, v) => { const el = $(id); if (document.activeElement !== el) { el.value = v; el.closest(".input").classList.remove("invalid"); } };
+  put("enPrice", e.pricePerKWh);
+  put("enMaint", e.maintenancePerCar);
+  put("enTrips", e.tripsPerPerson);
+  put("enDays", e.daysPerYear);
+  put("enCur", e.currency);
+  for (const b of $("regenSeg").querySelectorAll("button")) b.setAttribute("aria-pressed", String((b.dataset.regen === "1") === !!e.regenerative));
+  renderEnergyLabels();
+}
+
+function renderEnergyLabels() {
+  const e = energyIn();
+  setText($("enPriceUnit"), `${e.currency} per kWh`);
+  setText($("enMaintUnit"), `${e.currency} per car a year`);
+  setText($("usageSummary"), `${e.tripsPerPerson} trips a day, ${e.daysPerYear} days, ${e.currency}`);
+}
+
+function wireEnergy() {
+  const num = (id, key, min, max, whole) => $(id).addEventListener("input", (ev) => {
+    const v = parseFloat(ev.target.value);
+    const box = ev.target.closest(".input");
+    const ok = Number.isFinite(v) && v >= min && v <= max && (!whole || Number.isInteger(v));
+    box.classList.toggle("invalid", !ok);
+    if (!ok) return;
+    energyIn()[key] = v;
+    renderEnergyLabels();
+    onComplianceChanged();
+  });
+  num("enPrice", "pricePerKWh", 0, 10);
+  num("enMaint", "maintenancePerCar", 0, 1e6);
+  num("enTrips", "tripsPerPerson", 0.1, 50);
+  num("enDays", "daysPerYear", 1, 366, true);
+  $("enCur").addEventListener("input", (ev) => {
+    const c = ev.target.value.trim();
+    if (!c) return;
+    energyIn().currency = c.slice(0, 8);
+    renderEnergyLabels();
+    onComplianceChanged();
+  });
+  $("regenSeg").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-regen]");
+    if (!b) return;
+    energyIn().regenerative = b.dataset.regen === "1";
+    renderEnergy();
+    onComplianceChanged();
+  });
+}
+
+// renderEnergyResult shows the assessment's yearly estimate.
+function renderEnergyResult(en) {
+  if (!en || !en.zones) return "";
+  const e = en.inputs, cur = e.currency;
+  const n = (v) => Math.round(v).toLocaleString();
+  const perTrip = en.zones.length === 1 ? `${en.zones[0].whPerTrip.toFixed(1)} Wh per passenger trip` : en.zones.map((z) => `${z.name.toLowerCase()} ${z.whPerTrip.toFixed(1)} Wh`).join(", ") + " per passenger trip";
+  const regen = e.regenerative
+    ? `Regenerative drives return ${n(en.returnKWh)} kWh a year (${Math.round(100 * en.returnKWh / Math.max(1, en.runningKWh))}% of the running energy), already subtracted.`
+    : `Regenerative drives would return about ${n(en.returnKWh)} kWh a year (${Math.round(100 * en.returnKWh / Math.max(1, en.runningKWh))}% of the running energy).`;
+  return `
+    <h3>Energy and operating cost ${hb("energyResult")}</h3>
+    <div class="tiles energy-tiles">
+      <div class="tile"><span>Energy a year</span><strong>${n(en.totalKWh)}<small>kWh</small></strong><small class="sub">${n(en.kWhPerCar)} kWh a car, ${en.cars} car${en.cars === 1 ? "" : "s"}</small></div>
+      <div class="tile"><span>Operating cost a year</span><strong>${n(en.operatingCost)}<small>${esc(cur)}</small></strong><small class="sub">energy ${n(en.energyCost)} + maintenance ${n(en.maintenanceCost)}</small></div>
+    </div>
+    <p class="sub energy-note">Estimate: ${esc(perTrip)}, ${n(en.runningKWh)} kWh running and ${n(en.standbyKWh)} kWh standby a year. ${esc(regen)}</p>`;
+}
+
 function renderCompliance() {
   if (!state.catalog) return;
   const c = comp();
@@ -524,6 +603,7 @@ function renderCompliance() {
   $("declList").dataset.key = ""; // answers may have changed (load)
   renderDeclarations();
   $("carSizeZones").hidden = !zoned();
+  renderEnergy();
 
   const sys = U.getSystem();
   for (const fd of OPT_FIELDS) {
@@ -1212,6 +1292,8 @@ function renderSafety() {
     <div class="scenario"><div class="body">
       <div class="title"><span>Evacuation by elevator ${hb("evacScenario")}</span><span class="pill ${ev.complete ? "st-info" : "st-fail"}">${icon(ev.complete ? "lift" : "x")}${ev.complete ? "Measured" : "Fail"}</span></div><p>${esc(evText)}</p></div></div>
 
+    ${renderEnergyResult(a.energy)}
+
     <h3>Code checklist ${hb("checklist")}</h3>
     <p class="sub">${esc(cl.codeName)}</p>
     <div class="summary-chips">
@@ -1791,8 +1873,11 @@ function wireTabs() {
 }
 
 // cmpValue shows a comparison value by its kind (SI from the server).
-function cmpValue(kind, v) {
+function cmpValue(kind, v, unit) {
   switch (kind) {
+    case "wh": return `${v.toFixed(1)} Wh`;
+    case "kwh": return `${Math.round(v).toLocaleString()} kWh`;
+    case "money": return `${unit} ${Math.round(v).toLocaleString()}`;
     case "count": return String(Math.round(v));
     case "s": return `${v.toFixed(1)} s`;
     case "min": return mins(v);
@@ -1830,7 +1915,7 @@ function renderCompare() {
       group = r.group;
       rows += `<tr class="group"><th colspan="3">${esc(group)}</th></tr>`;
     }
-    const cell = (k, v) => `<td class="v${r.better === k ? " better" : ""}">${r.better === k ? icon("check") : ""}${esc(cmpValue(r.kind, v))}</td>`;
+    const cell = (k, v) => `<td class="v${r.better === k ? " better" : ""}">${r.better === k ? icon("check") : ""}${esc(cmpValue(r.kind, v, r.unit))}</td>`;
     rows += `<tr><td>${esc(r.label)}${r.note ? `<small>${esc(r.note)}</small>` : ""}</td>${cell("a", r.a)}${cell("b", r.b)}</tr>`;
   }
   const pill = (st) => (st ? statusPill(st) : `<span class="pill st-na">–</span>`);
@@ -1922,6 +2007,7 @@ function wire() {
       onFieldInput(FIELDS.find((f) => f.id === "cars"), el);
     });
   }
+  wireEnergy();
   $("projectName").addEventListener("input", (e) => { state.file.name = e.target.value; });
   $("preset").addEventListener("change", (e) => {
     const p = state.presets.find((x) => x.id === e.target.value);
@@ -1930,6 +2016,8 @@ function wire() {
     state.file.presetId = p.id;
     state.file.building = { floors: p.floors, floorHeight: p.floorHeight, population: p.population };
     state.file.criteria = { ...p.criteria };
+    if (p.usage) Object.assign(energyIn(), p.usage);
+    renderEnergy();
     if (!state.file.name || prevPreset) state.file.name = p.name;
     state.zoneSel = 0;
     renderInputs();

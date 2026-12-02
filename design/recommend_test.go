@@ -74,10 +74,14 @@ func TestRecommendRespectsRestrictedSearch(t *testing.T) {
 	}
 }
 
-// TestPresetsAreUsable: every preset sizes without error, and only the
-// supertall preset (the zoning example) has no passing single group.
+// TestPresetsAreUsable: every preset sizes without error, only the
+// supertall preset (the zoning example) has no passing single group, and
+// every preset has a usage for the energy estimate.
 func TestPresetsAreUsable(t *testing.T) {
 	for _, p := range Presets() {
+		if u := p.Usage; u.TripsPerPerson <= 0 || u.DaysPerYear < 1 || u.DaysPerYear > 366 {
+			t.Errorf("%s: usage %+v", p.ID, u)
+		}
 		in := DefaultInputs()
 		in.Floors, in.FloorHeight, in.Population = p.Floors, p.FloorHeight, p.Population
 		rec, err := Recommend(in, p.Criteria, DefaultSearchSpace())

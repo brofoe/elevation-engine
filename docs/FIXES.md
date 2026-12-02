@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-02: A new card jumped to the top on phones
+- Symptom: on a phone, the new Energy & cost card showed first, above Building.
+- Cause: the phone layout flattens the columns (`display: contents`) and places each card with an `order` by its position in its column. A fourth card in the inputs column had no rule, so it took the default order 0, ahead of everything.
+- Fix: the code and energy cards share order 6, just before the results they feed (`server/static/style.css`).
+- Guard: comment at the rule. Any card added to a column needs an `order` rule; check phones at 390 px.
+
 ## 2026-12-02: The printed report called an advisory a failure
 - Symptom: for a single group, the report's safety table showed "One car out of service" as **Fail**, and the CSV and workbook marked its rows `fail`, while the checklist, the verdict and the UI called it an advisory warning. A code official reading the PDF would see a failure the design doesn't have.
 - Cause: the single-group template branch and `report/csv.go` used pass/fail; only the zoned branch had been changed to pass/warn when redundancy became advisory (ADR-0010).
