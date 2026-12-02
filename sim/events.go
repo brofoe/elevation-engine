@@ -20,6 +20,9 @@ const (
 	InService     // an out-of-service car takes calls again
 	Stuck         // a car stops dead in the hoistway (fault); riders are trapped
 	Released      // a stuck car is freed and levels to the nearest floor
+	PowerLost     // normal power fails: every car stops where it is
+	StandbyOn     // standby power supplies the elevators; Floor is where cars are lowered
+	PhaseII       // firefighters take a recalled car (Phase II); Target is their floor
 )
 
 func (k EventKind) String() string {
@@ -52,6 +55,12 @@ func (k EventKind) String() string {
 		return "Stuck"
 	case Released:
 		return "Released"
+	case PowerLost:
+		return "PowerLost"
+	case StandbyOn:
+		return "StandbyOn"
+	case PhaseII:
+		return "PhaseII"
 	}
 	return fmt.Sprintf("EventKind(%d)", int(k))
 }
@@ -85,6 +94,8 @@ func (e Event) String() string {
 		detail = fmt.Sprintf("floor=%d p%d -> %d", e.Floor, e.Passenger, e.Target)
 	case Boarded, Alighted:
 		detail = fmt.Sprintf("floor=%d p%d load=%d", e.Floor, e.Passenger, e.Load)
+	case PhaseII:
+		detail = fmt.Sprintf("floor=%d -> %d", e.Floor, e.Target)
 	}
 	return fmt.Sprintf("%-9s %-5s %-19s %s", t, car, e.Kind, detail)
 }

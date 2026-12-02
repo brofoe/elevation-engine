@@ -28,6 +28,17 @@ type Simulation struct {
 	recallFloor int         // Phase I recall level while recall is active, else 0
 	nextArrival float64     // seconds
 	waiting     []waitQueue // indexed by floor
+
+	powerOut  bool    // normal power has failed (PowerFail)
+	standby   Standby // the standby supply after a power failure
+	standbyAt int     // tick the standby supply starts
+	standbyOn bool    // StandbyOn emitted
+}
+
+// Standby is the standby (emergency) power supply for the elevators.
+type Standby struct {
+	Cars       int // cars it can run at once; 0 means no standby power
+	StartTicks int // ticks from the power failure until it supplies the elevators
 }
 
 // New creates a simulation with every car idle at the lobby (floor 1).
@@ -78,16 +89,157 @@ func (s *Simulation) Done() bool {
 func (s *Simulation) Step() {
 	s.Tick++
 	s.generateArrivals()
-	if s.recallFloor != 0 {
+	switch {
+	case s.powerOut:
+		s.standbyCommands()
+	case s.recallFloor != 0:
 		s.recallCommands()
-	} else {
+	default:
 		for _, cmd := range s.Dispatcher.Dispatch(s.view()) {
 			s.apply(cmd)
 		}
 	}
 	for i := range s.Cars {
-		s.Cars[i].step(s)
+		if c := &s.Cars[i]; !s.powerOut || c.powered {
+			c.step(s)
+		}
 	}
+}
+
+// returnFloor is where cars are being sent: the recall level under Phase I
+// recall, the lobby (designated level) after a power failure, else 0.
+func (s *Simulation) returnFloor() int {
+	if s.recallFloor != 0 {
+		return s.recallFloor
+	}
+	if s.powerOut {
+		return 1
+	}
+	return 0
+}
+
+// PowerFail cuts the building's normal power (emergency power operation,
+// ASME A17.1 §2.27.2, EN 81-72; UNVERIFIED). Every car stops where it
+// is, in the hoistway or at a landing, and its riders are trapped; a rider
+// already stepping out finishes. Once standby power starts (after
+// st.StartTicks), it lowers up to st.Cars cars at a time, riders first, to
+// the lobby, where they open their doors, let everyone out and stay. With
+// no standby power the cars stay where they are. Normal power does not
+// return within a run. The dispatcher is bypassed from then on, and a car
+// already stuck by a fault stays stuck.
+//
+// Simplifications: riders in a car stopped at a landing are trapped too
+// (conservative), and cars are lowered in order of riders aboard.
+func (s *Simulation) PowerFail(st Standby) error {
+	if s.powerOut {
+		return fmt.Errorf("the power is already out")
+	}
+	if st.Cars < 0 || st.StartTicks < 0 {
+		return fmt.Errorf("invalid standby power %+v", st)
+	}
+	s.powerOut, s.standby, s.standbyAt = true, st, s.Tick+st.StartTicks
+	for i := range s.Cars {
+		c := &s.Cars[i]
+		clear(c.calls)
+		if c.transferLeft > 0 && !c.boarding {
+			s.passenger(c.transferID).AlightTick = s.Tick
+			s.emit(Event{Kind: Alighted, Car: c.ID, Floor: c.Floor, Passenger: c.transferID, Load: len(c.Riders)})
+		}
+		c.transferLeft = 0
+		if c.State == Halted || c.Recalled {
+			// Stuck by a fault, or already recalled: empty at the
+			// return floor with its doors open, where it stays.
+			continue
+		}
+		c.Speed, c.Accel, c.Direction = 0, 0, None
+		c.powerHeld = true
+		c.setState(Halted)
+	}
+	s.emit(Event{Kind: PowerLost, Car: NoCar, Floor: s.returnFloor()})
+	return nil
+}
+
+// PowerOut reports whether normal power has failed, and whether standby
+// power now supplies the elevators.
+func (s *Simulation) PowerOut() (out, onStandby bool) {
+	return s.powerOut, s.standbyOn
+}
+
+// standbyFirst reports whether standby power should go to a before b: a
+// car in firefighter service first (fire service elevators run on standby
+// power, IBC 2021 §3007.8; UNVERIFIED), then the car with the most riders.
+func standbyFirst(a, b *Car) bool {
+	if (a.PhaseII != 0) != (b.PhaseII != 0) {
+		return a.PhaseII != 0
+	}
+	return len(a.Riders) > len(b.Riders)
+}
+
+// standbyCommands gives standby power to the next cars, up to its
+// capacity, and sends them to the lobby.
+func (s *Simulation) standbyCommands() {
+	if s.standby.Cars == 0 || s.Tick < s.standbyAt {
+		return
+	}
+	if !s.standbyOn {
+		s.standbyOn = true
+		s.emit(Event{Kind: StandbyOn, Car: NoCar, Floor: s.returnFloor()})
+	}
+	active := 0
+	for i := range s.Cars {
+		if c := &s.Cars[i]; c.powered && !c.Recalled {
+			active++
+		}
+	}
+	for ; active < s.standby.Cars; active++ {
+		next := -1
+		for i := range s.Cars {
+			c := &s.Cars[i]
+			if c.powered || c.Recalled || (c.State == Halted && !c.powerHeld) {
+				continue
+			}
+			if next < 0 || standbyFirst(c, &s.Cars[next]) {
+				next = i
+			}
+		}
+		if next < 0 {
+			break
+		}
+		c := &s.Cars[next]
+		c.powered = true
+		if c.powerHeld {
+			c.powerHeld = false
+			c.Target = 0
+			c.setState(Idle)
+		}
+	}
+	s.recallCommands()
+}
+
+// FirefighterService puts a recalled car under Phase II emergency in-car
+// operation (ASME A17.1 §2.27.3.3, EN 81-72; UNVERIFIED):
+// firefighters board at the recall level and take it nonstop to floor,
+// where its doors open and stay open. From then on the car answers only
+// them. The time firefighters take to reach the building is not modelled.
+func (s *Simulation) FirefighterService(id, floor int) error {
+	c, err := s.car(id)
+	if err != nil {
+		return err
+	}
+	if s.returnFloor() == 0 {
+		return fmt.Errorf("firefighter service needs Phase I recall first")
+	}
+	if !c.Recalled || c.State != DoorsOpen {
+		return fmt.Errorf("car %d is not at the recall level yet", id+1)
+	}
+	if floor < 1 || floor > s.Building.Floors || !s.Building.Serves(floor) {
+		return fmt.Errorf("floor %d is not a served floor", floor)
+	}
+	c.Recalled, c.PhaseII = false, floor
+	s.emit(Event{Kind: PhaseII, Car: id, Floor: c.Floor, Target: floor})
+	c.setState(DoorsClosing)
+	s.emit(Event{Kind: DoorsClosingStarted, Car: id, Floor: c.Floor, Load: len(c.Riders)})
+	return nil
 }
 
 // StartRecall begins Phase I emergency recall (ASME A17.1 §2.27.3, EN 81-73;
@@ -209,11 +361,20 @@ func (s *Simulation) Release(id int) error {
 // RecallFloor returns the recall level while Phase I recall is active, else 0.
 func (s *Simulation) RecallFloor() int { return s.recallFloor }
 
-// recallCommands sends every idle car home to the recall level.
+// recallCommands sends every idle car home to the return floor, and a car
+// in firefighter service to the firefighters' floor. After a power failure
+// only cars with standby power move.
 func (s *Simulation) recallCommands() {
 	for i := range s.Cars {
-		if c := &s.Cars[i]; c.State == Idle && !c.Recalled {
-			c.command(s, s.recallFloor, None)
+		c := &s.Cars[i]
+		if c.State != Idle || (s.powerOut && !c.powered) {
+			continue
+		}
+		switch {
+		case c.PhaseII != 0:
+			c.command(s, c.PhaseII, None)
+		case !c.Recalled:
+			c.command(s, s.returnFloor(), None)
 		}
 	}
 }

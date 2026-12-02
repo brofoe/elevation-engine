@@ -86,7 +86,10 @@ type Car struct {
 	Floor      int   // floor the car is at, or last left while moving
 	Target     int   // current stop; 0 when Idle
 	Riders     []int // IDs of passengers on board
-	Recalled   bool  // parked at the recall level with doors open (Phase I)
+	Recalled   bool  // parked at the recall level with doors open (Phase I), or lowered there on standby power
+	// PhaseII is the floor firefighters are taking the car to, or have
+	// taken it to, under Phase II in-car operation; 0 otherwise.
+	PhaseII int
 
 	// OutOfService: the car takes no hall calls and boards nobody, but
 	// delivers the riders it has, then parks where it is.
@@ -102,7 +105,13 @@ type Car struct {
 	transferID   int     // passenger transferring
 	boarding     bool    // current transfer is a boarding
 	minDwell     int     // minimum DoorsOpen ticks at this stop
+	powerHeld    bool    // stopped by a power failure, waiting for standby power
+	powered      bool    // given standby power after a power failure
 }
+
+// WaitingForPower reports whether the car was stopped by a power failure
+// and has no standby power yet.
+func (c *Car) WaitingForPower() bool { return c.powerHeld }
 
 // CarCalls returns the floors riders have requested, ascending.
 func (c *Car) CarCalls() []int {
@@ -121,17 +130,21 @@ func (c *Car) setState(s State) {
 }
 
 // command sends an Idle car to floor. A zero-length hop opens the doors at
-// once.
+// once. The hop starts from where the car is, which is a floor except for
+// a car that a power failure stopped between floors.
 func (c *Car) command(s *Simulation, floor int, svc Direction) {
 	c.Target, c.ServiceDir = floor, svc
-	if floor == c.Floor {
+	delta := s.Building.FloorPosition(floor) - c.Position
+	if delta == 0 {
 		c.arrive(s)
 		return
 	}
-	delta := s.Building.FloorPosition(floor) - c.Position
 	c.trip = PlanTrip(math.Abs(delta), s.Config.Motion)
 	c.tripFrom = c.Position
-	c.Direction = towards(c.Floor, floor)
+	c.Direction = Up
+	if delta < 0 {
+		c.Direction = Down
+	}
 	c.setState(Moving)
 	s.emit(Event{Kind: Departed, Car: c.ID, Floor: c.Floor, Target: floor, Load: len(c.Riders)})
 }
@@ -141,7 +154,7 @@ func (c *Car) arrive(s *Simulation) {
 	c.Floor = c.Target
 	c.Speed, c.Accel, c.Direction = 0, 0, None
 	s.emit(Event{Kind: Arrived, Car: c.ID, Floor: c.Floor, Load: len(c.Riders)})
-	if s.recallFloor != 0 && c.Floor != s.recallFloor {
+	if home := s.returnFloor(); home != 0 && c.PhaseII == 0 && c.Floor != home {
 		// Recall: keep the doors shut and wait to be sent home.
 		c.Target = 0
 		c.setState(Idle)
@@ -221,7 +234,10 @@ func (c *Car) transfer(s *Simulation) {
 		}
 	}
 
-	if s.recallFloor != 0 {
+	if c.PhaseII != 0 {
+		return // firefighters have the car: the doors stay open
+	}
+	if s.returnFloor() != 0 {
 		c.recallTransfer(s)
 		return
 	}
@@ -252,7 +268,7 @@ func (c *Car) transfer(s *Simulation) {
 // recallTransfer runs the doors during Phase I recall: away from the recall
 // level they close at once; at it, every rider leaves and the doors stay open.
 func (c *Car) recallTransfer(s *Simulation) {
-	if c.Floor != s.recallFloor {
+	if c.Floor != s.returnFloor() {
 		c.setState(DoorsClosing)
 		s.emit(Event{Kind: DoorsClosingStarted, Car: c.ID, Floor: c.Floor, Load: len(c.Riders)})
 		return
