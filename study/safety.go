@@ -3,6 +3,7 @@ package study
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 
 	"elevatorsim/design"
@@ -23,6 +24,11 @@ type Safety struct {
 	// means it was not computed.
 	FirefighterCars        int        `json:"firefighterCars"`
 	EvacuationFirefighters Evacuation `json:"evacuationFirefighters"`
+	// PowerLoss is the power failure on standby power (ADR-0026). It
+	// depends on the cars standby power runs, which the project gives, so
+	// it is filled by PlanPowerLoss; zero StandbyCars and Trapped with no
+	// runs means it was not computed.
+	PowerLoss PowerLoss `json:"powerLoss"`
 	// Zones breaks the scenarios down by zone in a zoned building (nil for
 	// a single group). The fields above are then building-wide: the worst
 	// zone with one car out, every car recalled, everyone evacuated.
@@ -60,6 +66,17 @@ type FireRecall struct {
 	Returned      Stat    `json:"returned"`      // riders brought back to the recall level
 	LeftWaiting   Stat    `json:"leftWaiting"`   // people at landings at the alarm; they must use the stairs
 	Complete      bool    `json:"complete"`      // every car recalled within the time limit in every seed
+
+	// Phase II (ADR-0026): firefighters take the first fire service car,
+	// car 1 of the group serving the top floor (or a separate fire service
+	// car), as soon as it is recalled, and ride it to the top floor. Their
+	// own response time to the building is not included.
+	FireCarReady      Stat    `json:"fireCarReady"`      // s from the alarm until that car is at the recall level, empty, doors open
+	FirefightersAtTop Stat    `json:"firefightersAtTop"` // s from the alarm until they are at the top floor, doors open
+	WorstAtTop        float64 `json:"worstAtTop"`        // s, slowest seed
+	PhaseIIRide       float64 `json:"phaseIIRide"`       // s from taking the car to doors open at the top floor (mean)
+	PhaseIIComplete   bool    `json:"phaseIIComplete"`   // they reached the top floor within the time limit in every seed
+	SeparateFireCar   bool    `json:"separateFireCar,omitempty"`
 }
 
 // Evacuation is a full-building evacuation using the elevators: everyone
@@ -150,25 +167,36 @@ type recallRun struct {
 	seconds        float64
 	returned, left int
 	complete       bool
+	// Phase II: s from the alarm until car 1 is recalled, and until the
+	// firefighters in it are at the top floor.
+	fireReady, fireAtTop float64
+	fireDone             bool
+}
+
+const perMinute = int(60 / sim.TickSeconds)
+
+// warmUp runs seed i of cfg at per5m up-peak arrivals for o.WarmupMinutes,
+// the moment the recall and power loss scenarios strike.
+func warmUp(cfg sim.Config, per5m float64, o Options, i int) *sim.Simulation {
+	cfg.Seed = o.FirstSeed + uint64(i)
+	s, err := sim.New(cfg)
+	if err != nil {
+		panic(err) // validated by the caller
+	}
+	if per5m > 0 {
+		if err := s.SetTraffic(sim.UpPeak{PerSecond: per5m / 300}); err != nil {
+			panic(err)
+		}
+	}
+	for s.Tick < o.WarmupMinutes*perMinute {
+		s.Step()
+	}
+	return s
 }
 
 func recallRuns(cfg sim.Config, per5m float64, o Options) []recallRun {
 	return forSeeds(o.Seeds, func(i int) recallRun {
-		c := cfg
-		c.Seed = o.FirstSeed + uint64(i)
-		s, err := sim.New(c)
-		if err != nil {
-			panic(err) // validated by the caller
-		}
-		perMinute := int(60 / sim.TickSeconds)
-		if per5m > 0 {
-			if err := s.SetTraffic(sim.UpPeak{PerSecond: per5m / 300}); err != nil {
-				panic(err)
-			}
-		}
-		for s.Tick < o.WarmupMinutes*perMinute {
-			s.Step()
-		}
+		s := warmUp(cfg, per5m, o, i)
 		var rv recallRun
 		rv.left = s.Waiting()
 		for i := range s.Cars {
@@ -178,21 +206,56 @@ func recallRuns(cfg sim.Config, per5m float64, o Options) []recallRun {
 		if err := s.StartRecall(1); err != nil {
 			panic(err)
 		}
-		alarm := s.Tick
-		for !allRecalled(s) && s.Tick < alarm+recallLimitMinutes*perMinute {
+		alarm, top := s.Tick, cfg.Floors
+		limit := alarm + recallLimitMinutes*perMinute
+		recalled := make([]int, len(s.Cars)) // tick each car first reached the recall level
+		count, seen, ready, atTop := 0, len(s.Events), 0, 0
+		for s.Tick < limit {
+			for ; seen < len(s.Events); seen++ {
+				if e := s.Events[seen]; e.Kind == sim.Recalled && recalled[e.Car] == 0 {
+					recalled[e.Car] = e.Tick
+					count++
+				}
+			}
+			if ready == 0 && s.Cars[0].Recalled { // firefighters take car 1
+				ready = s.Tick
+				if err := s.FirefighterService(0, top); err != nil {
+					panic(err)
+				}
+			}
+			if c := &s.Cars[0]; atTop == 0 && c.PhaseII == top && c.Floor == top && c.State == sim.DoorsOpen {
+				atTop = s.Tick
+			}
+			if count == len(s.Cars) && atTop != 0 {
+				break
+			}
 			s.Step()
 		}
-		rv.complete = allRecalled(s)
-		rv.seconds = float64(s.Tick-alarm) * sim.TickSeconds
+		rv.complete = count == len(s.Cars)
+		last := s.Tick
+		if rv.complete {
+			last = slices.Max(recalled)
+		}
+		rv.seconds = float64(last-alarm) * sim.TickSeconds
+		rv.fireReady, rv.fireAtTop, rv.fireDone = float64(limit-alarm)*sim.TickSeconds, float64(limit-alarm)*sim.TickSeconds, atTop != 0
+		if ready != 0 {
+			rv.fireReady = float64(ready-alarm) * sim.TickSeconds
+		}
+		if atTop != 0 {
+			rv.fireAtTop = float64(atTop-alarm) * sim.TickSeconds
+		}
 		return rv
 	})
 }
 
 // mergeRecall combines the zones' runs of the same seed: the building is
-// recalled when its last car is.
+// recalled when its last car is. Firefighters use the highest zone's car
+// 1, which reaches the top floor (zones run from the lobby up).
 func mergeRecall(zones [][]recallRun) []recallRun {
 	out := make([]recallRun, len(zones[0]))
+	high := zones[len(zones)-1]
 	for i := range out {
+		out[i].fireReady, out[i].fireAtTop, out[i].fireDone = high[i].fireReady, high[i].fireAtTop, high[i].fireDone
 		out[i].complete = true
 		for _, z := range zones {
 			out[i].seconds = math.Max(out[i].seconds, z[i].seconds)
@@ -205,17 +268,55 @@ func mergeRecall(zones [][]recallRun) []recallRun {
 }
 
 func summarizeRecall(runs []recallRun, o Options) FireRecall {
-	fr := FireRecall{RecallFloor: 1, AlarmMinute: o.WarmupMinutes, Complete: true}
+	fr := FireRecall{RecallFloor: 1, AlarmMinute: o.WarmupMinutes, Complete: true, PhaseIIComplete: true}
 	secs := make([]float64, len(runs))
 	returned := make([]float64, len(runs))
 	left := make([]float64, len(runs))
+	ready := make([]float64, len(runs))
+	atTop := make([]float64, len(runs))
 	for i, rv := range runs {
 		secs[i], returned[i], left[i] = rv.seconds, float64(rv.returned), float64(rv.left)
+		ready[i], atTop[i] = rv.fireReady, rv.fireAtTop
 		fr.WorstRecalled = math.Max(fr.WorstRecalled, rv.seconds)
+		fr.WorstAtTop = math.Max(fr.WorstAtTop, rv.fireAtTop)
 		fr.Complete = fr.Complete && rv.complete
+		fr.PhaseIIComplete = fr.PhaseIIComplete && rv.fireDone
 	}
 	fr.AllRecalled, fr.Returned, fr.LeftWaiting = meanCI(secs), meanCI(returned), meanCI(left)
+	fr.FireCarReady, fr.FirefightersAtTop = meanCI(ready), meanCI(atTop)
+	fr.PhaseIIRide = fr.FirefightersAtTop.Mean - fr.FireCarReady.Mean
 	return fr
+}
+
+// FireCarService is Phase I and II for a separate fire service car, alone
+// in its hoistway and idle at the lobby when the alarm sounds: it opens at
+// the recall level, then firefighters ride it to the top floor. It has no
+// randomness, so one run is exact for the model.
+func FireCarService(cfg sim.Config) (ready, atTop float64, err error) {
+	cfg.Cars = 1
+	s, err := sim.New(cfg)
+	if err != nil {
+		return 0, 0, err
+	}
+	if err := s.StartRecall(1); err != nil {
+		return 0, 0, err
+	}
+	limit := recallLimitMinutes * perMinute
+	car := &s.Cars[0]
+	for !car.Recalled && s.Tick < limit {
+		s.Step()
+	}
+	ready = float64(s.Tick) * sim.TickSeconds
+	if !car.Recalled {
+		return ready, ready, nil
+	}
+	if err := s.FirefighterService(0, cfg.Floors); err != nil {
+		return 0, 0, err
+	}
+	for (car.Floor != cfg.Floors || car.State != sim.DoorsOpen) && s.Tick < limit {
+		s.Step()
+	}
+	return ready, float64(s.Tick) * sim.TickSeconds, nil
 }
 
 func allRecalled(s *sim.Simulation) bool {

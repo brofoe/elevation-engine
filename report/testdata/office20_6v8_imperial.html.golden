@@ -96,13 +96,13 @@
       <div class="who"><i>A</i>20-floor office</div>
       <p>20 floors at 11.48 ft, 1200 people above the lobby · ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction)</p>
       <p class="plan">6 cars × 2756 lb at 689 fpm</p>
-      <div class="vd not-ready"><b>Not ready.</b> Not ready: 4 problems to fix, 5 questions to answer and 2 advisory warnings for the owner to accept or fix.</div>
+      <div class="vd not-ready"><b>Not ready.</b> Not ready: 4 problems to fix, 7 questions to answer and 2 advisory warnings for the owner to accept or fix.</div>
     </div>
     <div class="side b">
       <div class="who"><i>B</i>20-floor office, 8 cars</div>
       <p>20 floors at 11.48 ft, 1200 people above the lobby · ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction)</p>
       <p class="plan">8 cars × 2756 lb at 689 fpm</p>
-      <div class="vd not-ready"><b>Not ready.</b> Not ready: 3 problems to fix and 5 questions to answer.</div>
+      <div class="vd not-ready"><b>Not ready.</b> Not ready: 3 problems to fix and 7 questions to answer.</div>
     </div>
   </div>
 
@@ -149,7 +149,7 @@
     <tr><td>Operating cost per year</td><td class="n better">32,798 USD</td><td class="n">44,325 USD</td></tr>
     <tr class="group"><th colspan="3">Checklist</th></tr>
     <tr><td>Problems to fix</td><td class="n">4</td><td class="n better">3</td></tr>
-    <tr><td>Questions to answer</td><td class="n">5</td><td class="n">5</td></tr>
+    <tr><td>Questions to answer</td><td class="n">7</td><td class="n">7</td></tr>
     <tr><td>Advisory warnings</td><td class="n">2</td><td class="n better">0</td></tr>
   </table>
   <p class="note">A tick marks the better value: fewer cars, shorter times and fewer problems, more capacity. Simulated differences within the 95% confidence intervals, and differences under 0.5%, get no tick. Hoistway length adds up every car's rise, including separate fire service cars.</p>

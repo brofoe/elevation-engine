@@ -46,6 +46,15 @@
       "require": [{"fact": "evacuationFirefightersMin", "op": "<=", "valueFact": "evacuationTargetMin"}],
       "fix": "Provide separate fire service cars outside the passenger group, add a car, or agree with the fire engineer how long elevator evacuation continues before firefighters arrive.",
       "advisory": true
+    },
+    {
+      "id": "guide-evacuation-standby",
+      "topic": "Occupant evacuation",
+      "requirement": "After a power failure, standby power runs at least one car of each group, and evacuation by elevator with only those cars still meets the target.",
+      "clause": "Fire strategy: the power fails and only standby power runs the elevators (emergency power operation, ASME A17.1-2019 §2.27.2; EN 81-72)",
+      "require": [{"fact": "standbyCars", "op": ">=", "value": 1}, {"fact": "evacuationStandbyMin", "op": "<=", "valueFact": "evacuationTargetMin"}],
+      "fix": "Size the standby power to run more cars at once, or agree with the fire engineer how evacuation continues after a power failure.",
+      "advisory": true
     }
   ]
 }

@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-02: A needs-input item asked the architect to declare a simulated result
+- Symptom: with standby cars not declared, the new evacuation-on-standby item's fix said "Declare: Cars on standby power at once; simulated time to evacuate everyone by elevator on standby power…". The second part is not something the architect can declare; the same trap was waiting for the evacuation time in the evacuation items.
+- Cause: `needsInput` listed every missing fact of the rule in its fix, declared or simulated.
+- Fix: the fix lists only facts marked `Declared` in the catalog; when none is missing it says "Run the safety check, which simulates it." (`compliance/rules.go`).
+- Guard: `TestStandbyPowerRules` and the report goldens (the action list in `office20_asme_*`).
+
 ## 2026-12-02: A new card jumped to the top on phones
 - Symptom: on a phone, the new Energy & cost card showed first, above Building.
 - Cause: the phone layout flattens the columns (`display: contents`) and places each card with an `order` by its position in its column. A fourth card in the inputs column had no rule, so it took the default order 0, ahead of everything.

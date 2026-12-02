@@ -71,4 +71,48 @@ func TestFireRecallCompletes(t *testing.T) {
 	}
 }
 
+// TestFirefighterService: Phase II follows the recall: the fire service
+// car is ready before the firefighters reach the top floor, and the ride
+// up is at least the run to the top. A separate fire service car, idle at
+// the lobby, is ready at once.
+func TestFirefighterService(t *testing.T) {
+	r := smallDesign(t, 15, 600, 3)
+	cfg := SimConfig(r)
+	fr := Recall(cfg, 60, quick)
+	run := sim.PlanTrip(float64(cfg.Floors-1)*cfg.FloorHeight, cfg.Motion).Duration
+	if !fr.PhaseIIComplete || fr.FireCarReady.Mean <= 0 || fr.PhaseIIRide < run || fr.WorstAtTop < fr.FirefightersAtTop.Mean {
+		t.Errorf("Phase II %+v; the run to the top alone takes %.1f s", fr, run)
+	}
+	ready, atTop, err := FireCarService(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ready > 5 || atTop-ready < run {
+		t.Errorf("separate fire service car ready at %.1f s, at the top at %.1f s", ready, atTop)
+	}
+}
+
+// TestPowerLoss: a power failure traps riders; standby power for one car
+// lowers every car, but later than standby power for all of them, and the
+// evacuation on one car is slower than with every car.
+func TestPowerLoss(t *testing.T) {
+	r := smallDesign(t, 15, 600, 3)
+	c := design.Criteria{MaxInterval: 40, MinHC5Percent: 12}
+	one := PlanPowerLoss([]design.Result{r}, c, quick, 1)
+	all := PlanPowerLoss([]design.Result{r}, c, quick, 3)
+	if !one.Complete || !all.Complete || one.Trapped.Mean <= 0 || one.Trapped != all.Trapped {
+		t.Fatalf("one car %+v, all cars %+v", one, all)
+	}
+	if all.AllReleased.Mean <= StandbyStartSeconds || one.AllReleased.Mean <= all.AllReleased.Mean {
+		t.Errorf("everyone out after %.0f s on one car, %.0f s on all three", one.AllReleased.Mean, all.AllReleased.Mean)
+	}
+	full := Evacuate(SimConfig(r), r.Population, sim.Evacuation{})
+	if all.Evacuation.Minutes100 != full.Minutes100 || one.Evacuation.Minutes100 <= full.Minutes100 {
+		t.Errorf("evacuation %.1f min on one car, %.1f on all, %.1f normally", one.Evacuation.Minutes100, all.Evacuation.Minutes100, full.Minutes100)
+	}
+	if none := PlanPowerLoss([]design.Result{r}, c, quick, 0); none.Complete || none.Evacuation.Complete {
+		t.Error("without standby power the cars were lowered or the building evacuated")
+	}
+}
+
 var quick = Options{Seeds: 3, FirstSeed: 1, WarmupMinutes: 5, Minutes: 10, DrainMinutes: 10}

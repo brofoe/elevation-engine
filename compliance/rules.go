@@ -424,6 +424,9 @@ func needsInput(it Item, missing []string) Item {
 		it.Needs = append(it.Needs, name)
 		info := Catalog[name]
 		labels = append(labels, info.Label)
+		if !info.Declared {
+			continue // simulated: it follows from the declarations and the safety check
+		}
 		hint := "a number"
 		if info.Unit != "" {
 			hint = "a number in " + info.Unit
@@ -434,7 +437,11 @@ func needsInput(it Item, missing []string) Item {
 		keys = append(keys, fmt.Sprintf("%s (%s)", name, hint))
 	}
 	it.Detail = "Not known yet: " + strings.Join(labels, "; ") + "."
-	it.Fix = "Declare " + strings.Join(keys, ", ") + "."
+	if len(keys) > 0 {
+		it.Fix = "Declare " + strings.Join(keys, ", ") + "."
+	} else {
+		it.Fix = "Run the safety check, which simulates it."
+	}
 	return it
 }
 
@@ -486,5 +493,11 @@ func withUnit(v float64, unit string) string {
 	if unit == "" {
 		return s
 	}
+	if one, ok := singular[unit]; ok && s == "1" {
+		unit = one
+	}
 	return s + " " + unit
 }
+
+// singular gives the unit for a count of one ("1 car", not "1 cars").
+var singular = map[string]string{"cars": "car"}

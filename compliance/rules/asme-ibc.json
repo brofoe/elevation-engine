@@ -63,6 +63,15 @@
       "fix": "Connect the elevators to the standby generator, with automatic transfer and car selection on emergency power."
     },
     {
+      "id": "ibc-fsae-standby",
+      "topic": "Standby power",
+      "requirement": "Standby power runs the fire service access elevators together: where they are cars of the passenger group, it runs at least that many of the group's cars at once.",
+      "clause": "IBC 2021 §3007.8",
+      "when": [{"fact": "topFloorHeightM", "op": ">", "value": 36.58}],
+      "require": [{"fact": "standbyCars", "op": ">=", "valueFact": "groupFireCars"}],
+      "fix": "Size the standby power to run the fire service cars at the same time (two under IBC), or provide separate fire service cars with their own standby supply."
+    },
+    {
       "id": "a17-fire-service-operation",
       "topic": "Fire recall and firefighter operation",
       "requirement": "Every automatic elevator has Phase I emergency recall and Phase II emergency in-car operation, with a designated and an alternate recall level.",

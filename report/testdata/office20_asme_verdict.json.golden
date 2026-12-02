@@ -1,8 +1,8 @@
 {
   "status": "not-ready",
-  "headline": "Not ready: 4 problems to fix, 5 questions to answer and 2 advisory warnings for the owner to accept or fix.",
+  "headline": "Not ready: 4 problems to fix, 7 questions to answer and 2 advisory warnings for the owner to accept or fix.",
   "fails": 4,
-  "open": 5,
+  "open": 7,
   "advisories": 2,
   "actions": [
     {
@@ -49,6 +49,12 @@
     },
     {
       "kind": "answer",
+      "area": "Standby power",
+      "problem": "Standby power runs the fire service access elevators together: where they are cars of the passenger group, it runs at least that many of the group's cars at once.",
+      "do": "Declare: Cars on standby power at once."
+    },
+    {
+      "kind": "answer",
       "area": "Fire recall and firefighter operation",
       "problem": "Smoke detectors in each elevator lobby, machine room and hoistway (where required) start Phase I recall automatically.",
       "do": "Declare: Smoke detectors trigger recall."
@@ -64,6 +70,12 @@
       "area": "Hoistway and lobbies",
       "problem": "Where four or more elevator cars serve the same floors, they are in at least two separate hoistway enclosures, with no more than four cars in any one.",
       "do": "Declare: Most cars in one hoistway."
+    },
+    {
+      "kind": "answer",
+      "area": "Occupant evacuation",
+      "problem": "After a power failure, standby power runs at least one car of each group, and evacuation by elevator with only those cars still meets the target.",
+      "do": "Declare: Cars on standby power at once; simulated time to evacuate everyone by elevator on standby power, with only the declared cars of each group running."
     },
     {
       "kind": "advice",

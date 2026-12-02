@@ -5,7 +5,7 @@ Comparison,Building,"20 floors at 3.50 m, 1200 people above the lobby","20 floor
 Comparison,Code family,ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction),ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction),,,
 Comparison,Cars,6 cars × 1250 kg at 3.50 m/s,8 cars × 1250 kg at 3.50 m/s,,,
 Comparison,Verdict,not-ready,not-ready,,,
-Comparison,Headline,"Not ready: 4 problems to fix, 5 questions to answer and 2 advisory warnings for the owner to accept or fix.",Not ready: 3 problems to fix and 5 questions to answer.,,,
+Comparison,Headline,"Not ready: 4 problems to fix, 7 questions to answer and 2 advisory warnings for the owner to accept or fix.",Not ready: 3 problems to fix and 7 questions to answer.,,,
 Bottom line,B has 2 more passenger cars compared with A.,,,,,
 Bottom line,"Better on 24 of 31 measures: A on 7, B on 17; the rest are the same or within simulation noise.",,,,,
 Bottom line,"Checklist: 2 items differ; A does better on 0, B on 2.",,,,,
@@ -38,7 +38,7 @@ Energy and cost,Energy cost per year,2798,4325,USD,A,
 Energy and cost,Maintenance per year,30000,40000,USD,A,
 Energy and cost,Operating cost per year,32798,44325,USD,A,
 Checklist,Problems to fix,4,3,,B,
-Checklist,Questions to answer,5,5,,,
+Checklist,Questions to answer,7,7,,,
 Checklist,Advisory warnings,2,0,,B,
 Checklist item that differs,"Redundancy: With one car out of service (maintenance or breakdown), the remaining cars still carry the target demand.",warn,pass,,B,guide-one-car-out-capacity
 Checklist item that differs,"Redundancy: With one car out of service, the interval stays within the target.",warn,pass,,B,guide-one-car-out-interval

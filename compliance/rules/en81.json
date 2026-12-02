@@ -63,6 +63,15 @@
       "fix": "Provide a secondary (standby) supply to the firefighters lift with fire-protected cabling."
     },
     {
+      "id": "en81-72-standby-cars",
+      "topic": "Standby power",
+      "requirement": "Where the firefighters lift is a car of the passenger group, standby power runs at least that car.",
+      "clause": "EN 81-72:2020 (secondary power supply); national regulation",
+      "when": [{"fact": "topFloorHeightM", "op": ">", "value": 18}],
+      "require": [{"fact": "standbyCars", "op": ">=", "valueFact": "groupFireCars"}],
+      "fix": "Size the standby supply to run the firefighters lift, or provide a separate firefighters lift with its own secondary supply."
+    },
+    {
       "id": "en81-72-water",
       "topic": "Firefighters lift",
       "requirement": "Electrical equipment in the firefighting shaft and car is protected from firefighting water, and water in the pit is drained or kept below the equipment.",

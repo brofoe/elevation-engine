@@ -235,6 +235,32 @@ func printAssessment(w io.Writer, a compliance.Assessment) {
 	fmt.Fprintf(w, "  Phase I fire recall to floor %d, alarm after %d min of up-peak:\n", fr.RecallFloor, fr.AlarmMinute)
 	fmt.Fprintf(w, "    all cars recalled in %.1f ± %.1f s (worst %.1f s); %.1f riders returned, %.1f people left at landings for the stairs\n",
 		fr.AllRecalled.Mean, fr.AllRecalled.CI95, fr.WorstRecalled, fr.Returned.Mean, fr.LeftWaiting.Mean)
+	which := "car 1 of the group"
+	if fr.SeparateFireCar {
+		which = "the separate fire service car"
+	}
+	fmt.Fprintf(w, "  Phase II firefighter service, firefighters take %s as soon as it is recalled:\n", which)
+	fmt.Fprintf(w, "    ready at the lobby in %.1f ± %.1f s; firefighters at the top floor %.1f ± %.1f s after the alarm (worst %.1f s), a %.1f s ride; their response time not included\n",
+		fr.FireCarReady.Mean, fr.FireCarReady.CI95, fr.FirefightersAtTop.Mean, fr.FirefightersAtTop.CI95, fr.WorstAtTop, fr.PhaseIIRide)
+	if pl := s.PowerLoss; pl.StandbyCars > 0 || pl.Evacuation.People > 0 {
+		basis := "declared"
+		if pl.Assumed {
+			basis = "assumed; declare standbyCars"
+		}
+		fmt.Fprintf(w, "  Power loss after %d min of up-peak, standby power from %.0f s running %d car%s of each group at once (%s):\n",
+			pl.FailMinute, pl.StartSeconds, pl.StandbyCars, map[bool]string{true: "s"}[pl.StandbyCars > 1], basis)
+		if pl.Complete {
+			fmt.Fprintf(w, "    %.1f people trapped; every car lowered to the lobby and everyone out in %.1f ± %.1f s (worst %.1f s)\n",
+				pl.Trapped.Mean, pl.AllReleased.Mean, pl.AllReleased.CI95, pl.WorstReleased)
+		} else {
+			fmt.Fprintf(w, "    %.1f people trapped; NOT everyone out within %.0f min\n", pl.Trapped.Mean, pl.WorstReleased/60)
+		}
+		if e := pl.Evacuation; e.Complete {
+			fmt.Fprintf(w, "    evacuation by elevator on standby power: top floor out in %.1f min, everyone in %.1f min\n", e.TopFloor, e.Minutes100)
+		} else {
+			fmt.Fprintf(w, "    evacuation by elevator on standby power: NOT finished within %.0f min\n", e.Minutes100)
+		}
+	}
 	ev := s.Evacuation
 	fmt.Fprintf(w, "  Evacuation by elevator, %d people, %d cars, everyone ready at once:\n", ev.People, ev.Cars)
 	evacs := []struct {

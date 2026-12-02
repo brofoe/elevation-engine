@@ -387,3 +387,71 @@ func TestCarOptions(t *testing.T) {
 		t.Errorf("1,400 x 2,400 deep car should meet the ADA size: %+v", it)
 	}
 }
+
+// TestStandbyPowerRules: under IBC, standby power must run both fire
+// service cars when they are the group's, but needn't with separate fire
+// service cars; the standby evacuation advisory needs the declared cars
+// and warns when evacuating on them misses the target.
+func TestStandbyPowerRules(t *testing.T) {
+	decl := func(n float64) map[string]float64 { return map[string]float64{"standbyCars": n} }
+	if it := assessed(t, 30, Project{Code: ASME})["ibc-fsae-standby"]; it.Status != NeedsInput {
+		t.Errorf("undeclared standby cars: %v", it.Status)
+	}
+	if it := assessed(t, 30, Project{Code: ASME, Declared: decl(1)})["ibc-fsae-standby"]; it.Status != Fail {
+		t.Errorf("one car on standby power, two fire service cars of the group: %v", it.Status)
+	}
+	if it := assessed(t, 30, Project{Code: ASME, Declared: decl(2)})["ibc-fsae-standby"]; it.Status != Pass {
+		t.Errorf("two cars on standby power: %v", it.Status)
+	}
+	fc := FireCar{RatedLoadKg: 1600, Count: 2}
+	if it := assessed(t, 30, Project{Code: ASME, FireServiceCar: &fc, Declared: decl(1)})["ibc-fsae-standby"]; it.Status != Pass {
+		t.Errorf("separate fire service cars, one group car on standby power: %v", it.Status)
+	}
+	if err := (Project{Code: ASME, Declared: decl(1.5)}).Validate(); err == nil {
+		t.Error("1.5 cars on standby power accepted")
+	}
+
+	in := design.DefaultInputs()
+	in.Floors, in.Population = 20, 1200
+	plan, err := design.EvaluatePlan(in, []design.Zone{{Cars: 6, RatedLoadKg: 1250, Speed: 3.5}}, design.OfficeCriteria())
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := study.Options{Seeds: 2, FirstSeed: 1, WarmupMinutes: 5, Minutes: 10, DrainMinutes: 10}
+	var fix string // of the last item checked
+	status := func(p Project) Status {
+		s, err := Simulate(p, plan, design.OfficeCriteria(), o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, err := Assess(p, plan, design.OfficeCriteria(), s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range a.Checklist.Items {
+			if it.ID == "guide-evacuation-standby" {
+				fix = it.Fix
+				return it.Status
+			}
+		}
+		t.Fatal("no standby evacuation item")
+		return ""
+	}
+	target := func(n float64) Project {
+		return Project{Code: ASME, Declared: map[string]float64{"standbyCars": n, "evacuationTargetMin": 30}}
+	}
+	if got := status(Project{Code: ASME, Declared: map[string]float64{"evacuationTargetMin": 30}}); got != NeedsInput {
+		t.Errorf("undeclared standby cars: %v", got)
+	}
+	// The fix asks only for what the architect can declare, never for a
+	// simulated result (docs/FIXES.md).
+	if !strings.Contains(fix, "standbyCars") || strings.Contains(fix, "evacuationStandbyMin") {
+		t.Errorf("needs-input fix %q", fix)
+	}
+	if got := status(target(1)); got != Fail { // one car: about 98 min; advisory, so a warning
+		t.Errorf("one car on standby power, 30 min target: %v", got)
+	}
+	if got := status(target(6)); got != Pass { // every car: about 17 min
+		t.Errorf("every car on standby power, 30 min target: %v", got)
+	}
+}

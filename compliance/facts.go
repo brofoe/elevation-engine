@@ -19,6 +19,7 @@ type FactInfo struct {
 	YesNo    bool   `json:"yesNo,omitempty"`    // 1 = yes, 0 = no
 	Declared bool   `json:"declared,omitempty"` // entered by the architect, not measured
 	Short    string `json:"short,omitempty"`    // short label for a declared fact's UI control
+	Whole    bool   `json:"whole,omitempty"`    // a count: whole numbers only
 }
 
 // Catalog lists every fact. Rule files may only name facts listed here.
@@ -51,6 +52,7 @@ var Catalog = map[string]FactInfo{
 	"fireCarAreaMaxM2":   {Label: "largest fire service car floor area allowed for its rated load", Unit: "m²"},
 	"fireCarsRequired":   {Label: "fire service cars required (two, or every elevator if fewer)"},
 	"fireCarAllFloors":   {Label: "the fire service cars serve every floor", YesNo: true},
+	"groupFireCars":      {Label: "fire service cars that are cars of the passenger group (none when separate fire service cars are provided)"},
 
 	// The car with the longest interior (group or separate fire service car).
 	"stretcherLongSideMm":  {Label: "longest car interior, long side", Unit: "mm"},
@@ -65,10 +67,12 @@ var Catalog = map[string]FactInfo{
 	"oneCarOutDeliveredPct":     {Label: "share of the target demand carried with one car out of service", Unit: "%"},
 	"evacuationMin":             {Label: "simulated time to evacuate everyone by elevator (upper floors first)", Unit: "min"},
 	"evacuationFirefightersMin": {Label: "simulated time to evacuate everyone by elevator with the fire service cars in firefighter use", Unit: "min"},
+	"evacuationStandbyMin":      {Label: "simulated time to evacuate everyone by elevator on standby power, with only the declared cars of each group running", Unit: "min"},
 
 	// Declared by the architect.
 	"evacuationTargetMin":         {Label: "evacuation time target agreed with the fire engineer", Unit: "min", Declared: true, Short: "Evacuation time target"},
 	"standbyPower":                {Label: "standby power serves the elevators", YesNo: true, Declared: true, Short: "Standby power for the elevators"},
+	"standbyCars":                 {Label: "cars of each group that standby power runs at once", Unit: "cars", Declared: true, Short: "Cars on standby power at once", Whole: true},
 	"fireServiceOperation":        {Label: "Phase I recall and Phase II firefighter operation specified on every car, with designated and alternate recall levels", YesNo: true, Declared: true, Short: "Phase I and II fire service operation"},
 	"recallDetectors":             {Label: "smoke detection in elevator lobbies, machine rooms and hoistways initiates recall", YesNo: true, Declared: true, Short: "Smoke detectors trigger recall"},
 	"fireServiceLobby":            {Label: "enclosed fire service elevator lobby next to an exit stair on every floor", YesNo: true, Declared: true, Short: "Enclosed fire service elevator lobby"},
@@ -78,7 +82,7 @@ var Catalog = map[string]FactInfo{
 	"accessibleControls":          {Label: "accessible car controls, hall buttons and signals specified", YesNo: true, Declared: true, Short: "Accessible controls and signals"},
 	"firefightingLobby":           {Label: "firefighters lift is in a firefighting shaft with a protected lobby", YesNo: true, Declared: true, Short: "Firefighting shaft with protected lobby"},
 	"landingDoorsFireRated":       {Label: "landing doors have the required fire resistance", YesNo: true, Declared: true, Short: "Fire-rated landing doors"},
-	"carsPerHoistway":             {Label: "most passenger cars in any one hoistway enclosure", Unit: "cars", Declared: true, Short: "Most cars in one hoistway"},
+	"carsPerHoistway":             {Label: "most passenger cars in any one hoistway enclosure", Unit: "cars", Declared: true, Short: "Most cars in one hoistway", Whole: true},
 	"waterProtection":             {Label: "the fire service elevator hoistway is protected from firefighting and sprinkler water (drainage, sealed lobby or protected equipment)", YesNo: true, Declared: true, Short: "Hoistway water protection"},
 	"stretcherRequired":           {Label: "national rules require a stretcher-size firefighters lift", YesNo: true, Declared: true, Short: "National rules require a stretcher lift"},
 	"emergencyDoors":              {Label: "the express hoistways have emergency doors at most 11 m apart (or an accepted alternative such as car-to-car rescue)", YesNo: true, Declared: true, Short: "Emergency doors in express hoistways"},
@@ -208,7 +212,8 @@ func Simulate(p Project, plan design.Plan, c design.Criteria, o study.Options) (
 		return s, err
 	}
 	AddFirefighterEvacuation(&s, p, plan)
-	return s, nil
+	AddPowerLoss(&s, p, plan, c, o)
+	return s, AddSeparateFireCar(&s, p, plan)
 }
 
 // AddFirefighterEvacuation fills the firefighter evacuation scenario. It
@@ -224,6 +229,53 @@ func AddFirefighterEvacuation(s *study.Safety, p Project, plan design.Plan) {
 		return
 	}
 	s.EvacuationFirefighters = study.EvacuatePlanReserving(plan.Results(), k)
+}
+
+// StandbyCars returns how many cars of each group standby power runs at
+// once: the declared number, or else the fire service cars taken from the
+// group (what the code needs on standby power), and at least one. assumed
+// is true when it was not declared.
+func StandbyCars(p Project, plan design.Plan) (n int, assumed bool) {
+	if v, ok := p.Declared["standbyCars"]; ok {
+		return int(v), false
+	}
+	return max(1, FirefighterCars(p, LargestGroup(plan))), true
+}
+
+// AddPowerLoss fills the power loss scenario (ADR-0026) for the project's
+// standby power. It depends on the declarations, so it is computed apart
+// from the design-only scenarios.
+func AddPowerLoss(s *study.Safety, p Project, plan design.Plan, c design.Criteria, o study.Options) {
+	n, assumed := StandbyCars(p, plan)
+	s.PowerLoss = study.PlanPowerLoss(plan.Results(), c, o, n)
+	s.PowerLoss.Assumed = assumed
+}
+
+// AddSeparateFireCar replaces the Phase II figures with those of a
+// separate fire service car, when the project has one: it is idle at the
+// lobby when the alarm sounds, and runs at its own speed (or the
+// high-rise zone's) to the top floor.
+func AddSeparateFireCar(s *study.Safety, p Project, plan design.Plan) error {
+	fc := p.FireServiceCar
+	if fc == nil {
+		return nil
+	}
+	zones := plan.Results()
+	cfg := study.SimConfig(zones[len(zones)-1])
+	cfg.LowestServed = 0
+	if fc.Speed > 0 {
+		cfg.Motion.MaxSpeed = fc.Speed
+	}
+	cfg.RatedLoadKg = fc.RatedLoadKg
+	ready, atTop, err := study.FireCarService(cfg)
+	if err != nil {
+		return err
+	}
+	fr := &s.FireRecall
+	fr.FireCarReady, fr.FirefightersAtTop = study.Stat{Mean: ready}, study.Stat{Mean: atTop}
+	fr.WorstAtTop, fr.PhaseIIRide = atTop, atTop-ready
+	fr.PhaseIIComplete, fr.SeparateFireCar = atTop < float64(30*60), true
+	return nil
 }
 
 // LargestGroup returns the most cars in any zone.
@@ -357,6 +409,9 @@ func (p Project) Validate() error {
 		}
 		if !info.YesNo && !(v > 0 && v < 1e6) {
 			return fmt.Errorf("%s must be a positive number", name)
+		}
+		if info.Whole && v != math.Trunc(v) {
+			return fmt.Errorf("%s must be a whole number", name)
 		}
 	}
 	if fc := p.FireServiceCar; fc != nil && (fc.RatedLoadKg <= 0 || fc.Speed < 0 || fc.Count < 0 || fc.Count > 8) {
@@ -567,6 +622,10 @@ func BuildFacts(p Project, plan design.Plan, c design.Criteria, s study.Safety) 
 	}
 	if ev := s.EvacuationFirefighters; ev.People > 0 {
 		set("evacuationFirefightersMin", ev.Minutes100)
+	}
+	set("groupFireCars", float64(FirefighterCars(p, LargestGroup(plan))))
+	if pl := s.PowerLoss; !pl.Assumed && pl.Evacuation.People > 0 {
+		set("evacuationStandbyMin", pl.Evacuation.Minutes100) // only for the declared standby cars
 	}
 
 	for name, v := range p.Declared {
