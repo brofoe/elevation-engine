@@ -9,7 +9,7 @@ This page lists what the numbers rest on. The code rules at the end are generate
 - Floors are numbered from 1; floor 1 is the main lobby and the fire service access level. Every floor has the same height.
 - The population is everyone above the lobby, spread evenly over the floors a group serves.
 - The engine works in SI units. Imperial units (ft, lb, fpm) only change what is displayed and exported.
-- Code family: ASME A17.1 / IBC by default, or EN 81 / ISO 8100, chosen per project. Each family is a rules file, so another code can be added as data.
+- Code family: ASME A17.1 / IBC by default, or EN 81 / ISO 8100, chosen per project. Each family is one rules file, header and rules, so another code can be added as data with no program change (`docs/ADDING-A-CODE.md`).
 
 ## Traffic
 

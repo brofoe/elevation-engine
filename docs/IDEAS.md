@@ -8,7 +8,7 @@ Reassessed on 2026-12-01 against the NovoPath brief and the cut line in CLAUDE.m
 |---|---|
 | Recommender (formulas, validated by simulation) | Done: one group or up to 4 zones; accessible car sizes only (ADR-0004, 0005, 0011) |
 | Architect report (wait, interval, HC5, checklist; PDF, CSV, JSON; metric/imperial) | Done, plus a title block with a design reference and an Excel workbook with every run (ADR-0009, ADR-0022), **except energy use and operating cost**, which the brief lists |
-| Compliance, both code families, data-driven | Done: 38 rules (17 ASME/IBC, 16 EN, 5 design guidance), cited and UNVERIFIED, advisories, one-click car remedies (ADR-0007, 0010, 0012) |
+| Compliance, both code families, data-driven | Done: 38 rules (17 ASME/IBC, 16 EN, 5 design guidance), cited and UNVERIFIED, advisories, one-click car remedies (ADR-0007, 0010, 0012); a code family is one rules file, added with no Go change (ADR-0023) |
 | Safety scenarios | Phase I recall, one car out, evacuation by elevator (with the evacuation dispatcher and firefighters' cars taken), stuck and out-of-service cars. **Missing:** Phase II firefighter service, power loss with generator, door, sensor and overload faults |
 | Buildings and presets | Done: 6 presets from 12 to 60 floors, wide and slim |
 | Traffic | Up-peak Poisson only. **Missing:** down-peak, lunch (two-way) and passenger traits (wheelchair, luggage) |
