@@ -1,5 +1,6 @@
 section,item,value,unit,target,status,reference,note
 Project,Name,20-floor office,,,,,
+Project,Design reference,c048-7e89-34b8,,,,,the same design always has the same reference
 Project,Code family,"EN 81-20/50:2020, EN 81-70:2021, EN 81-72:2020, EN 81-73:2020, EN 81-58:2018 (ISO 8100 equivalents) plus national building regulations",,,,,
 Project,Units,imperial,,,,,JSON exports are always SI
 Verdict,Status,not-ready,,,not-ready,,"Not ready: 2 problems to fix, 5 questions to answer and 2 advisory warnings for the owner to accept or fix."

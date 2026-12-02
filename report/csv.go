@@ -84,31 +84,54 @@ func digitsFor(unit string, digits int) int {
 	return digits
 }
 
-// CSV writes the report as one flat table, one row per result, for a
-// spreadsheet. Numbers follow system (Metric or Imperial); checklist detail
-// text stays as written in the rules (metric).
-func CSV(w io.Writer, r Report, system string) error {
-	if system != Imperial {
-		system = Metric
+// cell is one value of a report row: a number shown with Digits
+// decimals, or text.
+type cell struct {
+	Text   string
+	Num    float64
+	Digits int
+	IsNum  bool
+}
+
+func (c cell) String() string {
+	if c.IsNum {
+		return strconv.FormatFloat(c.Num, 'f', c.Digits, 64)
 	}
-	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"section", "item", "value", "unit", "target", "status", "reference", "note"})
-	row := func(section, item, value, unit, target, status, ref, note string) {
-		_ = cw.Write([]string{section, item, value, unit, target, status, ref, note})
+	return c.Text
+}
+
+// row is one result of the report, in the units of the chosen system:
+// the CSV writes it as a line and the workbook as a row of its section's
+// sheet. CI is the 95% confidence half-width of a simulated mean.
+type row struct {
+	Section, Item string
+	Value, CI     cell
+	Unit, Target  string
+	Status, Ref   string
+	Note          string
+}
+
+// rows lists the report's results in order. Numbers follow system;
+// checklist detail text stays as written in the rules (metric).
+func rows(r Report, system string) []row {
+	var out []row
+	text := func(section, item, value, unit, target, status, ref, note string) {
+		out = append(out, row{Section: section, Item: item, Value: cell{Text: value}, Unit: unit, Target: target, Status: status, Ref: ref, Note: note})
 	}
-	// num formats an SI value in the chosen system with digits decimals.
-	num := func(v float64, unit string, digits int) (string, string) {
+	// num converts an SI value to the chosen system with digits decimals.
+	num := func(v float64, unit string, digits int) (cell, string) {
 		x, u := convert(v, unit, system)
-		return strconv.FormatFloat(x, 'f', digitsFor(u, digits), 64), u
+		d := digitsFor(u, digits)
+		return cell{Num: x, Digits: d, IsNum: true}, u // full precision; Digits is for display
 	}
 	q := func(section, item string, v float64, unit string, digits int, target, status, ref, note string) {
-		s, u := num(v, unit, digits)
-		row(section, item, s, u, target, status, ref, note)
+		c, u := num(v, unit, digits)
+		out = append(out, row{Section: section, Item: item, Value: c, Unit: u, Target: target, Status: status, Ref: ref, Note: note})
 	}
 	stat := func(section, item string, s study.Stat, unit, target, status, note string) {
 		v, u := num(s.Mean, unit, 1)
 		ci, _ := num(s.CI95, unit, 1)
-		row(section, item, v, u, target, status, "", strings.TrimSpace("95% CI ± "+ci+" "+u+". "+note))
+		out = append(out, row{Section: section, Item: item, Value: v, CI: ci, Unit: u, Target: target, Status: status, Note: note})
 	}
 	pf := func(ok bool) string {
 		if ok {
@@ -118,15 +141,17 @@ func CSV(w io.Writer, r Report, system string) error {
 	}
 
 	p, d, crit := r.Project, r.Design, r.Project.Criteria
-	row("Project", "Name", r.Title, "", "", "", "", "")
-	row("Project", "Code family", r.Checklist.CodeName, "", "", "", "", "")
-	row("Project", "Units", system, "", "", "", "", "JSON exports are always SI")
+	text("Project", "Name", r.Title, "", "", "", "", "")
+	if r.DesignRef != "" {
+		text("Project", "Design reference", r.DesignRef, "", "", "", "", "the same design always has the same reference")
+	}
+	text("Project", "Code family", r.Checklist.CodeName, "", "", "", "", "")
+	text("Project", "Units", system, "", "", "", "", "JSON exports are always SI")
 
 	v := r.Verdict
-	row("Verdict", "Status", v.Status, "", "", v.Status, "", v.Headline)
-	row("Verdict", "Problems to fix", strconv.Itoa(v.Fails), "", "0", "", "", "")
-	row("Verdict", "Questions to answer", strconv.Itoa(v.Open), "", "0", "", "", "")
-
+	text("Verdict", "Status", v.Status, "", "", v.Status, "", v.Headline)
+	q("Verdict", "Problems to fix", float64(v.Fails), "", 0, "0", "", "", "")
+	q("Verdict", "Questions to answer", float64(v.Open), "", 0, "0", "", "", "")
 	top := p.Building.Floors
 	q("Building", "Floors including the lobby", float64(top), "", 0, "", "", "", "")
 	q("Building", "Floor height", p.Building.FloorHeight, "m", 2, "", "", "", "")
@@ -171,7 +196,7 @@ func CSV(w io.Writer, r Report, system string) error {
 			stat("Safety", prefix+"interval", one.Requirement.Interval, "s", fmt.Sprintf("<= %g", crit.MaxInterval), pf(one.Requirement.IntervalOK(crit)), fmt.Sprintf("%d cars in service", one.CarsInService))
 			q("Safety", prefix+"share of demand carried", one.DeliveredPercent, "%", 0, ">= 98", pf(one.Requirement.DeliveredOK()), "Design guidance", "")
 		} else {
-			row("Safety", strings.TrimSuffix(prefix, ": "), "", "", "", "fail", "", strings.Join(one.Failures, "; "))
+			text("Safety", strings.TrimSuffix(prefix, ": "), "", "", "", "fail", "", strings.Join(one.Failures, "; "))
 		}
 	}
 	if len(sf.Zones) == 0 {
@@ -210,16 +235,35 @@ func CSV(w io.Writer, r Report, system string) error {
 		if it.Status == "fail" && it.Fix != "" {
 			n += " Fix: " + it.Fix
 		}
-		row("Checklist", it.Topic+": "+it.Requirement, "", "", "", itemStatus(it), it.Clause+" (UNVERIFIED)", n)
+		text("Checklist", it.Topic+": "+it.Requirement, "", "", "", itemStatus(it), it.Clause+" (UNVERIFIED)", n)
 	}
 
 	for i, a := range v.Actions {
-		row("Actions", fmt.Sprintf("%d. %s", i+1, a.Area), "", "", "", a.Kind, "", a.Problem+" "+a.Do)
+		text("Actions", fmt.Sprintf("%d. %s", i+1, a.Area), "", "", "", a.Kind, "", a.Problem+" "+a.Do)
 	}
 	for _, n := range r.Notes {
-		row("Notes", n, "", "", "", "", "", "")
+		text("Notes", n, "", "", "", "", "", "")
 	}
-	row("Notes", r.Disclaimer, "", "", "", "", "", "")
+	text("Notes", r.Disclaimer, "", "", "", "", "", "")
+	return out
+}
+
+// CSV writes the report as one flat table, one row per result, for a
+// spreadsheet. Numbers follow system (Metric or Imperial); checklist detail
+// text stays as written in the rules (metric).
+func CSV(w io.Writer, r Report, system string) error {
+	if system != Imperial {
+		system = Metric
+	}
+	cw := csv.NewWriter(w)
+	_ = cw.Write([]string{"section", "item", "value", "unit", "target", "status", "reference", "note"})
+	for _, x := range rows(r, system) {
+		note := x.Note
+		if x.CI.IsNum {
+			note = strings.TrimSpace("95% CI ± " + x.CI.String() + " " + x.Unit + ". " + note)
+		}
+		_ = cw.Write([]string{x.Section, x.Item, x.Value.String(), x.Unit, x.Target, x.Status, x.Ref, note})
+	}
 	cw.Flush()
 	return cw.Error()
 }

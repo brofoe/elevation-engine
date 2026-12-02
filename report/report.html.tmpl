@@ -9,8 +9,7 @@
 <body>
 <button class="print" onclick="window.print()">Print / Save as PDF</button>
 <main>
-  <h1>{{.Title}}</h1>
-  <p class="sub">Elevator design report · {{.Checklist.CodeName}} · {{.System}} units</p>
+  {{template "titleblock" .TB}}
 
   <div class="verdict {{.Verdict.Status}}">
     <b class="head">{{.Verdict.Headline}}</b>

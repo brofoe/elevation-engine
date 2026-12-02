@@ -29,8 +29,7 @@
 <body>
 <button class="print" onclick="window.print()">Print / Save as PDF</button>
 <main>
-  <h1>Design comparison: A and B</h1>
-  <p class="sub">{{(index .Sides 0).Title}} against {{(index .Sides 1).Title}} · {{.System}} units</p>
+  {{template "titleblock" .TB}}
 
   <div class="sides">
     {{- range .Sides}}

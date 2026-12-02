@@ -1,5 +1,6 @@
 section,item,value,unit,target,status,reference,note
 Project,Name,20-floor office,,,,,
+Project,Design reference,a249-9385-3985,,,,,the same design always has the same reference
 Project,Code family,ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction),,,,,
 Project,Units,metric,,,,,JSON exports are always SI
 Verdict,Status,not-ready,,,not-ready,,"Not ready: 4 problems to fix, 5 questions to answer and 2 advisory warnings for the owner to accept or fix."

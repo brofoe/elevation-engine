@@ -34,7 +34,20 @@
   .uv { font-size: 10px; font-weight: 700; color: var(--input); }
   .note { color: var(--ink2); font-size: 12px; }
   .print { position: fixed; top: 12px; right: 12px; padding: 8px 14px; border: 0; border-radius: 6px; background: #257de0; color: #fff; font-weight: 600; cursor: pointer; }
-  @media (max-width: 520px) { main { padding: 20px 12px 32px; } th, td { padding: 4px 3px; } td.n { white-space: normal; } }
+  .tb { border: 1.5px solid var(--ink); break-inside: avoid; }
+  .tb-head { display: flex; justify-content: space-between; align-items: stretch; border-bottom: 1px solid var(--ink); }
+  .tb-head > div:first-child { padding: 10px 12px; min-width: 0; }
+  .tb-kind { font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; color: var(--ink2); }
+  .tb h1 { margin: 2px 0 0; }
+  .tb-stamp { flex: none; display: grid; place-items: center; width: 170px; padding: 8px 10px; border-left: 1px solid var(--ink); background: var(--inputbg); color: var(--input); font-size: 11px; font-weight: 700; line-height: 1.3; text-align: center; text-transform: uppercase; letter-spacing: 0.04em; }
+  .tb-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tb-cell { padding: 6px 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
+  .tb-cell:nth-child(3n) { border-right: 0; }
+  .tb-cell span { display: block; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink2); }
+  .tb-cell b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+  .tb-note { margin: 0; padding: 6px 12px; font-size: 11px; color: var(--ink2); }
+  @media (max-width: 520px) { main { padding: 20px 12px 32px; } th, td { padding: 4px 3px; } td.n { white-space: normal; }
+    .tb-head { flex-direction: column; } .tb-stamp { width: auto; border-left: 0; border-top: 1px solid var(--ink); } .tb-cells { grid-template-columns: 1fr 1fr; } .tb-cell:nth-child(3n) { border-right: 1px solid var(--line); } .tb-cell:nth-child(2n) { border-right: 0; } }
   @media print { .print { display: none; } main { padding: 0; max-width: none; } body { font-size: 11px; } @page { margin: 16mm; } }
 </style>
 <style>
@@ -61,8 +74,22 @@
 <body>
 <button class="print" onclick="window.print()">Print / Save as PDF</button>
 <main>
-  <h1>Design comparison: A and B</h1>
-  <p class="sub">20-floor office against 20-floor office, 8 cars · imperial units</p>
+  <header class="tb">
+    <div class="tb-head">
+      <div><div class="tb-kind">DESIGN COMPARISON</div><h1>Design comparison: A and B</h1></div>
+      <div class="tb-stamp">Screening aid.<br>Not a compliance certification.</div>
+    </div>
+    <div class="tb-cells">
+      <div class="tb-cell"><span>A</span><b>20-floor office (a249-9385-3985)</b></div>
+      <div class="tb-cell"><span>B</span><b>20-floor office, 8 cars (b9c0-7670-222d)</b></div>
+      <div class="tb-cell"><span>Code family</span><b>ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017</b></div>
+      <div class="tb-cell"><span>Units</span><b>Imperial (US)</b></div>
+      <div class="tb-cell"><span>Prepared</span><b>not dated</b></div>
+      <div class="tb-cell"><span>Measures</span><b>19 compared, the better one ticked</b></div>
+    </div>
+    <p class="tb-note">Clause references and limits are unverified until checked against the adopted code editions. The authority having jurisdiction and a qualified elevator consultant decide compliance.</p>
+  </header>
+  <style>@page { @bottom-left { content: "20-floor office against 20-floor office, 8 cars · Screening aid, not a compliance certification"; font: 8pt system-ui, sans-serif; color: #555; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt system-ui, sans-serif; color: #555; } }</style>
 
   <div class="sides">
     <div class="side a">

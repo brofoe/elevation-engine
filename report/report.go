@@ -7,12 +7,16 @@
 package report
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 
 	"elevatorsim/compliance"
 	"elevatorsim/design"
+	"elevatorsim/metrics"
 	"elevatorsim/scenario"
 	"elevatorsim/study"
 )
@@ -49,7 +53,15 @@ type Action struct {
 
 // Report is the combined architect report.
 type Report struct {
-	Title      string               `json:"title"`
+	Title string `json:"title"`
+	// DesignRef identifies the design the report is about: the first 12
+	// hex digits of the SHA-256 of the project file (without its live
+	// run), so a printed report and its workbook can be matched, and a
+	// changed design never shares a reference with the old one.
+	DesignRef string `json:"designRef"`
+	// Prepared is the date the report was made (YYYY-MM-DD), set by the
+	// caller; empty in tests, so the documents stay reproducible.
+	Prepared   string               `json:"prepared,omitempty"`
 	Project    scenario.File        `json:"project"`
 	Verdict    Verdict              `json:"verdict"`
 	Design     design.Plan          `json:"design"`
@@ -74,9 +86,14 @@ type ZoneSimulation struct {
 	Name        string      `json:"name,omitempty"`
 	Capacity    study.Check `json:"capacity"`    // arrivals at the design's calculated capacity
 	Requirement study.Check `json:"requirement"` // arrivals at the target demand
-	IntervalOK  bool        `json:"intervalOk"`
-	DeliveredOK bool        `json:"deliveredOk"`
-	Pass        bool        `json:"pass"`
+	// RequirementRuns and CapacityRuns are the checks' per-run results,
+	// for the workbook's Runs sheet; left out of the JSON, which carries
+	// the statistics.
+	RequirementRuns []metrics.Metrics `json:"-"`
+	CapacityRuns    []metrics.Metrics `json:"-"`
+	IntervalOK      bool              `json:"intervalOk"`
+	DeliveredOK     bool              `json:"deliveredOk"`
+	Pass            bool              `json:"pass"`
 }
 
 // Notes are the model limits every report states.
@@ -96,7 +113,8 @@ const ZonedNote = "Zones are separate groups serving the main lobby, sized and s
 func Build(f scenario.File, vs []study.Validation, a compliance.Assessment) Report {
 	sim := Simulation{Pass: true}
 	for i, v := range vs {
-		z := ZoneSimulation{Capacity: stripRuns(v.Capacity), Requirement: stripRuns(v.Requirement)}
+		z := ZoneSimulation{Capacity: stripRuns(v.Capacity), Requirement: stripRuns(v.Requirement),
+			RequirementRuns: v.Requirement.Runs, CapacityRuns: v.Capacity.Runs}
 		if i < len(a.Design.Zones) {
 			z.Name = a.Design.Zones[i].Name
 		}
@@ -122,6 +140,7 @@ func Build(f scenario.File, vs []study.Validation, a compliance.Assessment) Repo
 	f.Run = scenario.Run{} // the report covers the design, not an exploratory live run
 	r := Report{
 		Title:      name,
+		DesignRef:  designRef(f),
 		Project:    f,
 		Design:     a.Design,
 		Simulation: sim,
@@ -156,6 +175,18 @@ func Run(f scenario.File, o study.Options) (Report, error) {
 		return Report{}, err
 	}
 	return Build(f, vs, a), nil
+}
+
+// designRef is the short hash of a project file, grouped for reading:
+// "1a2b-3c4d-5e6f".
+func designRef(f scenario.File) string {
+	b, err := json.Marshal(f)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(b)
+	h := hex.EncodeToString(sum[:6])
+	return h[0:4] + "-" + h[4:8] + "-" + h[8:12]
 }
 
 func stripRuns(c study.Check) study.Check {

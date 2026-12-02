@@ -26,15 +26,19 @@ type Comparison struct {
 	// floor height, population or targets): then the rows compare the
 	// projects, not two designs for one building.
 	SameBuilding bool `json:"sameBuilding"`
+	// Prepared is the date the comparison was made, set by the caller
+	// (YYYY-MM-DD); empty in tests.
+	Prepared string `json:"prepared,omitempty"`
 }
 
 // Side is one design's headline: its project, plan and verdict.
 type Side struct {
-	Title    string        `json:"title"`
-	CodeName string        `json:"codeName"` // the code family checked, e.g. "ASME A17.1 / IBC"
-	Project  scenario.File `json:"project"`
-	Design   design.Plan   `json:"design"`
-	Verdict  Verdict       `json:"verdict"`
+	Title     string        `json:"title"`
+	CodeName  string        `json:"codeName"`  // the code family checked, e.g. "ASME A17.1 / IBC"
+	DesignRef string        `json:"designRef"` // Report.DesignRef
+	Project   scenario.File `json:"project"`
+	Design    design.Plan   `json:"design"`
+	Verdict   Verdict       `json:"verdict"`
 }
 
 // CompareRow is one measure for both designs.
@@ -227,7 +231,7 @@ func plural2(n int, one, many string) string {
 }
 
 func side(r Report) Side {
-	return Side{Title: r.Title, CodeName: r.Checklist.CodeName, Project: r.Project, Design: r.Design, Verdict: r.Verdict}
+	return Side{Title: r.Title, CodeName: r.Checklist.CodeName, DesignRef: r.DesignRef, Project: r.Project, Design: r.Design, Verdict: r.Verdict}
 }
 
 func maxOf(p design.Plan, f func(design.Result) float64) float64 {

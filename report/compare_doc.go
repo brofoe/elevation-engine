@@ -133,6 +133,7 @@ type cmpPage struct {
 	Sides      []cmpSide
 	Groups     []cmpGroup
 	Disclaimer string
+	TB         titleBlock
 }
 
 type cmpSide struct {
@@ -160,6 +161,15 @@ func CompareHTML(w io.Writer, c Comparison, system string) error {
 		system = Metric
 	}
 	p := cmpPage{Comparison: c, System: system, Disclaimer: compliance.Disclaimer}
+	title := c.A.Title + " against " + c.B.Title
+	p.TB = titleBlock{Kind: "DESIGN COMPARISON", Title: "Design comparison: A and B", Footer: footer(title, ""), Cells: []kv{
+		{"A", c.A.Title + " (" + or(c.A.DesignRef, "no reference") + ")"},
+		{"B", c.B.Title + " (" + or(c.B.DesignRef, "no reference") + ")"},
+		{"Code family", shortCode(c.A.CodeName) + map[bool]string{true: "", false: " (A); " + shortCode(c.B.CodeName) + " (B)"}[c.A.CodeName == c.B.CodeName]},
+		{"Units", map[string]string{Metric: "Metric (SI)", Imperial: "Imperial (US)"}[system]},
+		{"Prepared", or(c.Prepared, "not dated")},
+		{"Measures", fmt.Sprintf("%d compared, the better one ticked", len(c.Rows))},
+	}}
 	for i, s := range []Side{c.A, c.B} {
 		p.Sides = append(p.Sides, cmpSide{
 			Key: string(rune('a' + i)), Title: s.Title, Building: buildingText(s, system), Code: s.CodeName,

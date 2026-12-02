@@ -2,6 +2,7 @@ package report
 
 import (
 	"embed"
+	"fmt"
 	"html/template"
 	"io"
 	"strconv"
@@ -33,6 +34,35 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	},
 }).ParseFS(templateFS, "*.tmpl"))
 
+// titleBlock heads every printed document (common.tmpl): what it is, for
+// which design, and that it is a screening aid. Footer is repeated at the
+// foot of every printed page.
+type titleBlock struct {
+	Kind   string
+	Title  string
+	Cells  []kv
+	Footer string
+}
+
+type kv struct{ K, V string }
+
+// shortCode is a code family's editions without the note in brackets.
+func shortCode(name string) string {
+	if i := strings.Index(name, " ("); i > 0 {
+		return name[:i]
+	}
+	return name
+}
+
+// footer is the page footer: the document and that it is a screening aid.
+func footer(title, ref string) string {
+	s := title
+	if ref != "" {
+		s += " · " + ref
+	}
+	return s + " · Screening aid, not a compliance certification"
+}
+
 // htmlData is what the template sees: the report plus unit-converted
 // strings, so the template stays free of unit logic.
 type htmlData struct {
@@ -46,6 +76,7 @@ type htmlData struct {
 	Sim         ZoneSimulation
 	Zones       []htmlZone // zoned buildings
 	Evacuations []namedEvac
+	TB          titleBlock
 }
 
 // htmlZone is one row of a zoned building's tables.
@@ -79,6 +110,14 @@ func HTML(w io.Writer, r Report, system string) error {
 		Top:         f(float64(b.Floors-1)*b.FloorHeight, "m", 1),
 		Evacuations: evacuations(r.Safety),
 	}
+	data.TB = titleBlock{Kind: "ELEVATOR DESIGN REPORT", Title: r.Title, Footer: footer(r.Title, r.DesignRef), Cells: []kv{
+		{"Building", fmt.Sprintf("%d floors at %s, %d people above the lobby", b.Floors, data.Floor, b.Population)},
+		{"Design", strings.Join(planText(r.Design, r.Project.Compliance.FireServiceCar, system), "; ")},
+		{"Code family", shortCode(r.Checklist.CodeName)},
+		{"Units", map[string]string{Metric: "Metric (SI)", Imperial: "Imperial (US)"}[system]},
+		{"Prepared", or(r.Prepared, "not dated")},
+		{"Design reference", or(r.DesignRef, "none")},
+	}}
 	if len(r.Design.Zones) > 0 {
 		data.D = r.Design.Zones[0]
 		data.Load = f(float64(data.D.RatedLoadKg), "kg", 0)
@@ -104,4 +143,12 @@ func HTML(w io.Writer, r Report, system string) error {
 		}
 	}
 	return templates.ExecuteTemplate(w, "report.html.tmpl", data)
+}
+
+// or returns s, or def when s is empty.
+func or(s, def string) string {
+	if s == "" {
+		return def
+	}
+	return s
 }
