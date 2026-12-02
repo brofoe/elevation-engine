@@ -1,6 +1,7 @@
 package slide
 
 import (
+	"image/color"
 	"math"
 	"sort"
 )
@@ -9,10 +10,11 @@ import (
 // floor per tick and each car's stops. Build it once per scan and share
 // it; it is read-only after NewView.
 type View struct {
-	scan    *Scan
-	geo     Geometry
-	waiting [][]uint16 // [floor-1][tick]: passengers waiting (up + down)
-	stops   [][]Stop   // [car]
+	scan     *Scan
+	geo      Geometry
+	waiting  [][]uint16 // [floor-1][tick]: passengers waiting (up + down)
+	stops    [][]Stop   // [car]
+	carColor []color.NRGBA
 }
 
 // Stop is one door cycle of a car.
@@ -26,7 +28,7 @@ type Stop struct {
 
 // NewView indexes s.
 func NewView(s *Scan) *View {
-	v := &View{scan: s, geo: s.Geometry()}
+	v := &View{scan: s, geo: s.Geometry(), carColor: carColors(s)}
 	per := s.Ticks + 1
 	v.waiting = make([][]uint16, s.Floors)
 	diff := make([][]int32, s.Floors)
@@ -104,6 +106,7 @@ func (v *View) Geometry() Geometry { return v.geo }
 // queue at that moment, the car nearest the point with its stops around
 // that moment, and who was waiting there.
 type Probe struct {
+	Panel       string     `json:"panel"` // the panel clicked: paths, waiting or load
 	Tick        int        `json:"tick"`
 	Seconds     float64    `json:"seconds"`
 	Floor       int        `json:"floor"`
@@ -149,13 +152,37 @@ type TripView struct {
 const MaxListed = 12
 
 // At probes the slide at full-resolution image coordinates (x = tick,
-// y = pixels down from the top).
+// y = pixels down from the top). In the car paths and waiting panels the
+// point is a floor and a moment; in the car load panel it is a car and a
+// moment, and the floor is where that car was. A point between panels
+// belongs to the nearer one.
 func (v *View) At(x, y float64) Probe {
 	s := v.scan
+	g := v.geo
 	tick := min(max(0, int(math.Round(x))), s.Ticks)
-	level := (float64(v.geo.Height) - FloorPx/2 - y) / FloorPx // floors above the lobby
+	paths, wait := g.Panels[0], g.Panels[1]
+	var level float64 // floors above the lobby
+	lane := -1
+	panel := "paths"
+	switch {
+	case y < float64(paths.Y+paths.H)+PanelGap/2:
+		level = (float64(paths.Y+paths.H) - FloorPx/2 - y) / FloorPx
+	case y < float64(wait.Y+wait.H)+PanelGap/2 || len(g.Lanes) == 0:
+		panel = "waiting"
+		row := min(max(0, int((y-float64(wait.Y))/HeatPx)), s.Floors-1)
+		level = float64(s.Floors - 1 - row)
+	default:
+		panel = "load"
+		lane = g.Lanes[0].Car
+		for _, ln := range g.Lanes {
+			if y >= float64(ln.Y) {
+				lane = ln.Car
+			}
+		}
+		level = float64(s.Track[lane][tick].PosCM) / 100 / s.FloorHeight
+	}
 	floor := min(max(1, int(math.Round(level))+1), s.Floors)
-	p := Probe{Tick: tick, Seconds: float64(tick) * s.TickSeconds, Floor: floor, Waiting: []TripView{}}
+	p := Probe{Panel: panel, Tick: tick, Seconds: float64(tick) * s.TickSeconds, Floor: floor, Waiting: []TripView{}}
 	var waitSum float64
 	for _, t := range s.Trips {
 		if t.Origin != floor {
@@ -186,9 +213,13 @@ func (v *View) At(x, y float64) Probe {
 			p.PeakWaiting, p.PeakSeconds = int(n), float64(t)*s.TickSeconds
 		}
 	}
-	// The car whose line passes nearest the point, within 3/4 of a floor.
-	best, bestD := -1, 0.75
+	// The car of the lane clicked, or else the car whose line passes
+	// nearest the point, within 3/4 of a floor.
+	best, bestD := lane, 0.75
 	for ci, tr := range s.Track {
+		if lane >= 0 {
+			break
+		}
 		d := math.Abs(float64(tr[tick].PosCM)/100/s.FloorHeight - level)
 		if d < bestD {
 			best, bestD = ci, d

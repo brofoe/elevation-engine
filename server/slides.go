@@ -226,7 +226,7 @@ type slideInfo struct {
 	RecallTick  int               `json:"recallTick"`
 	Summary     scenario.Live     `json:"summary"`
 	Passengers  int               `json:"passengers"`
-	HeatFull    int               `json:"heatFull"`
+	Legend      slide.Legend      `json:"legend"` // the key, in the tiles' colors (ADR-0020)
 	Notes       []store.Note      `json:"notes"`
 }
 
@@ -248,7 +248,7 @@ func (s *server) slideGet(w http.ResponseWriter, r *http.Request) {
 	sc := v.Scan()
 	writeJSON(w, slideInfo{Slide: sl, Image: imagePath(sl.Accession), Geometry: v.Geometry(), TickSeconds: sc.TickSeconds, FloorHeight: sc.FloorHeight,
 		Zones: sc.Zones, Cars: sc.Cars, Actions: sc.Actions, RecallTick: sc.RecallTick, Summary: sc.Summary,
-		Passengers: len(sc.Trips), HeatFull: slide.HeatFull, Notes: notes})
+		Passengers: len(sc.Trips), Legend: v.Legend(), Notes: notes})
 }
 
 func (s *server) slideDelete(w http.ResponseWriter, r *http.Request) {
@@ -444,12 +444,19 @@ func (s *server) noteCreate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, errors.New("a note needs 1 to 500 characters"))
 		return
 	}
-	if n.X < 0 || n.Y < 0 || n.X > float64(sl.Width) || n.Y > float64(sl.Height) {
+	// The image as rendered now: a slide captured under an earlier render
+	// version has the height it had then on record (ADR-0020 added panels).
+	v, err := s.viewOf(r.Context(), sl)
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, err)
+		return
+	}
+	if g := v.Geometry(); n.X < 0 || n.Y < 0 || n.X > float64(g.Width) || n.Y > float64(g.Height) {
 		writeError(w, errors.New("the note is outside the slide"))
 		return
 	}
 	n.Created = time.Now()
-	n, err := s.store.AddNote(r.Context(), sl.ID, n)
+	n, err = s.store.AddNote(r.Context(), sl.ID, n)
 	if err != nil {
 		httpError(w, http.StatusInternalServerError, err)
 		return

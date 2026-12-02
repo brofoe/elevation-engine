@@ -91,22 +91,41 @@ func TestDecodeRejectsDamage(t *testing.T) {
 func TestGeometryAndTiles(t *testing.T) {
 	s := capture(t, scenario.Defaults(), 3000) // 20 floors, 6 cars, 5 minutes
 	g := s.Geometry()
-	if g.Width != 3001 || g.Height != 20*FloorPx || g.MaxLevel != 12 { // 2^12 = 4096 ≥ 3001
+	// Car paths (20 floors × 40), waiting (20 × 12), car load (6 lanes × 30),
+	// with a gap between panels (ADR-0020).
+	const height = 800 + PanelGap + 240 + PanelGap + 6*LanePx
+	if g.Width != 3001 || g.Height != height || g.MaxLevel != 12 { // 2^12 = 4096 ≥ 3001
 		t.Fatalf("geometry %+v", g)
+	}
+	if p := g.Panels; len(p) != 3 || p[0].Y != 0 || p[0].H != 800 || p[1].Y != 800+PanelGap || p[2].H != 6*LanePx || len(g.Lanes) != 6 {
+		t.Fatalf("panels %+v, lanes %+v", p, g.Lanes)
 	}
 	if w, h := g.LevelSize(0); w != 1 || h != 1 {
 		t.Errorf("level 0 is %dx%d, want 1x1", w, h)
 	}
-	if w, h := g.LevelSize(11); w != 1501 || h != 400 {
+	if w, h := g.LevelSize(11); w != 1501 || h != (height+1)/2 {
 		t.Errorf("level 11 is %dx%d", w, h)
 	}
 	v := NewView(s)
-	img, err := v.Tile(12, 11, 3) // the last column and row are partial
+	img, err := v.Tile(12, 11, 4) // the last column and row are partial
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b := img.Bounds(); b.Dx() != 3001-11*256 || b.Dy() != 800-3*256 {
+	if b := img.Bounds(); b.Dx() != 3001-11*256 || b.Dy() != height-4*256 {
 		t.Errorf("edge tile is %v", b)
+	}
+	// Every car has its own color in a single group, and none is a
+	// reserved state color.
+	l := v.Legend()
+	seen := map[string]bool{}
+	for _, c := range l.Cars {
+		if seen[c] || c == l.Stuck || c == l.Recalled || c == l.OOS {
+			t.Errorf("car color %s repeated or reserved: %v", c, l.Cars)
+		}
+		seen[c] = true
+	}
+	if len(l.Cars) != 6 || len(l.Heat) != 5 || l.Heat[4].Max != 0 {
+		t.Errorf("legend %+v", l)
 	}
 	if _, err := v.Tile(12, 12, 0); err == nil {
 		t.Error("a tile past the edge rendered")
@@ -140,10 +159,20 @@ func TestProbe(t *testing.T) {
 	if tick < 0 {
 		t.Fatal("nobody ever waited at the lobby")
 	}
-	lobbyY := float64(g.Height) - FloorPx/2
+	lobbyY := float64(g.Panels[0].H) - FloorPx/2
 	p := v.At(float64(tick), lobbyY)
-	if p.Floor != 1 || p.WaitingUp+p.WaitingDown != int(v.waiting[0][tick]) || len(p.Waiting) == 0 {
+	if p.Panel != "paths" || p.Floor != 1 || p.WaitingUp+p.WaitingDown != int(v.waiting[0][tick]) || len(p.Waiting) == 0 {
 		t.Fatalf("probe %+v, grid says %d waiting", p, v.waiting[0][tick])
+	}
+	// The lobby row of the waiting panel is the same floor.
+	w := g.Panels[1]
+	if q := v.At(float64(tick), float64(w.Y+w.H)-HeatPx/2); q.Panel != "waiting" || q.Floor != 1 || q.WaitingUp+q.WaitingDown != p.WaitingUp+p.WaitingDown {
+		t.Errorf("waiting panel probe %+v", q)
+	}
+	// A car's lane gives that car, at the floor it was on.
+	ln := g.Lanes[2]
+	if q := v.At(float64(tick), float64(ln.Y+LanePx/2)); q.Panel != "load" || q.Car == nil || q.Car.Car != 2 || q.Floor != q.Car.Floor {
+		t.Errorf("lane probe %+v", q)
 	}
 	if p.PeakWaiting < 2 || p.ServedHere == 0 {
 		t.Errorf("peak %d, served %d", p.PeakWaiting, p.ServedHere)

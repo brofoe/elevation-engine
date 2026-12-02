@@ -84,7 +84,7 @@ func TestSlideLifecycle(t *testing.T) {
 	if code := post(t, ts, "/api/slides", captureReq{Title: "Office", Ticks: 3000, Project: &cap.Project}, &sl); code != http.StatusCreated {
 		t.Fatalf("create: %d %+v", code, sl)
 	}
-	if !strings.HasPrefix(sl.Accession, "RUN-") || sl.Width != 3001 || sl.Height != 20*slide.FloorPx || len(sl.Hash) != 64 {
+	if !strings.HasPrefix(sl.Accession, "RUN-") || sl.Width != 3001 || sl.Height != 800+slide.PanelGap+240+slide.PanelGap+6*slide.LanePx || len(sl.Hash) != 64 {
 		t.Fatalf("slide %+v", sl)
 	}
 	base := ts.URL + "/api/slides/" + sl.Accession
@@ -109,7 +109,7 @@ func TestSlideLifecycle(t *testing.T) {
 	if err := xml.NewDecoder(do(t, "GET", img0+"/slide.dzi", nil).Body).Decode(&dzi); err != nil {
 		t.Fatal(err)
 	}
-	if dzi.TileSize != 256 || dzi.Size.Width != 3001 || dzi.Size.Height != 800 {
+	if dzi.TileSize != 256 || dzi.Size.Width != 3001 || dzi.Size.Height != 1252 {
 		t.Errorf("dzi %+v", dzi)
 	}
 	// Tiles render, are cached, and revalidate with their ETag.

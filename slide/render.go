@@ -8,34 +8,81 @@ import (
 	"math/bits"
 )
 
-// The slide image at full resolution: one pixel per tick across (10 px a
-// second), FloorPx pixels per floor down, the top floor at the top. A
-// one-hour run of a 60-floor tower is 36 001 × 2 400 px; it is never drawn
-// whole, only tile by tile from the scan.
+// The slide image (ADR-0020) is three panels on one time axis, one pixel
+// per tick across (10 px a second):
+//
+//   - Car paths: each car's height over time in its own color, FloorPx
+//     per floor, the top floor at the top. Doors open draw a thick dash.
+//   - Waiting: people waiting on each floor, HeatPx per floor, in five
+//     labelled steps of one hue.
+//   - Car load: one lane per car (LanePx), filled to the share of the car
+//     taken by riders, on a band when the car is stuck, recalled or out of
+//     service.
+//
+// The car paths stay at the top with the original geometry, so notes
+// pinned on earlier render versions still point at the same floor and
+// moment. A one-hour run of a 60-floor tower is 36 001 px across; it is
+// never drawn whole, only tile by tile from the scan.
 const (
 	FloorPx  = 40
+	HeatPx   = 12
+	LanePx   = 30
+	PanelGap = 16 // between panels
+	ZoneGap  = 8  // between zones' lanes
 	TileSize = 256
 	// RenderVersion changes whenever tiles would draw differently, so
 	// cached tiles (in the store and in browsers) are never mixed across
 	// versions: it is part of the tile URL and the cache key.
-	RenderVersion = 2
+	RenderVersion = 3
 )
 
-// Geometry is the Deep Zoom pyramid: level MaxLevel is full resolution and
-// each level below halves both sides, down to 1 × 1 at level 0.
-type Geometry struct {
-	Width    int `json:"width"`
-	Height   int `json:"height"`
-	TileSize int `json:"tileSize"`
-	MaxLevel int `json:"maxLevel"`
-	FloorPx  int `json:"floorPx"`
-	TickPx   int `json:"tickPx"`
+// Panel is one band of the slide.
+type Panel struct {
+	Kind  string `json:"kind"` // "paths", "waiting" or "load"
+	Title string `json:"title"`
+	Y     int    `json:"y"` // top, in full-resolution pixels
+	H     int    `json:"h"`
+	RowPx int    `json:"rowPx"` // a floor (paths, waiting) or a car's lane (load)
 }
 
-// Geometry returns the scan's image pyramid.
+// Lane is one car's row in the load panel.
+type Lane struct {
+	Car int `json:"car"` // index into the scan's cars
+	Y   int `json:"y"`   // top, in full-resolution pixels
+}
+
+// Geometry is the Deep Zoom pyramid and the panels on it: level MaxLevel
+// is full resolution and each level below halves both sides, down to
+// 1 × 1 at level 0.
+type Geometry struct {
+	Width    int     `json:"width"`
+	Height   int     `json:"height"`
+	TileSize int     `json:"tileSize"`
+	MaxLevel int     `json:"maxLevel"`
+	FloorPx  int     `json:"floorPx"`
+	TickPx   int     `json:"tickPx"`
+	Panels   []Panel `json:"panels"` // paths, waiting, load: top to bottom
+	Lanes    []Lane  `json:"lanes"`
+}
+
+// Geometry returns the scan's image pyramid and panel layout.
 func (s *Scan) Geometry() Geometry {
-	w, h := s.Ticks+1, s.Floors*FloorPx
-	return Geometry{Width: w, Height: h, TileSize: TileSize, MaxLevel: bits.Len(uint(max(w, h) - 1)), FloorPx: FloorPx, TickPx: 1}
+	paths := Panel{Kind: "paths", Title: "Car paths", Y: 0, H: s.Floors * FloorPx, RowPx: FloorPx}
+	wait := Panel{Kind: "waiting", Title: "Waiting", Y: paths.H + PanelGap, H: s.Floors * HeatPx, RowPx: HeatPx}
+	load := Panel{Kind: "load", Title: "Car load", Y: wait.Y + wait.H + PanelGap, RowPx: LanePx}
+	y := load.Y
+	lanes := []Lane{}
+	for ci, c := range s.Cars {
+		if ci > 0 && c.Zone != s.Cars[ci-1].Zone {
+			y += ZoneGap
+		}
+		lanes = append(lanes, Lane{Car: ci, Y: y})
+		y += LanePx
+	}
+	load.H = y - load.Y
+	w, h := s.Ticks+1, y
+	return Geometry{Width: w, Height: h, TileSize: TileSize, MaxLevel: bits.Len(uint(max(w, h) - 1)),
+		FloorPx: FloorPx, TickPx: 1, Panels: []Panel{paths, wait, load}, Lanes: lanes}
 }
 
 // LevelSize returns the image size at a level.
@@ -56,22 +103,101 @@ func (g Geometry) DZI() string {
 }
 
 // Colors. Tiles are transparent so the viewer's paper shows through in
-// either theme; every color here reads on both the light and dark paper.
+// either theme; every color here reads on both the light and the dark
+// paper (checked against #ffffff and #112035).
 var (
-	gridMinor = color.NRGBA{0x80, 0x78, 0x6c, 0x2e}
-	gridMajor = color.NRGBA{0x80, 0x78, 0x6c, 0x5c}
-	heatHue   = color.NRGBA{0xb8, 0x7a, 0x0e, 0} // ochre: one hue, alpha carries the count
-	// Zone colors as in the 3D view; a single group draws in the ink blue.
-	zoneColors = []color.NRGBA{{0x2f, 0x8f, 0x83, 255}, {0x7a, 0x5f, 0xb3, 255}, {0x6f, 0x8f, 0x3a, 255}, {0xb0, 0x50, 0x7f, 255}}
-	singleCar  = color.NRGBA{0x2f, 0x72, 0xb0, 255}
-	stuckCar   = color.NRGBA{0xcf, 0x3f, 0x3a, 255}
-	recallCar  = color.NRGBA{0xe5, 0x80, 0x4f, 255}
-	oosCar     = color.NRGBA{0x8e, 0x87, 0x7b, 255}
+	gridMinor = color.NRGBA{0x6b, 0x7a, 0x90, 0x2a}
+	gridMajor = color.NRGBA{0x6b, 0x7a, 0x90, 0x55}
+	panelTint = color.NRGBA{0x6b, 0x7a, 0x90, 0x12} // where a panel has no data
+	// carPalette gives each car of a group its own color, in this fixed
+	// order (a car keeps its color whatever else is shown). It leaves out
+	// the reserved state hues: red (stuck), orange (recalled) and gray
+	// (out of service). The order passes the CVD and normal-vision checks
+	// for neighbouring slots on both papers.
+	carPalette = []color.NRGBA{
+		{0x33, 0x8c, 0xed, 255}, // blue
+		{0x00, 0xa8, 0x88, 255}, // aqua
+		{0xc0, 0x83, 0x00, 255}, // amber
+		{0x8b, 0x78, 0xec, 255}, // violet
+		{0xe2, 0x4d, 0x8b, 255}, // magenta
+		{0x0a, 0xac, 0x23, 255}, // green
+		{0x5f, 0x6f, 0xd8, 255}, // indigo
+		{0xc4, 0x62, 0x2d, 255}, // terracotta
+	}
+	stuckBand  = color.NRGBA{0xd8, 0x3a, 0x34, 0xb4}
+	recallBand = color.NRGBA{0xf0, 0x8a, 0x3c, 0xa8}
+	oosHatch   = color.NRGBA{0x7b, 0x87, 0x98, 0xb0}
 )
 
-// HeatFull is the waiting count drawn at full strength; the scale is fixed
-// so slides compare by eye.
-const HeatFull = 20
+// HeatStep is one step of the waiting scale: Min to Max people (Max 0:
+// Min and more), drawn in Color.
+type HeatStep struct {
+	Min   int         `json:"min"`
+	Max   int         `json:"max"`
+	Color color.NRGBA `json:"-"`
+	CSS   string      `json:"color"` // for the legend
+}
+
+// HeatSteps is the waiting scale: one hue, five steps, fixed so slides
+// compare by eye.
+var HeatSteps = func() []HeatStep {
+	hue := color.NRGBA{0xd9, 0x48, 0x0f, 0}
+	steps := []HeatStep{{Min: 1, Max: 2}, {Min: 3, Max: 5}, {Min: 6, Max: 10}, {Min: 11, Max: 19}, {Min: 20}}
+	for i, a := range []uint8{0x44, 0x6c, 0x98, 0xc4, 0xf2} {
+		c := hue
+		c.A = a
+		steps[i].Color, steps[i].CSS = c, cssColor(c)
+	}
+	return steps
+}()
+
+// Legend is what the viewer's key shows, in the colors the tiles use.
+type Legend struct {
+	Cars     []string   `json:"cars"` // per car, by index
+	Heat     []HeatStep `json:"heat"`
+	Stuck    string     `json:"stuck"`
+	Recalled string     `json:"recalled"`
+	OOS      string     `json:"oos"`
+}
+
+// Legend returns the slide's key.
+func (v *View) Legend() Legend {
+	l := Legend{Heat: HeatSteps, Stuck: cssColor(stuckBand), Recalled: cssColor(recallBand), OOS: cssColor(oosHatch)}
+	for _, c := range v.carColor {
+		l.Cars = append(l.Cars, cssColor(c))
+	}
+	return l
+}
+
+func cssColor(c color.NRGBA) string {
+	if c.A == 255 {
+		return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
+	}
+	return fmt.Sprintf("rgba(%d, %d, %d, %.2f)", c.R, c.G, c.B, float64(c.A)/255)
+}
+
+// carColors gives each car the palette slot of its place in its group.
+func carColors(s *Scan) []color.NRGBA {
+	out := make([]color.NRGBA, len(s.Cars))
+	k := 0
+	for ci, c := range s.Cars {
+		if ci > 0 && c.Zone != s.Cars[ci-1].Zone {
+			k = 0
+		}
+		out[ci] = carPalette[k%len(carPalette)]
+		k++
+	}
+	return out
+}
+
+func heatColor(n uint16) (color.NRGBA, bool) {
+	for i := len(HeatSteps) - 1; i >= 0; i-- {
+		if int(n) >= HeatSteps[i].Min {
+			return HeatSteps[i].Color, true
+		}
+	}
+	return color.NRGBA{}, false
+}
 
 // Tile renders one tile of the pyramid.
 func (v *View) Tile(level, col, row int) (*image.NRGBA, error) {
@@ -98,64 +224,41 @@ func (v *View) Thumbnail(w, h int) *image.NRGBA {
 // where one pixel covers kx × ky full-resolution pixels.
 func (v *View) render(x0, y0, kx, ky float64, w, h int, weight float64) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	s := v.scan
 	g := v.geo
 	// Full-resolution x range (ticks) of each column.
 	t0 := make([]int, w+1)
 	for cx := 0; cx <= w; cx++ {
 		t0[cx] = min(g.Width, int(math.Floor((x0+float64(cx))*kx)))
 	}
-	floorPx := FloorPx / ky // floor band height on screen
-
-	// Waiting heat: per column, the most passengers waiting on each floor
-	// within the column's ticks, then per pixel row the most over the
-	// floors the row covers.
-	colMax := make([]uint16, s.Floors)
-	gap := floorPx >= 6 // a 1 px gap between floor bands when they're tall enough
-	for cx := 0; cx < w; cx++ {
-		a, b := t0[cx], max(t0[cx]+1, t0[cx+1])
-		if a >= g.Width {
-			break
-		}
-		b = min(b, g.Width)
-		for f := range s.Floors {
-			m := uint16(0)
-			for _, n := range v.waiting[f][a:b] {
-				m = max(m, n)
-			}
-			colMax[f] = m
-		}
-		for py := 0; py < h; py++ {
-			ya, yb := (y0+float64(py))*ky, (y0+float64(py+1))*ky
-			// Floor bands the row covers, counted from the top.
-			fa := int(ya / FloorPx)
-			fb := min(int((yb-1e-9)/FloorPx), s.Floors-1)
-			if gap && float64(fa*FloorPx) >= ya {
-				continue // the band's top edge: leave the gap
-			}
-			m := uint16(0)
-			for fi := fa; fi <= fb; fi++ {
-				m = max(m, colMax[s.Floors-1-fi])
-			}
-			if m > 0 {
-				c := heatHue
-				c.A = uint8(50 + 180*math.Min(1, math.Log1p(float64(m))/math.Log1p(HeatFull)))
-				blend(img, cx, py, c)
-			}
-		}
+	// rows returns the pixel rows [a, b) of the tile that a full-resolution
+	// band [top, top+height) covers.
+	rows := func(top, height int) (int, int) {
+		a := int(math.Floor(float64(top)/ky - y0))
+		b := int(math.Ceil(float64(top+height)/ky - y0))
+		return max(0, a), min(h, b)
 	}
-
-	// Grid: floor lines once floors are 4 px or taller; a line a minute and
-	// a stronger one every ten minutes, once they are 8 px apart.
-	if floorPx >= 4 {
-		for f := 1; f < s.Floors; f++ {
-			y := int(math.Round(float64(f)*floorPx - y0))
-			if y >= 0 && y < h {
-				hline(img, 0, w, y, gridMinor)
-			}
+	for _, p := range g.Panels {
+		a, b := rows(p.Y, p.H)
+		if a >= b {
+			continue
 		}
+		switch p.Kind {
+		case "paths":
+			v.drawPaths(img, p, t0, y0, kx, ky, w, weight)
+		case "waiting":
+			v.drawWaiting(img, p, t0, y0, ky, w, a, b)
+		case "load":
+			v.drawLoad(img, t0, y0, ky, w)
+		}
+		v.drawTimeGrid(img, x0, kx, w, a, b)
 	}
-	perMin := 60 / s.TickSeconds / kx
+	return img
+}
+
+// drawTimeGrid draws a line a minute and a stronger one every ten
+// minutes, once they are 8 px apart, over pixel rows [a, b).
+func (v *View) drawTimeGrid(img *image.NRGBA, x0, kx float64, w, a, b int) {
+	perMin := 60 / v.scan.TickSeconds / kx
 	for i, step := range []float64{perMin, 10 * perMin} {
 		if step < 8 {
 			continue
@@ -163,28 +266,35 @@ func (v *View) render(x0, y0, kx, ky float64, w, h int, weight float64) *image.N
 		c := []color.NRGBA{gridMinor, gridMajor}[i]
 		for x := math.Ceil(x0/step) * step; x < x0+float64(w); x += step {
 			if xi := int(math.Round(x - x0)); xi > 0 && xi < w {
-				vline(img, xi, 0, h, c)
+				vline(img, xi, a, b, c)
 			}
 		}
 	}
+}
 
-	// Cars: per column, the span of the car's height over the column's
-	// ticks, joined to the previous column. Thickness shows the load (2.5
-	// to 6 px whatever the zoom); while the doors are open a soft halo marks
-	// the stop. The state color wins in the order stuck, recalled, out of
-	// service.
+// drawPaths draws the car paths panel: floor lines, then per column the
+// span of each car's height over the column's ticks, joined to the
+// previous column, in the car's color. Doors open draw a thick dash.
+func (v *View) drawPaths(img *image.NRGBA, p Panel, t0 []int, y0, kx, ky float64, w int, weight float64) {
+	s := v.scan
+	h := img.Rect.Dy()
+	floorPx := FloorPx / ky
+	if floorPx >= 4 {
+		for f := 1; f < s.Floors; f++ {
+			y := int(math.Round(float64(p.Y)/ky + float64(f)*floorPx - y0))
+			if y >= 0 && y < h {
+				hline(img, 0, w, y, gridMinor)
+			}
+		}
+	}
 	yOf := func(posCM uint16) float64 {
 		pos := float64(posCM) / 100
-		return (float64(g.Height) - FloorPx/2 - pos/s.FloorHeight*FloorPx) / ky
+		return (float64(p.Y+p.H) - FloorPx/2 - pos/s.FloorHeight*FloorPx) / ky
 	}
 	for ci, tr := range s.Track {
-		car := s.Cars[ci]
-		base := singleCar
-		if len(s.Zones) > 1 {
-			base = zoneColors[car.Zone%len(zoneColors)]
-		}
+		c := v.carColor[ci]
 		prev := math.NaN()
-		if a := t0[0]; a > 0 {
+		if a := t0[0]; a > 0 && a <= len(tr) {
 			prev = yOf(tr[a-1].PosCM) - y0
 		}
 		for cx := 0; cx < w; cx++ {
@@ -195,41 +305,133 @@ func (v *View) render(x0, y0, kx, ky float64, w, h int, weight float64) *image.N
 			b = min(b, len(tr))
 			lo, hi := math.Inf(1), math.Inf(-1)
 			var flags uint8
-			load := uint8(0)
 			for _, x := range tr[a:b] {
 				y := yOf(x.PosCM) - y0
 				lo, hi = math.Min(lo, y), math.Max(hi, y)
 				flags |= x.Flags
-				load = max(load, x.Load)
 			}
 			last := yOf(tr[b-1].PosCM) - y0
 			if !math.IsNaN(prev) {
 				lo, hi = math.Min(lo, prev), math.Max(hi, prev)
 			}
 			prev = last
-			c := base
-			switch {
-			case flags&FlagStuck != 0:
-				c = stuckCar
-			case flags&FlagRecalled != 0:
-				c = recallCar
-			case flags&FlagOOS != 0:
-				c = oosCar
-			}
-			frac := 0.0
-			if car.Capacity > 0 {
-				frac = math.Min(1, float64(load)/float64(car.Capacity))
-			}
-			th := weight * (2.5 + 3.5*frac)
+			th := weight * 2.5
 			if flags&FlagDoors != 0 && kx <= 16 {
-				halo := c
-				halo.A = 105
-				span(img, cx, lo-th/2-3.5, hi+th/2+3.5, halo)
+				th = weight * 7 // a stop: the dash shows the dwell
 			}
 			span(img, cx, lo-th/2, hi+th/2, c)
 		}
 	}
-	return img
+}
+
+// drawWaiting draws the waiting panel over pixel rows [a, b): per column,
+// the most people waiting on each floor within the column's ticks, then
+// per pixel row the most over the floors the row covers, in the step
+// color.
+func (v *View) drawWaiting(img *image.NRGBA, p Panel, t0 []int, y0, ky float64, w, a, b int) {
+	s := v.scan
+	g := v.geo
+	rowPx := HeatPx / ky
+	gap := rowPx >= 5 // a 1 px gap between floor rows when they're tall enough
+	colMax := make([]uint16, s.Floors)
+	for cx := 0; cx < w; cx++ {
+		ta, tb := t0[cx], max(t0[cx]+1, t0[cx+1])
+		if ta >= g.Width {
+			break
+		}
+		tb = min(tb, g.Width)
+		for f := range s.Floors {
+			m := uint16(0)
+			for _, n := range v.waiting[f][ta:tb] {
+				m = max(m, n)
+			}
+			colMax[f] = m
+		}
+		for py := a; py < b; py++ {
+			ya, yb := (y0+float64(py))*ky-float64(p.Y), (y0+float64(py+1))*ky-float64(p.Y)
+			if yb <= 0 || ya >= float64(p.H) {
+				continue
+			}
+			// Floor rows the pixel row covers, counted from the top.
+			fa := max(0, int(ya/HeatPx))
+			fb := min(int((yb-1e-9)/HeatPx), s.Floors-1)
+			if gap && float64(fa*HeatPx) >= ya {
+				continue // the row's top edge: leave the gap
+			}
+			m := uint16(0)
+			for fi := fa; fi <= fb; fi++ {
+				m = max(m, colMax[s.Floors-1-fi])
+			}
+			if c, ok := heatColor(m); ok {
+				blend(img, cx, py, c)
+			} else {
+				blend(img, cx, py, panelTint)
+			}
+		}
+	}
+}
+
+// drawLoad draws the car load panel: per lane, a faint track and the
+// riders as a fill from the lane's foot, full lane for a full car. While
+// the car is stuck, recalled or out of service (hatched, so it never reads
+// as a color alone) that band takes the whole lane and the riders show as
+// a line at the fill's level, so a full car can't hide the band.
+func (v *View) drawLoad(img *image.NRGBA, t0 []int, y0, ky float64, w int) {
+	s := v.scan
+	h := img.Rect.Dy()
+	for _, ln := range v.geo.Lanes {
+		top := (float64(ln.Y)+2)/ky - y0 // 2 px of paper between lanes
+		foot := float64(ln.Y+LanePx)/ky - y0
+		if foot < 0 || top >= float64(h) {
+			continue
+		}
+		ia, ib := max(0, int(math.Round(top))), min(h, int(math.Round(foot)))
+		if ib <= ia {
+			ib = ia + 1
+		}
+		tr := s.Track[ln.Car]
+		car := s.Cars[ln.Car]
+		line := v.carColor[ln.Car]
+		fill := line
+		fill.A = 0xd8
+		for cx := 0; cx < w; cx++ {
+			a, b := t0[cx], max(t0[cx]+1, t0[cx+1])
+			if a >= len(tr) {
+				break
+			}
+			b = min(b, len(tr))
+			var flags uint8
+			load := uint8(0)
+			for _, x := range tr[a:b] {
+				flags |= x.Flags
+				load = max(load, x.Load)
+			}
+			special := flags&(FlagStuck|FlagRecalled|FlagOOS) != 0
+			for y := ia; y < ib; y++ {
+				switch {
+				case flags&FlagStuck != 0:
+					blend(img, cx, y, stuckBand)
+				case flags&FlagRecalled != 0:
+					blend(img, cx, y, recallBand)
+				case flags&FlagOOS != 0:
+					if (cx+y)%6 < 2 { // 45° hatch
+						blend(img, cx, y, oosHatch)
+					}
+				default:
+					blend(img, cx, y, panelTint)
+				}
+			}
+			if load == 0 || car.Capacity <= 0 {
+				continue
+			}
+			level := foot - math.Min(1, float64(load)/float64(car.Capacity))*(foot-top)
+			if special {
+				span(img, cx, level-1, level+1, line)
+			} else {
+				span(img, cx, level, foot, fill)
+			}
+		}
+	}
 }
 
 // span fills column x from y0 to y1 (pixel coordinates, fractional ends
