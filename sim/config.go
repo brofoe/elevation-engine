@@ -11,9 +11,12 @@ const TickSeconds = 0.1
 
 // Config holds the tunable parameters of a simulation.
 type Config struct {
-	Floors      int     // number of floors, numbered 1..Floors; floor 1 is the main lobby
-	Cars        int     // number of cars, one per shaft
-	CarCapacity int     // persons per car
+	Floors      int // number of floors, numbered 1..Floors; floor 1 is the main lobby
+	Cars        int // number of cars, one per shaft
+	CarCapacity int // persons per car
+	// RatedLoadKg is the car's rated load. The run doesn't use it; energy
+	// estimates read it from the run (ADR-0025). 0 means CarCapacity × 75 kg.
+	RatedLoadKg int
 	FloorHeight float64 // meters between consecutive floors
 
 	// LowestServed is the lowest floor above the lobby the cars serve. In a

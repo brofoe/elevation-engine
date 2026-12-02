@@ -25,7 +25,8 @@ type Profile struct {
 	Duration  float64 // seconds
 	PeakSpeed float64 // m/s
 
-	segs []segment
+	segs     []segment
+	accelDur float64 // seconds spent speeding up (and, by symmetry, braking)
 }
 
 type segment struct {
@@ -69,7 +70,19 @@ func PlanTrip(distance float64, l MotionLimits) Profile {
 		t += s.dur
 	}
 	p.Duration = t
+	p.accelDur = 2*tj + tc
 	return p
+}
+
+// Phases returns the distances covered speeding up, cruising at peak speed
+// and braking. The profile is symmetric, so the first and last are equal.
+func (p Profile) Phases() (accel, cruise, brake float64) {
+	if p.Distance == 0 {
+		return 0, 0, 0
+	}
+	accel, _, _ = p.At(p.accelDur)
+	accel = math.Min(accel, p.Distance/2)
+	return accel, p.Distance - 2*accel, accel
 }
 
 // At returns distance traveled, speed and acceleration t seconds into the

@@ -7,6 +7,7 @@ import (
 	"math"
 	"sort"
 
+	"elevatorsim/energy"
 	"elevatorsim/sim"
 )
 
@@ -42,6 +43,15 @@ type Metrics struct {
 	AvgLoad    float64 `json:"avgLoad"`  // mean persons aboard at departure
 
 	HC5 float64 `json:"hc5"` // passengers delivered per 5 minutes
+
+	// Energy of every car trip that left in the window, loaded or empty
+	// (energy.DefaultModel, ADR-0025): drawn by the drives, and what
+	// regenerative drives would return. Per passenger is per passenger
+	// delivered in the window.
+	EnergyWh             float64 `json:"energyWh"`
+	ReturnWh             float64 `json:"returnWh"`
+	WhPerPassenger       float64 `json:"whPerPassenger"`
+	ReturnWhPerPassenger float64 `json:"returnWhPerPassenger"`
 }
 
 // Compute measures s over w.
@@ -102,6 +112,13 @@ func Compute(s *sim.Simulation, w Window) Metrics {
 		m.AvgLoad = float64(loadSum) / float64(m.Departures)
 	}
 	m.HC5 = float64(delivered) * 300 / w.seconds()
+
+	u := energy.Run(s, w.From, w.To, energy.DefaultModel())
+	m.EnergyWh, m.ReturnWh = u.DrawnWh, u.ReturnWh
+	if delivered > 0 {
+		m.WhPerPassenger = u.DrawnWh / float64(delivered)
+		m.ReturnWhPerPassenger = u.ReturnWh / float64(delivered)
+	}
 	return m
 }
 

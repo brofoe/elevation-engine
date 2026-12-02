@@ -39,19 +39,23 @@ type Stat struct {
 
 // Check is the outcome of one demand level.
 type Check struct {
-	Name          string            `json:"name"`
-	Description   string            `json:"description"`
-	ArrivalsPer5m float64           `json:"arrivalsPer5m"`
-	AvgWait       Stat              `json:"avgWait"`
-	P95Wait       Stat              `json:"p95Wait"`
-	AvgRide       Stat              `json:"avgRide"`
-	AvgTravel     Stat              `json:"avgTravel"` // wait plus ride
-	Interval      Stat              `json:"interval"`
-	RTT           Stat              `json:"rtt"`
-	AvgLoad       Stat              `json:"avgLoad"`
-	HC5           Stat              `json:"hc5"`
-	Unserved      Stat              `json:"unserved"`
-	Runs          []metrics.Metrics `json:"runs"`
+	Name          string  `json:"name"`
+	Description   string  `json:"description"`
+	ArrivalsPer5m float64 `json:"arrivalsPer5m"`
+	AvgWait       Stat    `json:"avgWait"`
+	P95Wait       Stat    `json:"p95Wait"`
+	AvgRide       Stat    `json:"avgRide"`
+	AvgTravel     Stat    `json:"avgTravel"` // wait plus ride
+	// Energy per passenger delivered (Wh): drawn by the drives, and what
+	// regenerative drives would return (ADR-0025).
+	WhPerPassenger       Stat              `json:"whPerPassenger"`
+	ReturnWhPerPassenger Stat              `json:"returnWhPerPassenger"`
+	Interval             Stat              `json:"interval"`
+	RTT                  Stat              `json:"rtt"`
+	AvgLoad              Stat              `json:"avgLoad"`
+	HC5                  Stat              `json:"hc5"`
+	Unserved             Stat              `json:"unserved"`
+	Runs                 []metrics.Metrics `json:"runs"`
 }
 
 // Validation compares a design's analytical predictions with simulation.
@@ -82,6 +86,7 @@ func SimConfig(r design.Result) sim.Config {
 	cfg.FloorHeight = r.FloorHeight
 	cfg.Cars = r.Cars
 	cfg.CarCapacity = r.Persons
+	cfg.RatedLoadKg = r.RatedLoadKg
 	cfg.Motion = sim.MotionLimits{MaxSpeed: r.Speed, MaxAccel: r.MaxAccel, MaxJerk: r.MaxJerk}
 	cfg.DoorOpenTicks = ticks(r.DoorOpen)
 	cfg.DoorCloseTicks = ticks(r.DoorClose)
@@ -185,6 +190,9 @@ func runCheck(name, desc string, cfg sim.Config, per5m float64, traffic func(per
 		AvgLoad:   stat(func(m metrics.Metrics) float64 { return m.AvgLoad }),
 		HC5:       stat(func(m metrics.Metrics) float64 { return m.HC5 }),
 		Unserved:  stat(func(m metrics.Metrics) float64 { return float64(m.Unserved) }),
+
+		WhPerPassenger:       stat(func(m metrics.Metrics) float64 { return m.WhPerPassenger }),
+		ReturnWhPerPassenger: stat(func(m metrics.Metrics) float64 { return m.ReturnWhPerPassenger }),
 	}
 }
 
