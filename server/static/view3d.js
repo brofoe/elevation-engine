@@ -151,8 +151,8 @@ export class View3D {
       ink: c("--ink"), ink2: c("--ink-2"), surface: c("--surface"), shaft: c("--shaft"),
       inkCss: v("--ink"), surfaceCss: v("--surface"), ink2Css: v("--ink-2"),
     };
-    this.hemi.color.set(this.dark ? "#cdd6e0" : "#fff8ee");
-    this.hemi.groundColor.set(this.dark ? "#2a2620" : "#b9ae9c");
+    this.hemi.color.set(this.dark ? "#cfdcf0" : "#f7faff");
+    this.hemi.groundColor.set(this.dark ? "#1a2a42" : "#aeb8c6");
     this.hemi.intensity = this.dark ? 1.0 : 1.5;
     this.sun.intensity = this.dark ? 1.3 : 2.2;
     if (this.info) this.build({ keepCamera: true }); // materials follow the theme
@@ -160,7 +160,7 @@ export class View3D {
   }
 
   lights() {
-    this.hemi = new THREE.HemisphereLight("#fff8ee", "#b9ae9c", 1.5);
+    this.hemi = new THREE.HemisphereLight("#f7faff", "#aeb8c6", 1.5);
     this.sun = new THREE.DirectionalLight("#fff3e0", 2.2);
     this.sun.position.set(-0.6, 1, 0.8);
     this.fill = new THREE.DirectionalLight("#dfe8f2", 0.6);
@@ -226,10 +226,10 @@ export class View3D {
     // Ground: a paper plaza with a faint drafting grid.
     const span = Math.max(right - left, this.H) * 8;
     const ground = new THREE.Mesh(new THREE.CircleGeometry(span / 2, 64).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: dark ? "#24211d" : "#ebe5da", roughness: 1 }));
+      new THREE.MeshStandardMaterial({ color: dark ? "#0f1d31" : "#e3e8ef", roughness: 1 }));
     ground.position.y = -0.02;
     B.add(ground);
-    const grid = new THREE.GridHelper(span, Math.round(span / 8), dark ? "#3a352e" : "#d8d0c2", dark ? "#2e2a25" : "#e2dbcf");
+    const grid = new THREE.GridHelper(span, Math.round(span / 8), dark ? "#243a5a" : "#cfd7e2", dark ? "#1a2c47" : "#dbe1ea");
     grid.material.transparent = true;
     grid.material.opacity = 0.7;
     grid.position.y = -0.01;
@@ -245,10 +245,10 @@ export class View3D {
     // box). Upper floors are translucent, like an acrylic section model, so
     // the floors below stay visible from above; the ground slab is solid.
     const ground0 = new THREE.Mesh(new THREE.BoxGeometry(right - left, 0.6, front - back),
-      new THREE.MeshStandardMaterial({ color: dark ? "#5a544b" : "#f7f3ec", roughness: 0.9 }));
+      new THREE.MeshStandardMaterial({ color: dark ? "#3d4d66" : "#f3f6fa", roughness: 0.9 }));
     ground0.position.set((left + right) / 2, -0.3, (front + back) / 2);
     B.add(ground0);
-    const slabMat = new THREE.MeshStandardMaterial({ color: dark ? "#b9b0a2" : "#fbf7f0", roughness: 0.6,
+    const slabMat = new THREE.MeshStandardMaterial({ color: dark ? "#9fb0c8" : "#f8fafc", roughness: 0.6,
       transparent: true, opacity: dark ? 0.16 : 0.34, depthWrite: false });
     const slabs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), slabMat, floors * 4);
     slabs.renderOrder = 1;
@@ -274,7 +274,7 @@ export class View3D {
       edgePts.push(left, y, front, right, y, front, right, y, front, right, y, back,
         right, y, back, left, y, back, left, y, back, left, y, front);
     }
-    B.add(lines(edgePts, dark ? "#8a8276" : "#b3a996", 0.75));
+    B.add(lines(edgePts, dark ? "#7d8fab" : "#a3afbf", 0.75));
 
     // The building shell: translucent glass with mullions.
     const shellH = this.H + fh * 0.6;
@@ -299,7 +299,7 @@ export class View3D {
     B.add(outline);
 
     // Core back wall (concrete), behind every zone's hoistways.
-    const wallMat = new THREE.MeshStandardMaterial({ color: dark ? "#3d3934" : "#d9d1c4", roughness: 0.95 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: dark ? "#2c3a52" : "#d3dae4", roughness: 0.95 });
     zones.forEach((z, zi) => {
       const ids = xs.map((_, i) => i).filter((i) => zoneOf[i] === zi);
       const x0 = xs[ids[0]] - SHAFT_W / 2, x1 = xs[ids[ids.length - 1]] + SHAFT_W / 2;
@@ -321,7 +321,7 @@ export class View3D {
       B.add(edge);
       // Machine room on top.
       const mr = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 1.6, SHAFT_D + 0.4),
-        new THREE.MeshStandardMaterial({ color: color.clone().lerp(new THREE.Color(dark ? "#1b1a18" : "#3a3631"), 0.55), roughness: 0.7 }));
+        new THREE.MeshStandardMaterial({ color: color.clone().lerp(new THREE.Color(dark ? "#121a26" : "#2f3742"), 0.55), roughness: 0.7 }));
       mr.position.set((x0 + x1) / 2, topY + 0.8, 0);
       B.add(mr);
       // Express zone: a hoistway with no landings, shaded and hatched.
@@ -355,8 +355,8 @@ export class View3D {
       const topY = z.top * fh + 1.2;
       for (const dx of [-CAR_W / 2 - 0.15, CAR_W / 2 + 0.15]) rails.push(xs[i] + dx, -1, 0, xs[i] + dx, topY, 0);
     }
-    B.add(lines(sills, dark ? "#a8a196" : "#6f685e", 0.9));
-    B.add(lines(rails, dark ? "#6a645b" : "#9c9487", 0.6));
+    B.add(lines(sills, dark ? "#9eacc2" : "#5d6878", 0.9));
+    B.add(lines(rails, dark ? "#5c6c86" : "#8b96a6", 0.6));
 
     // Floor numbers, left of the building.
     const every = floors <= 25 ? 1 : floors <= 50 ? 5 : 10;
@@ -370,7 +370,7 @@ export class View3D {
     // Cars, counterweights and ropes.
     this.cars = xs.map((cx, i) => this.makeCar(cx, i));
     this.ropes = new THREE.LineSegments(new THREE.BufferGeometry(),
-      new THREE.LineBasicMaterial({ color: dark ? "#8f887d" : "#4f4a43", transparent: true, opacity: 0.7 }));
+      new THREE.LineBasicMaterial({ color: dark ? "#8494ad" : "#434c59", transparent: true, opacity: 0.7 }));
     this.ropes.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(xs.length * 12), 3));
     this.ropes.frustumCulled = false;
     B.add(this.ropes);
@@ -446,7 +446,7 @@ export class View3D {
     this.building.add(hit);
     // Counterweight at the back of the shaft.
     const cw = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.8, 0.28),
-      new THREE.MeshStandardMaterial({ color: this.dark ? "#55504a" : "#5d5852", roughness: 0.6, metalness: 0.4 }));
+      new THREE.MeshStandardMaterial({ color: this.dark ? "#4a5568" : "#566070", roughness: 0.6, metalness: 0.4 }));
     cw.position.set(cx + 0.35, 0, -SHAFT_D / 2 + 0.35);
     this.building.add(cw);
     const label = textSprite("", { height: 1.0 });
@@ -609,7 +609,7 @@ export class View3D {
       const strength = this.fitDist * this.fitDist * 0.9;
       this.alarm[0].intensity = recall ? strength * (0.2 + 0.5 * a) * 0.04 : 0;
       this.alarm[1].intensity = recall ? strength * (0.2 + 0.5 * a) * 0.025 : 0;
-      this.hemi.color.set(recall ? (this.dark ? "#d6b8b2" : "#ffe9e2") : this.dark ? "#cdd6e0" : "#fff8ee");
+      this.hemi.color.set(recall ? (this.dark ? "#d6b8b2" : "#ffe9e2") : this.dark ? "#cfdcf0" : "#f7faff");
       this.placeFigures(now);
     }
     this.renderer.render(this.scene, this.camera);
@@ -737,7 +737,7 @@ function hatchTexture(color, repX, repY, dark) {
   const c = document.createElement("canvas");
   c.width = c.height = 64;
   const x = c.getContext("2d");
-  x.fillStyle = dark ? "#2c2925" : "#e6dfd3";
+  x.fillStyle = dark ? "#1a2b45" : "#e1e7ef";
   x.fillRect(0, 0, 64, 64);
   x.strokeStyle = "#" + color.getHexString();
   x.globalAlpha = 0.55;
