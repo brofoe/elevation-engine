@@ -14,6 +14,13 @@ Format:
 
 ---
 
+## 2026-12-01: A slide opened short of the stage on a phone
+- Symptom: at 390 px, the Inspector's slide filled about 80% of the stage height, with an empty band above the time axis, until Fit was pressed.
+- Cause: OpenSeadragon learns its container's size in its next frame. The first fit, made when the slide opened as the tab appeared, used the old size, and `preserveImageSizeOnResize` then kept that wrong zoom.
+- Fix: the viewer refits on its `resize` event until the user presses, scrolls or pinches the slide, or uses a zoom button (`server/static/inspector.js`). This also refits a phone that is turned.
+- Guard: comment at the handler; checked in Chrome at 390 px on first load.
+- Trap while testing tiles: slide tiles are served `immutable`, so the browser keeps the old drawing for an unchanged `RenderVersion`. While iterating on the renderer, bump the version (or use a fresh port) and reload the page. A same-URL navigation that only changes the hash doesn't reload it.
+
 ## 2026-12-01: 3D zoom ignored the mouse
 - Symptom: in the 3D view, scrolling always zoomed toward the middle of the tower, so a car or floor near the edge slid out of view instead of coming closer (reported by the user).
 - Cause: OrbitControls dollies toward its orbit target by default; `zoomToCursor` was off. Each wheel notch also zoomed only 5%, so a close-up took about 60 notches.
