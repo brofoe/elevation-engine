@@ -63,7 +63,18 @@ func evacuations(sf study.Safety) []namedEvac {
 	if sf.FirefighterCars > 0 && sf.EvacuationFirefighters.People > 0 {
 		out = append(out, namedEvac{fmt.Sprintf("upper floors first, %s in firefighter use", plural(sf.FirefighterCars, "fire service car")), sf.EvacuationFirefighters})
 	}
+	if pl := sf.PowerLoss; pl.Evacuation.People > 0 {
+		out = append(out, namedEvac{fmt.Sprintf("on standby power, %s of each group", plural(pl.StandbyCars, "car")), pl.Evacuation})
+	}
 	return out
+}
+
+// standbyBasis says where the standby cars came from.
+func standbyBasis(pl study.PowerLoss) string {
+	if pl.Assumed {
+		return "assumed: the fire service cars of the group, at least one; declare the real number"
+	}
+	return "declared"
 }
 
 // zonePrefix names a zone at the start of a report item, e.g.
@@ -225,6 +236,19 @@ func rows(r Report, system string) []row {
 	stat("Safety", "Fire recall: all cars at the lobby", fr.AllRecalled, "s", "", map[bool]string{true: "measured", false: "fail"}[fr.Complete],
 		fmt.Sprintf("worst %.1f s; alarm after %d min of up-peak", fr.WorstRecalled, fr.AlarmMinute))
 	stat("Safety", "Fire recall: people left at landings", fr.LeftWaiting, "people", "", "", "they must use the stairs")
+	which := "fire service car 1 of the group"
+	if fr.SeparateFireCar {
+		which = "the separate fire service car"
+	}
+	stat("Safety", "Phase II: fire service car ready at the lobby", fr.FireCarReady, "s", "", "measured",
+		"from the alarm; firefighters take "+which+" as soon as it is recalled")
+	stat("Safety", "Phase II: firefighters at the top floor", fr.FirefightersAtTop, "s", "", map[bool]string{true: "measured", false: "fail"}[fr.PhaseIIComplete],
+		fmt.Sprintf("from the alarm; worst %.1f s, a %.1f s ride; their response time not included", fr.WorstAtTop, fr.PhaseIIRide))
+	if pl := sf.PowerLoss; pl.StandbyCars > 0 {
+		stat("Safety", "Power loss: people trapped", pl.Trapped, "people", "", "", fmt.Sprintf("riders in the cars when the power fails after %d min of up-peak", pl.FailMinute))
+		stat("Safety", "Power loss: every car lowered, everyone out", pl.AllReleased, "s", "", map[bool]string{true: "measured", false: "fail"}[pl.Complete],
+			fmt.Sprintf("worst %.1f s; standby power from %.0f s runs %s of each group at once (%s)", pl.WorstReleased, pl.StartSeconds, plural(pl.StandbyCars, "car"), standbyBasis(pl)))
+	}
 	for _, e := range evacuations(sf) {
 		ev, name := e.Ev, "Evacuation, "+e.Name
 		note := fmt.Sprintf("%d people, %d cars, everyone ready at once", ev.People, ev.Cars)

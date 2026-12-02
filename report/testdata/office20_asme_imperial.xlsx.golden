@@ -254,83 +254,136 @@ D8	6.630609155860251
 E8	people
 I8	they must use the stairs
 A9	Safety
-B9	Evacuation, upper floors first (judged): top floor out
-C9	1.5333333333333334
-E9	min
-I9	1200 people, 6 cars, everyone ready at once
+B9	Phase II: fire service car ready at the lobby
+C9	19.133333333333336
+D9	15.973031327139436
+E9	s
+G9	measured
+I9	from the alarm; firefighters take fire service car 1 of the group as soon as it is recalled
 A10	Safety
-B10	Evacuation, upper floors first (judged): 50% out
-C10	9.91
-E10	min
-I10	1200 people, 6 cars, everyone ready at once
+B10	Phase II: firefighters at the top floor
+C10	46.833333333333336
+D10	15.973031327139436
+E10	s
+G10	measured
+I10	from the alarm; worst 58.1 s, a 27.7 s ride; their response time not included
 A11	Safety
-B11	Evacuation, upper floors first (judged): 90% out
-C11	15.753333333333334
-E11	min
-I11	1200 people, 6 cars, everyone ready at once
+B11	Power loss: people trapped
+C11	32.333333333333336
+D11	8.642787616144329
+E11	people
+I11	riders in the cars when the power fails after 3 min of up-peak
 A12	Safety
-B12	Evacuation, upper floors first (judged): everyone out
-C12	16.956666666666667
-E12	min
+B12	Power loss: every car lowered, everyone out
+C12	126.80000000000001
+D12	9.262598627455114
+E12	s
 G12	measured
-I12	1200 people, 6 cars, everyone ready at once
+I12	worst 135.8 s; standby power from 60 s runs 2 cars of each group at once (assumed: the fire service cars of the group, at least one; declare the real number)
 A13	Safety
-B13	Evacuation, upper floors first (judged): longest wait
-C13	16.465
+B13	Evacuation, upper floors first (judged): top floor out
+C13	1.5333333333333334
 E13	min
 I13	1200 people, 6 cars, everyone ready at once
 A14	Safety
-B14	Evacuation, collective control (comparison): top floor out
-C14	17.43
+B14	Evacuation, upper floors first (judged): 50% out
+C14	9.91
 E14	min
 I14	1200 people, 6 cars, everyone ready at once
 A15	Safety
-B15	Evacuation, collective control (comparison): 50% out
-C15	7.44
+B15	Evacuation, upper floors first (judged): 90% out
+C15	15.753333333333334
 E15	min
 I15	1200 people, 6 cars, everyone ready at once
 A16	Safety
-B16	Evacuation, collective control (comparison): 90% out
-C16	14.693333333333333
+B16	Evacuation, upper floors first (judged): everyone out
+C16	16.956666666666667
 E16	min
+G16	measured
 I16	1200 people, 6 cars, everyone ready at once
 A17	Safety
-B17	Evacuation, collective control (comparison): everyone out
-C17	17.43
+B17	Evacuation, upper floors first (judged): longest wait
+C17	16.465
 E17	min
-G17	measured
 I17	1200 people, 6 cars, everyone ready at once
 A18	Safety
-B18	Evacuation, collective control (comparison): longest wait
-C18	16.62666666666667
+B18	Evacuation, collective control (comparison): top floor out
+C18	17.43
 E18	min
 I18	1200 people, 6 cars, everyone ready at once
 A19	Safety
-B19	Evacuation, upper floors first, 2 fire service cars in firefighter use: top floor out
-C19	1.5333333333333334
+B19	Evacuation, collective control (comparison): 50% out
+C19	7.44
 E19	min
-I19	1200 people, 4 cars, everyone ready at once
+I19	1200 people, 6 cars, everyone ready at once
 A20	Safety
-B20	Evacuation, upper floors first, 2 fire service cars in firefighter use: 50% out
-C20	13.973333333333334
+B20	Evacuation, collective control (comparison): 90% out
+C20	14.693333333333333
 E20	min
-I20	1200 people, 4 cars, everyone ready at once
+I20	1200 people, 6 cars, everyone ready at once
 A21	Safety
-B21	Evacuation, upper floors first, 2 fire service cars in firefighter use: 90% out
-C21	23
+B21	Evacuation, collective control (comparison): everyone out
+C21	17.43
 E21	min
-I21	1200 people, 4 cars, everyone ready at once
+G21	measured
+I21	1200 people, 6 cars, everyone ready at once
 A22	Safety
-B22	Evacuation, upper floors first, 2 fire service cars in firefighter use: everyone out
-C22	24.415000000000003
+B22	Evacuation, collective control (comparison): longest wait
+C22	16.62666666666667
 E22	min
-G22	measured
-I22	1200 people, 4 cars, everyone ready at once
+I22	1200 people, 6 cars, everyone ready at once
 A23	Safety
-B23	Evacuation, upper floors first, 2 fire service cars in firefighter use: longest wait
-C23	23.923333333333336
+B23	Evacuation, upper floors first, 2 fire service cars in firefighter use: top floor out
+C23	1.5333333333333334
 E23	min
 I23	1200 people, 4 cars, everyone ready at once
+A24	Safety
+B24	Evacuation, upper floors first, 2 fire service cars in firefighter use: 50% out
+C24	13.973333333333334
+E24	min
+I24	1200 people, 4 cars, everyone ready at once
+A25	Safety
+B25	Evacuation, upper floors first, 2 fire service cars in firefighter use: 90% out
+C25	23
+E25	min
+I25	1200 people, 4 cars, everyone ready at once
+A26	Safety
+B26	Evacuation, upper floors first, 2 fire service cars in firefighter use: everyone out
+C26	24.415000000000003
+E26	min
+G26	measured
+I26	1200 people, 4 cars, everyone ready at once
+A27	Safety
+B27	Evacuation, upper floors first, 2 fire service cars in firefighter use: longest wait
+C27	23.923333333333336
+E27	min
+I27	1200 people, 4 cars, everyone ready at once
+A28	Safety
+B28	Evacuation, on standby power, 2 cars of each group: top floor out
+C28	3.1
+E28	min
+I28	1200 people, 2 cars, everyone ready at once
+A29	Safety
+B29	Evacuation, on standby power, 2 cars of each group: 50% out
+C29	27.810000000000002
+E29	min
+I29	1200 people, 2 cars, everyone ready at once
+A30	Safety
+B30	Evacuation, on standby power, 2 cars of each group: 90% out
+C30	45.470000000000006
+E30	min
+I30	1200 people, 2 cars, everyone ready at once
+A31	Safety
+B31	Evacuation, on standby power, 2 cars of each group: everyone out
+C31	48.81333333333334
+E31	min
+G31	measured
+I31	1200 people, 2 cars, everyone ready at once
+A32	Safety
+B32	Evacuation, on standby power, 2 cars of each group: longest wait
+C32	48.32166666666667
+E32	min
+I32	1200 people, 2 cars, everyone ready at once
 == Energy and cost
 A1	20-floor office: energy and cost
 A2	Screening aid, not a compliance certification. Clause references and limits are unverified until checked against the adopted code editions.
@@ -596,10 +649,12 @@ B19	Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); t
 A20	Notes
 B20	Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.
 A21	Notes
-B21	Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.
+B21	Phase II assumes firefighters are at the lobby when the fire service car is recalled; their response time to the building adds to it. After a power failure, standby power supplies the elevators 60 s later (the most IBC Type 60 standby power allows) and lowers cars with the most riders first; riders in a car stopped at a landing count as trapped until it is lowered (ADR-0026).
 A22	Notes
-B22	Energy is an estimate, not a measurement: each simulated trip&#39;s drive energy from its motion, load and counterweight, scaled to a year by trips per person and operating days, plus standby power; car masses, efficiency and standby power are typical values (ADR-0025).
+B22	Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.
 A23	Notes
-B23	Targets are design guidance (CIBSE Guide D), not code requirements.
+B23	Energy is an estimate, not a measurement: each simulated trip&#39;s drive energy from its motion, load and counterweight, scaled to a year by trips per person and operating days, plus standby power; car masses, efficiency and standby power are typical values (ADR-0025).
 A24	Notes
-B24	Screening aid only, not a compliance certification. Clause references and limits are UNVERIFIED until checked against the adopted code editions; the authority having jurisdiction and a qualified elevator consultant decide compliance.
+B24	Targets are design guidance (CIBSE Guide D), not code requirements.
+A25	Notes
+B25	Screening aid only, not a compliance certification. Clause references and limits are UNVERIFIED until checked against the adopted code editions; the authority having jurisdiction and a qualified elevator consultant decide compliance.

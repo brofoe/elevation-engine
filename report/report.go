@@ -118,6 +118,7 @@ var Notes = []string{
 	"Sized for the morning up-peak (everyone arriving at the lobby); lunch and mid-day two-way traffic are simulated with assumed mixes (ADR-0024). Collective control dispatch.",
 	"Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.",
 	"Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.",
+	"Phase II assumes firefighters are at the lobby when the fire service car is recalled; their response time to the building adds to it. After a power failure, standby power supplies the elevators 60 s later (the most IBC Type 60 standby power allows) and lowers cars with the most riders first; riders in a car stopped at a landing count as trapped until it is lowered (ADR-0026).",
 	"Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.",
 	"Energy is an estimate, not a measurement: each simulated trip's drive energy from its motion, load and counterweight, scaled to a year by trips per person and operating days, plus standby power; car masses, efficiency and standby power are typical values (ADR-0025).",
 	"Targets are design guidance (CIBSE Guide D), not code requirements.",
@@ -358,7 +359,7 @@ func verdict(r Report, c design.Criteria) Verdict {
 	v.Basis = []string{
 		capacity,
 		"Traffic: lunch peak and mid-day two-way traffic, simulated; a profile the design can't keep up with is advice, since it is sized for up-peak.",
-		"Safety: one car out of service, Phase I fire recall and evacuation by elevator, simulated.",
+		"Safety: one car out of service, Phase I fire recall and Phase II firefighter service, power loss on standby power, and evacuation by elevator (also on standby power), simulated.",
 		"Energy and operating cost: estimated for the owner; not part of the verdict.",
 		"Code: " + r.Checklist.CodeName + " (clauses UNVERIFIED).",
 	}

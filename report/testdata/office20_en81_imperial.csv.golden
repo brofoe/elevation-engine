@@ -37,6 +37,10 @@ Safety,One car out: interval,33.7,s,<= 30,warn,,95% CI ± 2.0 s. 5 cars in servi
 Safety,One car out: share of demand carried,84,%,>= 98,warn,Design guidance,
 Safety,Fire recall: all cars at the lobby,36.8,s,,measured,,95% CI ± 7.2 s. worst 43.2 s; alarm after 3 min of up-peak
 Safety,Fire recall: people left at landings,7.3,people,,,,95% CI ± 6.6 people. they must use the stairs
+Safety,Phase II: fire service car ready at the lobby,19.1,s,,measured,,95% CI ± 16.0 s. from the alarm; firefighters take fire service car 1 of the group as soon as it is recalled
+Safety,Phase II: firefighters at the top floor,46.8,s,,measured,,"95% CI ± 16.0 s. from the alarm; worst 58.1 s, a 27.7 s ride; their response time not included"
+Safety,Power loss: people trapped,32.3,people,,,,95% CI ± 8.6 people. riders in the cars when the power fails after 3 min of up-peak
+Safety,"Power loss: every car lowered, everyone out",184.0,s,,measured,,"95% CI ± 25.3 s. worst 209.4 s; standby power from 60 s runs 1 car of each group at once (assumed: the fire service cars of the group, at least one; declare the real number)"
 Safety,"Evacuation, upper floors first (judged): top floor out",1.5,min,,,,"1200 people, 6 cars, everyone ready at once"
 Safety,"Evacuation, upper floors first (judged): 50% out",9.9,min,,,,"1200 people, 6 cars, everyone ready at once"
 Safety,"Evacuation, upper floors first (judged): 90% out",15.8,min,,,,"1200 people, 6 cars, everyone ready at once"
@@ -52,6 +56,11 @@ Safety,"Evacuation, upper floors first, 1 fire service car in firefighter use: 5
 Safety,"Evacuation, upper floors first, 1 fire service car in firefighter use: 90% out",18.7,min,,,,"1200 people, 5 cars, everyone ready at once"
 Safety,"Evacuation, upper floors first, 1 fire service car in firefighter use: everyone out",19.9,min,,measured,,"1200 people, 5 cars, everyone ready at once"
 Safety,"Evacuation, upper floors first, 1 fire service car in firefighter use: longest wait",19.4,min,,,,"1200 people, 5 cars, everyone ready at once"
+Safety,"Evacuation, on standby power, 1 car of each group: top floor out",6.2,min,,,,"1200 people, 1 cars, everyone ready at once"
+Safety,"Evacuation, on standby power, 1 car of each group: 50% out",54.9,min,,,,"1200 people, 1 cars, everyone ready at once"
+Safety,"Evacuation, on standby power, 1 car of each group: 90% out",90.3,min,,,,"1200 people, 1 cars, everyone ready at once"
+Safety,"Evacuation, on standby power, 1 car of each group: everyone out",97.5,min,,measured,,"1200 people, 1 cars, everyone ready at once"
+Safety,"Evacuation, on standby power, 1 car of each group: longest wait",97.0,min,,,,"1200 people, 1 cars, everyone ready at once"
 Energy,Energy per passenger trip,9.0,Wh,,,,"drawn by the drive; a day's mix of up-peak, lunch and two-way trips"
 Energy,Passenger trips per year,1200000,trips,,,,"4 trips per person a day, 250 days a year"
 Energy,Running energy per year,10771,kWh,,,,95% CI ± 1482 kWh; drawn by the drives
@@ -99,6 +108,7 @@ Actions,11. Redundancy,,,,advice,,Simulated interval with one car out of service
 Notes,Sized for the morning up-peak (everyone arriving at the lobby); lunch and mid-day two-way traffic are simulated with assumed mixes (ADR-0024). Collective control dispatch.,,,,,,
 Notes,"Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.",,,,,,
 Notes,"Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.",,,,,,
+Notes,"Phase II assumes firefighters are at the lobby when the fire service car is recalled; their response time to the building adds to it. After a power failure, standby power supplies the elevators 60 s later (the most IBC Type 60 standby power allows) and lowers cars with the most riders first; riders in a car stopped at a landing count as trapped until it is lowered (ADR-0026).",,,,,,
 Notes,Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.,,,,,,
 Notes,"Energy is an estimate, not a measurement: each simulated trip's drive energy from its motion, load and counterweight, scaled to a year by trips per person and operating days, plus standby power; car masses, efficiency and standby power are typical values (ADR-0025).",,,,,,
 Notes,"Targets are design guidance (CIBSE Guide D), not code requirements.",,,,,,

@@ -85,7 +85,7 @@
       <div class="tb-cell"><span>Code family</span><b>ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017</b></div>
       <div class="tb-cell"><span>Units</span><b>Imperial (US)</b></div>
       <div class="tb-cell"><span>Prepared</span><b>not dated</b></div>
-      <div class="tb-cell"><span>Measures</span><b>31 compared, the better one ticked</b></div>
+      <div class="tb-cell"><span>Measures</span><b>34 compared, the better one ticked</b></div>
     </div>
     <p class="tb-note">Clause references and limits are unverified until checked against the adopted code editions. The authority having jurisdiction and a qualified elevator consultant decide compliance.</p>
   </header>
@@ -107,7 +107,7 @@
   </div>
 
   <h2>Bottom line</h2>
-  <ul class="bottom"><li>B has 2 more passenger cars compared with A.</li><li>Better on 24 of 31 measures: A on 7, B on 17; the rest are the same or within simulation noise.</li><li>Checklist: 2 items differ; A does better on 0, B on 2.</li></ul>
+  <ul class="bottom"><li>B has 2 more passenger cars compared with A.</li><li>Better on 24 of 34 measures: A on 7, B on 17; the rest are the same or within simulation noise.</li><li>Checklist: 2 items differ; A does better on 0, B on 2.</li></ul>
   
 
   <h2>Measures</h2>
@@ -141,6 +141,9 @@
     <tr><td>Fire recall, all cars at the lobby<small>average</small></td><td class="n">36.8 s</td><td class="n">36.5 s</td></tr>
     <tr><td>Evacuation, everyone out</td><td class="n">17.0 min</td><td class="n better">12.9 min</td></tr>
     <tr><td>Evacuation with firefighters&#39; cars taken</td><td class="n">24.4 min</td><td class="n better">17.0 min</td></tr>
+    <tr><td>Phase II, firefighters at the top floor<small>after the alarm, average</small></td><td class="n">46.8 s</td><td class="n">42.3 s</td></tr>
+    <tr><td>Power loss, everyone out of the cars<small>standby power runs 2 cars of each group</small></td><td class="n">126.8 s</td><td class="n">137.6 s</td></tr>
+    <tr><td>Evacuation on standby power</td><td class="n">48.8 min</td><td class="n">48.8 min</td></tr>
     <tr class="group"><th colspan="3">Energy and cost</th></tr>
     <tr><td>Energy per year</td><td class="n better">18,655 kWh</td><td class="n">28,833 kWh</td></tr>
     <tr><td>Energy per car per year</td><td class="n better">3,109 kWh</td><td class="n">3,604 kWh</td></tr>

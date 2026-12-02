@@ -174,6 +174,17 @@ func Compare(a, b Report) Comparison {
 		sa.FireRecall.AllRecalled.CI95+sb.FireRecall.AllRecalled.CI95, "average")
 	row("Safety", "Evacuation, everyone out", "min", sa.Evacuation.Minutes100, sb.Evacuation.Minutes100, lower, 0.1, "")
 	row("Safety", "Evacuation with firefighters' cars taken", "min", sa.EvacuationFirefighters.Minutes100, sb.EvacuationFirefighters.Minutes100, lower, 0.1, "")
+	row("Safety", "Phase II, firefighters at the top floor", "s", sa.FireRecall.FirefightersAtTop.Mean, sb.FireRecall.FirefightersAtTop.Mean, lower,
+		sa.FireRecall.FirefightersAtTop.CI95+sb.FireRecall.FirefightersAtTop.CI95, "after the alarm, average")
+	pa, pb := sa.PowerLoss, sb.PowerLoss
+	if pa.StandbyCars > 0 && pb.StandbyCars > 0 {
+		note := fmt.Sprintf("standby power runs %d cars of each group", pa.StandbyCars)
+		if pa.StandbyCars != pb.StandbyCars {
+			note = fmt.Sprintf("standby power runs %d (A) and %d (B) cars of each group", pa.StandbyCars, pb.StandbyCars)
+		}
+		row("Safety", "Power loss, everyone out of the cars", "s", pa.AllReleased.Mean, pb.AllReleased.Mean, lower, pa.AllReleased.CI95+pb.AllReleased.CI95, note)
+		row("Safety", "Evacuation on standby power", "min", pa.Evacuation.Minutes100, pb.Evacuation.Minutes100, lower, 0.1, "")
+	}
 
 	// Energy and operating cost (ADR-0025): estimates; the simulations'
 	// spread is the noise, and costs only compare in one currency.
