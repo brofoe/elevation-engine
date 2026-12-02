@@ -589,6 +589,14 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .ws-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .ws-seg button.empty .ws-name { color: var(--ink-3); font-style: italic; }
 
+.cmp-variant { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: -4px 0 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); font-size: 13.5px; }
+.cmp-variant .cv-title { display: inline-flex; align-items: center; gap: 4px; font-weight: 650; }
+.cmp-variant .cv-field { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.cmp-variant .input { height: 32px; }
+.cmp-variant .cv-num { width: 64px; }
+.cmp-variant .select-wrap select { padding-right: 30px; max-width: 240px; }
+.cmp-variant[hidden], .cv-field[hidden] { display: none; }
+.cmp-variant small { flex: 1 1 220px; color: var(--ink-3); font-size: 12px; }
 .cmp-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
 .cmp-side { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .cmp-side .who { display: flex; align-items: center; gap: 8px; font-weight: 650; min-width: 0; }

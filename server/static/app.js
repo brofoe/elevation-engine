@@ -1251,30 +1251,34 @@ function renderVerdict(v) {
 
 // downloadReport fetches the architect report for the current project.
 // CSV follows the units shown; JSON is SI.
-async function downloadReport(format) {
+function downloadReport(format) {
   const f = projectForSave();
+  fetchDoc(`/api/report?format=${format}&units=${U.getSystem()}`, f, format, `${slug(f.name)}-report`, "Report");
+}
+
+// fetchDoc fetches a document from the server: html opens in a new tab
+// (Print → Save as PDF there), csv and json download.
+async function fetchDoc(url, body, format, name, what) {
   // Open the tab now, inside the click, so popup blockers allow it.
   const tab = format === "html" ? window.open("", "_blank") : null;
-  toast("Preparing the report…");
+  toast(`Preparing the ${what.toLowerCase()}…`);
   try {
-    const res = await fetch(`/api/report?format=${format}&units=${U.getSystem()}`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f),
-    });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Report failed (${res.status})`);
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `${what} failed (${res.status})`);
     const blob = await res.blob();
     if (tab) {
       tab.location = URL.createObjectURL(blob);
-      toast("Report opened in a new tab: use Print, then Save as PDF.");
+      toast(`${what} opened in a new tab: use Print, then Save as PDF.`);
       return;
     }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${slug(f.name)}-report.${format}`;
+    a.download = `${name}.${format}`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast(format === "csv" ? `Report downloaded (CSV, ${U.getSystem()} units).` : "Report downloaded (JSON, SI units).");
+    toast(format === "csv" ? `${what} downloaded (CSV, ${U.getSystem()} units).` : `${what} downloaded (JSON, SI units).`);
   } catch (e) {
     tab?.close();
     toast(e.message);
@@ -1434,18 +1438,91 @@ async function copyAToB() {
   renderWorkspaces();
 }
 
+// wsFile is a workspace's project as it stands (the active one from the
+// screen, the other from its snapshot).
+function wsFile(key) {
+  if (key === state.active) return projectForSave();
+  return state.workspaces[key]?.file;
+}
+
+// renderVariant fills the quick comparison (R4: "6 cars vs. 8"): B is A
+// with another number of cars. It suggests two more cars (up to the
+// 8-car group limit) whenever A's design changes, and keeps what the
+// architect typed otherwise.
+function renderVariant() {
+  const a = wsFile("a");
+  if (!a) return;
+  const zs = a.design.zones || [];
+  const wrap = $("cmpZoneWrap"), sel = $("cmpZone");
+  const ev = state.active === "a" ? state.evaluation : state.workspaces.a?.evaluation;
+  wrap.hidden = zs.length < 2;
+  const key = JSON.stringify(a.design);
+  if (state.variantKey === key) return;
+  state.variantKey = key;
+  if (zs.length > 1) {
+    sel.innerHTML = zs.map((z, i) => `<option value="${i}">${esc(ev?.zones?.[i]?.name?.toLowerCase() || `zone ${i + 1}`)} zone (${z.cars} cars)</option>`).join("");
+    sel.value = String(Math.min(state.zoneSel || 0, zs.length - 1));
+  }
+  setVariantDefault();
+}
+
+function setVariantDefault() {
+  const a = wsFile("a");
+  const zs = a.design.zones || [];
+  const n = zs.length > 1 ? zs[+$("cmpZone").value || 0].cars : a.design.cars;
+  $("cmpCars").value = n + 2 <= 8 ? n + 2 : n + 1 <= 8 ? n + 1 : n - 1;
+}
+
+// compareWithCars makes B a copy of A with n cars (in one zone of a zoned
+// design), the same car size and speed and none of A's what-ifs, and
+// opens the comparison.
+async function compareWithCars(n, zone) {
+  const a = state.active === "a" ? snapshot() : state.workspaces.a;
+  const zs = a.file.design.zones || [];
+  const was = zs.length > 1 ? zs[zone].cars : a.file.design.cars;
+  if (!(n >= 1 && n <= 8)) { toast("A group has 1 to 8 cars."); return; }
+  if (n === was) { toast(`A already has ${n} car${n === 1 ? "" : "s"} there; pick another number.`); return; }
+  const b = structuredClone(a);
+  if (zs.length > 1) b.file.design.zones[zone].cars = n;
+  else b.file.design.cars = n;
+  b.file.run.actions = [];
+  b.actions = [];
+  const zname = zs.length > 1 ? ` in the ${$("cmpZone").selectedOptions[0].textContent.replace(/ \(.*/, "")}` : "";
+  b.file.name = `${a.file.name || "Untitled"}, ${n} cars${zname}`;
+  if (state.active === "b") {
+    restore(b);
+    await showProject();
+  } else {
+    state.workspaces.b = b;
+  }
+  renderWorkspaces();
+  toast(`B is now A with ${n} cars${zname}. Checking both…`);
+  refreshCompare();
+}
+
+// compareDoc opens the comparison as a printable page or downloads it as a
+// CSV (ADR-0018), in the units shown.
+function compareDoc(format) {
+  if (!state.workspaces.b && state.active === "a") { toast("Make workspace B first: use the quick comparison above."); return; }
+  const a = wsFile("a"), b = wsFile("b");
+  fetchDoc(`/api/compare?format=${format}&units=${U.getSystem()}`, { a, b }, format, `${slug(a.name)}-vs-${slug(b.name)}`, "Comparison");
+}
+
 // refreshCompare fills the Compare tab: an invitation to start B, or the
 // comparison of both workspaces, fetched again only when either project
 // changed (the live run's what-ifs don't change it).
 async function refreshCompare() {
   const out = $("compareOut");
-  if (!state.workspaces.b && state.active === "a") {
+  renderVariant();
+  const noB = !state.workspaces.b && state.active === "a";
+  for (const b of $("cmpDocs").querySelectorAll("button")) b.disabled = noB;
+  if (noB) {
     state.compareKey = "";
     out.innerHTML = `<div class="empty-state">
       <div class="empty-art" aria-hidden="true"><span class="a">A</span><span class="b">B</span></div>
       <h3>Workspace B doesn't exist yet</h3>
-      <p>B starts as a copy of A. Change one thing in B (a car, the zoning, separate fire service cars), then come back here to see what it costs and what it buys.</p>
-      <button type="button" class="btn primary" data-start-b>Start B as a copy of A</button>
+      <p>Use the quick comparison above to try another number of cars in one click, or start B as a copy of A and change anything (car size, zoning, separate fire service cars).</p>
+      <button type="button" class="btn" data-start-b>Start B as a copy of A</button>
     </div>`;
     return;
   }
@@ -1686,8 +1763,15 @@ function wireTabs() {
     const ed = e.target.closest("button[data-edit]");
     if (ed) { setTab("simulate"); await switchWorkspace(ed.dataset.edit); return; }
     if (e.target.closest("button[data-start-b]")) { setTab("simulate"); await switchWorkspace("b"); return; }
-    if (e.target.closest("button[data-copy-ab]")) { await copyAToB(); refreshCompare(); }
+    if (e.target.closest("button[data-copy-ab]")) { await copyAToB(); refreshCompare(); return; }
+    const doc = e.target.closest("button[data-cmp-doc]");
+    if (doc) compareDoc(doc.dataset.cmpDoc);
   });
+  $("cmpVariant").addEventListener("submit", (e) => {
+    e.preventDefault();
+    compareWithCars(parseInt($("cmpCars").value, 10), +$("cmpZone").value || 0);
+  });
+  $("cmpZone").addEventListener("change", setVariantDefault);
 }
 
 // cmpValue shows a comparison value by its kind (SI from the server).

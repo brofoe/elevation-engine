@@ -393,7 +393,18 @@
     <div class="panel-head">
       <h2>Compare A and B <button class="help" data-help="compare"></button></h2>
       <p class="sub">Both designs checked the way the safety check does, side by side.</p>
+      <div class="panel-actions" id="cmpDocs">
+        <button type="button" class="btn small primary" data-cmp-doc="html" title="Open the comparison as a printable page, then save it as a PDF"><svg class="i"><use href="#i-export"/></svg>Print / PDF</button>
+        <button type="button" class="btn small" data-cmp-doc="csv" title="Download every measure for A and B as a spreadsheet, in the units shown"><svg class="i"><use href="#i-export"/></svg>CSV</button>
+      </div>
     </div>
+    <form class="cmp-variant" id="cmpVariant" autocomplete="off">
+      <span class="cv-title">Quick comparison <button type="button" class="help" data-help="quickCompare"></button></span>
+      <label class="cv-field">B is A with <span class="input cv-num"><input type="number" id="cmpCars" min="1" max="8" step="1" inputmode="numeric" aria-label="Cars in B"></span> cars</label>
+      <label class="cv-field" id="cmpZoneWrap" hidden>in the <span class="input select-wrap"><select id="cmpZone" aria-label="Zone"></select></span></label>
+      <button type="submit" class="btn small primary">Compare</button>
+      <small id="cmpVariantHint">Same car size and speed; only the number of cars changes.</small>
+    </form>
     <div id="compareOut"></div>
   </div>
 </section>
