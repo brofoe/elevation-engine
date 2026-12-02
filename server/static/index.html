@@ -235,19 +235,25 @@
   <div class="col stage-col">
     <section class="card stage" aria-labelledby="liveTitle">
       <div class="stage-bar">
-        <h2 id="liveTitle">Live simulation</h2>
-        <span class="pill" id="runPill">Connecting…</span>
+        <h2 id="liveTitle">Live run</h2>
+        <span class="pill" id="runPill" role="status">Connecting…</span>
         <span class="spacer"></span>
-        <div class="seg" role="group" aria-label="View" id="viewSeg">
-          <button type="button" data-view="2d" aria-pressed="true">2D</button>
-          <button type="button" data-view="3d" aria-pressed="false">3D</button>
-        </div>
-        <button class="help" data-help="view3d"></button>
-        <div class="seg" role="group" aria-label="Traffic">
-          <button type="button" data-mode="upPeak" aria-pressed="true">Up-peak</button>
-          <button type="button" data-mode="evacuation" aria-pressed="false">Evacuation</button>
-        </div>
-        <button class="help" data-help="mode"></button>
+        <span class="with-help">
+          <div class="seg" role="group" aria-label="View" id="viewSeg">
+            <button type="button" data-view="2d" aria-pressed="true">2D</button>
+            <button type="button" data-view="3d" aria-pressed="false">3D</button>
+          </div>
+          <button class="help" data-help="view3d"></button>
+        </span>
+        <span class="with-help">
+          <div class="seg" role="group" aria-label="Traffic">
+            <button type="button" data-mode="upPeak" aria-pressed="true">Up-peak</button>
+            <button type="button" data-mode="lunch" aria-pressed="false">Lunch</button>
+            <button type="button" data-mode="twoWay" aria-pressed="false">Two-way</button>
+            <button type="button" data-mode="evacuation" aria-pressed="false">Evacuation</button>
+          </div>
+          <button class="help" data-help="mode"></button>
+        </span>
         <div class="seg" role="group" aria-label="Evacuation dispatch" id="dispatchSeg" hidden>
           <button type="button" data-dispatch="evacuation" aria-pressed="true">Upper floors first</button>
           <button type="button" data-dispatch="collective" aria-pressed="false">Collective</button>

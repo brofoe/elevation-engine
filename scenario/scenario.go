@@ -48,7 +48,8 @@ type CarDesign struct {
 	Zones []design.Zone `json:"zones,omitempty"`
 }
 
-// Modes a run can use.
+// Modes a run can use. A two-way traffic profile's ID (design.Profiles:
+// "lunch", "twoWay") is a mode too (ADR-0024).
 const (
 	UpPeak     = "upPeak"     // Poisson arrivals at the lobby
 	Evacuation = "evacuation" // everyone above the lobby goes down at once
@@ -56,9 +57,11 @@ const (
 
 // Run is a live simulation: how it starts and what was done during it.
 type Run struct {
-	Mode          string  `json:"mode"`
-	Seed          uint64  `json:"seed"`
-	DemandPercent float64 `json:"demandPercent"` // up-peak arrivals as % of the target demand
+	Mode string `json:"mode"`
+	Seed uint64 `json:"seed"`
+	// DemandPercent scales the mode's arrivals: up-peak's are this % of
+	// the target demand, a two-way profile's this % of its own demand.
+	DemandPercent float64 `json:"demandPercent"`
 	// Dispatch is the evacuation dispatcher: EvacuationDispatch (upper
 	// floors first) or CollectiveDispatch. Empty means collective, as in
 	// files saved before it existed, so they replay unchanged.
@@ -171,8 +174,19 @@ func NewPlayer(f File) (*Player, error) {
 		cfg := study.SimConfig(z.Result)
 		cfg.Seed = f.Run.Seed + uint64(i) // zone 0 keeps the file's seed, so single groups replay as before
 		var s *sim.Simulation
-		switch p.Mode {
-		case UpPeak:
+		profile, twoWay := design.ProfileByID(p.Mode)
+		switch {
+		case twoWay:
+			if s, err = sim.New(cfg); err != nil {
+				return nil, err
+			}
+			per5m := profile.Per5Min(z.Population, f.Criteria) * f.Run.DemandPercent / 100
+			if per5m > 0 {
+				if err := s.SetTraffic(sim.TwoWay{PerSecond: per5m / 300, Incoming: profile.Incoming, Outgoing: profile.Outgoing}); err != nil {
+					return nil, err
+				}
+			}
+		case p.Mode == UpPeak:
 			if s, err = sim.New(cfg); err != nil {
 				return nil, err
 			}
@@ -182,7 +196,7 @@ func NewPlayer(f File) (*Player, error) {
 					return nil, err
 				}
 			}
-		case Evacuation:
+		case p.Mode == Evacuation:
 			if s, err = study.EvacuationSim(cfg, z.Population); err != nil {
 				return nil, err
 			}

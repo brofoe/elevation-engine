@@ -39,6 +39,7 @@ function dur(sec) {
   return `${Math.floor(sec / 60)} min${sec % 60 >= 1 ? ` ${Math.round(sec % 60)} s` : ""}`;
 }
 const floorName = (f) => (f === 1 ? "Lobby" : `Floor ${f}`);
+const RUN_MODES = { upPeak: "Up-peak", lunch: "Lunch peak", twoWay: "Two-way", evacuation: "Evacuation" };
 const ACTION_TEXT = { recall: "Fire recall", outOfService: "out of service", inService: "back in service", stick: "stuck", release: "released" };
 
 async function req(path, opts) {
@@ -133,7 +134,7 @@ export class Inspector {
         <span class="slide-meta">
           <b>${esc(s.accession)}</b>
           <span>${esc(s.title)}</span>
-          <small>${s.mode === "evacuation" ? "Evacuation" : "Up-peak"} · ${dur(s.seconds)} · ${s.floors} floors · ${s.cars} cars</small>
+          <small>${RUN_MODES[s.mode] || "Up-peak"} · ${dur(s.seconds)} · ${s.floors} floors · ${s.cars} cars</small>
           <small>${new Date(s.created).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small>
         </span>
       </button>`).join("");
@@ -613,15 +614,15 @@ export class Inspector {
     const i = this.info, g = i.geometry, s = i.summary;
     const created = new Date(i.created).toLocaleString([], { dateStyle: "medium", timeStyle: "medium" });
     const zones = i.zones.filter(Boolean);
-    const row = (k, v, title = "") => `<tr${title ? ` title="${esc(title)}"` : ""}><th>${k}</th><td>${v}</td></tr>`;
     const evac = i.mode === "evacuation";
+    const row = (k, v, title = "") => `<tr${title ? ` title="${esc(title)}"` : ""}><th>${k}</th><td>${v}</td></tr>`;
     this.els.props.innerHTML = `
       <section>
         <h4>Slide</h4>
         <table class="props">
           ${row("Accession", esc(i.accession))}
           ${row("Captured", esc(created))}
-          ${row("Run", `${evac ? "Evacuation" : "Up-peak"}, first ${dur(i.seconds)}`)}
+          ${row("Run", `${RUN_MODES[i.mode] || "Up-peak"}, first ${dur(i.seconds)}`)}
           ${row("Building", `${i.floors} floors, ${i.floorHeight} m apart`)}
           ${row("Cars", `${i.cars.length}${zones.length ? ` in ${zones.length} zones` : ""}`)}
           ${row("Passengers", i.passengers)}

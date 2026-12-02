@@ -20,6 +20,12 @@ Format:
 - Fix: both show Warn / `warn` (`report/report.html.tmpl`, `report/csv.go`).
 - Guard: the report golden files (`office20_asme_metric.*`).
 
+## 2026-12-02: The live controls moved when the run status changed
+- Symptom: with Lunch and Two-way added to the traffic switch, the first row of the live run was exactly full at 1500 px. When the status went from "Running 1×" to "Running 100×", its help button wrapped onto a new line and every control below moved down, between a screenshot and a click.
+- Cause: the status pill's width followed its text, so live text re-wrapped the layout above the controls (the trap in CLAUDE.md).
+- Fix: the pill has a fixed width with shorter long texts ("Evacuated", "Time limit", "Reconnecting…"); the card title is "Live run"; each switch and its help button wrap together, and switch labels never break at a hyphen (`server/static/index.html`, `style.css`, `app.js`).
+- Guard: comment at the CSS rule; checked in Chrome at 1500 px and 390 px.
+
 ## 2026-12-01: A slide opened short of the stage on a phone
 - Symptom: at 390 px, the Inspector's slide filled about 80% of the stage height, with an empty band above the time axis, until Fit was pressed.
 - Cause: OpenSeadragon learns its container's size in its next frame. The first fit, made when the slide opened as the tab appeared, used the old size, and `preserveImageSizeOnResize` then kept that wrong zoom.

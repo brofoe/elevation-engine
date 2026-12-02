@@ -69,9 +69,42 @@ func TestEvacuationRunFinishes(t *testing.T) {
 	}
 }
 
+// TestTwoWayRun: a lunch-peak run has trips down to the lobby and between
+// floors as well as up from it, at the profile's demand.
+func TestTwoWayRun(t *testing.T) {
+	f := Defaults()
+	f.Run.Mode = "lunch"
+	p, err := NewPlayer(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for p.Tick() < 6000 {
+		p.Step()
+	}
+	var up, down, between int
+	for _, ps := range p.Groups[0].Passengers {
+		switch {
+		case ps.Origin == 1:
+			up++
+		case ps.Dest == 1:
+			down++
+		default:
+			between++
+		}
+	}
+	if up == 0 || down == 0 || between == 0 {
+		t.Errorf("trips up %d, down %d, between floors %d: want all three", up, down, between)
+	}
+	lunch, _ := design.ProfileByID("lunch")
+	want := lunch.Per5Min(f.Building.Population, f.Criteria) * 2 // 10 minutes
+	if n := float64(up + down + between); n < 0.8*want || n > 1.2*want {
+		t.Errorf("%.0f arrivals in 10 min, want about %.0f", n, want)
+	}
+}
+
 func TestBadFilesRejected(t *testing.T) {
 	for name, mutate := range map[string]func(*File){
-		"mode":     func(f *File) { f.Run.Mode = "lunch" },
+		"mode":     func(f *File) { f.Run.Mode = "downPeak" },
 		"action":   func(f *File) { f.Run.Actions = []Action{{Tick: 5, Kind: "explode"}} },
 		"car":      func(f *File) { f.Run.Actions = []Action{{Tick: 5, Kind: Stick, Car: 9}} },
 		"order":    func(f *File) { f.Run.Actions = []Action{{Tick: 9, Kind: Recall}, {Tick: 5, Kind: Recall}} },

@@ -847,7 +847,7 @@ function connect() {
     state.wsReady = false;
     const pill = $("runPill");
     pill.className = "pill st-fail";
-    pill.textContent = "Disconnected, retrying…";
+    pill.textContent = "Reconnecting…";
     const delay = Math.min(5000, 500 * 2 ** state.retry++);
     setTimeout(connect, delay);
   };
@@ -921,7 +921,7 @@ function onStarted(m) {
       row.appendChild(b);
     }
   }
-  $("demandBox").hidden = m.mode !== "upPeak";
+  $("demandBox").hidden = m.mode === "evacuation";
   $("dispatchSeg").hidden = $("dispatchHelp").hidden = m.mode !== "evacuation";
   $("evacBox").hidden = m.mode !== "evacuation";
   $("liveWindow").textContent = m.mode === "evacuation" ? "whole run" : "rolling: last 5 min";
@@ -954,7 +954,7 @@ function onFrame(fr) {
   if (fr.finished) {
     const evac = state.started && state.started.mode === "evacuation";
     pill.className = `pill ${evac ? "st-pass" : "st-na"}`;
-    setHTML(pill, evac ? `${icon("check")}Evacuation complete` : "Time limit reached");
+    setHTML(pill, evac ? `${icon("check")}Evacuated` : "Time limit");
   } else if (fr.playing) {
     pill.className = "pill st-info";
     setHTML(pill, `Running ${fr.speed}×`);
@@ -1188,11 +1188,23 @@ function renderSafety() {
     : `At the target demand (${Math.round(sim.zones[0].requirement.arrivalsPer5m)} people per 5 min): ${simLine(sim.zones[0])}; target interval ${crit.maxInterval} s.`)
     + (sim.pass ? "" : " The formula is optimistic for this design: add a car, or use larger or faster cars.");
 
+  // Two-way traffic (ADR-0024): wait, travel and throughput per profile.
+  const zoned = sim.zones.length > 1;
+  const traffic = sim.zones.flatMap((z) => (z.traffic || []).map((t) => ({ z, t })));
+  const trafficOK = traffic.every(({ t }) => t.deliveredOk);
+  const trafficLines = traffic.map(({ z, t }) => {
+    const ch = t.check;
+    const name = zoned ? `${z.name} zone, ${t.profile.name.toLowerCase()}` : t.profile.name;
+    return `<p><b>${esc(name)}</b> (${esc(t.mix)}): carries ${Math.round(ch.hc5.mean)} of ${Math.round(ch.arrivalsPer5m)} people per 5 min${t.deliveredOk ? "" : " and falls behind"}; average wait ${ch.avgWait.mean.toFixed(0)} s, average travel ${ch.avgTravel.mean.toFixed(0)} s.</p>`;
+  }).join("");
+
   out.innerHTML = `
     ${renderVerdict(a.verdict)}
     <h3>Scenarios (simulated)</h3>
     <div class="scenario"><div class="body">
       <div class="title"><span>Morning rush ${hb("simCheck")}</span>${statusPill(sim.pass ? "pass" : "fail")}</div><p>${esc(simText)}</p></div></div>
+    ${traffic.length ? `<div class="scenario"><div class="body">
+      <div class="title"><span>Lunch and two-way traffic ${hb("trafficScenario")}</span>${statusPill(trafficOK ? "pass" : "warn")}</div>${trafficLines}${trafficOK ? "" : "<p>The design is sized for the morning rush; if this traffic matters to the owner, add a car or use larger cars.</p>"}</div></div>` : ""}
     <div class="scenario"><div class="body">
       <div class="title"><span>One car out of service ${hb("oneCarOut")}</span>${statusPill(onePass ? "pass" : "warn")}</div><p>${esc(oneText)}</p></div></div>
     <div class="scenario"><div class="body">
@@ -1717,8 +1729,11 @@ function capture() {
   setTimeout(() => { $("captureBtn").disabled = false; }, 8000); // if the reply never comes
 }
 
+// MODE_NAMES name the live run's modes in slide titles.
+const MODE_NAMES = { upPeak: "up-peak", lunch: "lunch peak", twoWay: "two-way", evacuation: "evacuation" };
+
 async function onCapture(m) {
-  const mode = m.project.run.mode === "evacuation" ? "evacuation" : "up-peak";
+  const mode = MODE_NAMES[m.project.run.mode] || "up-peak";
   try {
     const sl = await api("/api/slides", { title: `${m.project.name || "Run"}, ${mode}`, ticks: m.ticks, project: m.project });
     toast(`Captured ${sl.accession}: the first ${clock(sl.seconds)} of the run. Open the Inspector to view it.`);

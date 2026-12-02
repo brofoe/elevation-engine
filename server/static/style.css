@@ -418,6 +418,12 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .stage { display: flex; flex-direction: column; gap: 12px; }
 .stage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .stage-bar .spacer { flex: 1; }
+/* A switch and its help button wrap together. */
+.with-help { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stage-bar .seg button { white-space: nowrap; }
+/* The run status has a fixed width, so its changing text never re-wraps
+   the controls around it (docs/FIXES.md). */
+#runPill { width: 104px; justify-content: center; overflow: hidden; }
 .clock { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 72px; text-align: right; }
 .demand { display: flex; align-items: center; gap: 8px; min-width: 200px; flex: 1; max-width: 320px; }
 .demand label { font-size: 12px; color: var(--ink-2); font-weight: 600; white-space: nowrap; }
@@ -594,6 +600,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   .brand > div:not(.brand-mark) { display: none; }
   .top-actions { gap: 4px; }
   .seg button { padding: 0 8px; }
+  .stage-bar .seg button { padding: 0 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation-duration: 0.01ms !important; }
