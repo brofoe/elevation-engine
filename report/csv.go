@@ -243,6 +243,32 @@ func rows(r Report, system string) []row {
 		q("Safety", "Evacuation, "+strings.ToLower(z.Name)+" zone alone: everyone out", ev.Minutes100, "min", 1, "", map[bool]string{true: "measured", false: "fail"}[ev.Complete], "", fmt.Sprintf("%d people, %d cars", ev.People, ev.Cars))
 	}
 
+	// Energy and operating cost (ADR-0025): an estimate, never a status.
+	en, ei := r.Energy, r.Energy.Inputs
+	cur := ei.Currency
+	usage := fmt.Sprintf("%g trips per person a day, %d days a year", ei.TripsPerPerson, ei.DaysPerYear)
+	for _, z := range en.Zones {
+		in := ""
+		if z.Name != "" {
+			in = z.Name + " zone: "
+		}
+		q("Energy", in+"Energy per passenger trip", z.WhPerTrip, "Wh", 1, "", "", "", "drawn by the drive; a day's mix of up-peak, lunch and two-way trips")
+		q("Energy", in+"Passenger trips per year", z.TripsPerYear, "trips", 0, "", "", "", usage)
+	}
+	drive := "drives without regeneration"
+	if ei.Regenerative {
+		drive = "regenerative drives"
+	}
+	q("Energy", "Running energy per year", en.RunningKWh, "kWh", 0, "", "", "", fmt.Sprintf("95%% CI ± %.0f kWh; drawn by the drives", en.RunningCI95KWh))
+	q("Energy", "Returned by regenerative drives", en.ReturnKWh, "kWh", 0, "", "", "",
+		fmt.Sprintf("%.0f%% of the running energy; %s", en.RegenShare(), map[bool]string{true: "subtracted from the total", false: "not subtracted: the drives burn it in braking resistors"}[ei.Regenerative]))
+	q("Energy", "Standby energy per year", en.StandbyKWh, "kWh", 0, "", "", "", fmt.Sprintf("%.0f W per car, all year", en.Model.StandbyW))
+	q("Energy", "Energy per year", en.TotalKWh, "kWh", 0, "", "", "", drive)
+	q("Energy", "Energy per car per year", en.KWhPerCar, "kWh", 0, "", "", "", plural(en.Cars, "car"))
+	q("Energy", "Energy cost per year", en.EnergyCost, cur, 0, "", "", "", fmt.Sprintf("at %g %s per kWh", ei.PricePerKWh, cur))
+	q("Energy", "Maintenance per year", en.MaintenanceCost, cur, 0, "", "", "", fmt.Sprintf("%g %s per car", ei.MaintenancePerCar, cur))
+	q("Energy", "Operating cost per year", en.OperatingCost, cur, 0, "", "", "", "energy plus maintenance")
+
 	for _, it := range r.Checklist.Items {
 		n := it.Detail
 		if len(it.Assumed) > 0 {

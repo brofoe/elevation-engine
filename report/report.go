@@ -16,6 +16,7 @@ import (
 
 	"elevatorsim/compliance"
 	"elevatorsim/design"
+	"elevatorsim/energy"
 	"elevatorsim/metrics"
 	"elevatorsim/scenario"
 	"elevatorsim/study"
@@ -61,12 +62,15 @@ type Report struct {
 	DesignRef string `json:"designRef"`
 	// Prepared is the date the report was made (YYYY-MM-DD), set by the
 	// caller; empty in tests, so the documents stay reproducible.
-	Prepared   string               `json:"prepared,omitempty"`
-	Project    scenario.File        `json:"project"`
-	Verdict    Verdict              `json:"verdict"`
-	Design     design.Plan          `json:"design"`
-	Simulation Simulation           `json:"simulation"`
-	Safety     study.Safety         `json:"safety"`
+	Prepared   string        `json:"prepared,omitempty"`
+	Project    scenario.File `json:"project"`
+	Verdict    Verdict       `json:"verdict"`
+	Design     design.Plan   `json:"design"`
+	Simulation Simulation    `json:"simulation"`
+	Safety     study.Safety  `json:"safety"`
+	// Energy is the yearly energy and operating cost estimate (ADR-0025):
+	// information for the owner, not part of the verdict.
+	Energy     energy.Year          `json:"energy"`
 	Checklist  compliance.Checklist `json:"checklist"`
 	Facts      compliance.Facts     `json:"facts"`
 	Notes      []string             `json:"notes"`
@@ -115,6 +119,7 @@ var Notes = []string{
 	"Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.",
 	"Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.",
 	"Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.",
+	"Energy is an estimate, not a measurement: each simulated trip's drive energy from its motion, load and counterweight, scaled to a year by trips per person and operating days, plus standby power; car masses, efficiency and standby power are typical values (ADR-0025).",
 	"Targets are design guidance (CIBSE Guide D), not code requirements.",
 }
 
@@ -163,6 +168,7 @@ func Build(f scenario.File, vs []study.Validation, a compliance.Assessment) Repo
 		Design:     a.Design,
 		Simulation: sim,
 		Safety:     a.Safety,
+		Energy:     yearOf(f, a.Design, vs),
 		Checklist:  a.Checklist,
 		Facts:      a.Facts,
 		Notes:      notes,
@@ -171,6 +177,28 @@ func Build(f scenario.File, vs []study.Validation, a compliance.Assessment) Repo
 	}
 	r.Verdict = verdict(r, a.Criteria)
 	return r
+}
+
+// yearOf estimates the design's year from each zone's simulated energy per
+// passenger trip: up-peak at the target demand and each two-way profile.
+func yearOf(f scenario.File, plan design.Plan, vs []study.Validation) energy.Year {
+	var zones []energy.Zone
+	for i, v := range vs {
+		if i >= len(plan.Zones) {
+			break
+		}
+		z := energy.Zone{Name: plan.Zones[i].Name, Cars: plan.Zones[i].Cars, Population: plan.Zones[i].Population,
+			PerTrip: map[string]energy.Trip{}}
+		trip := func(c study.Check) energy.Trip {
+			return energy.Trip{Wh: c.WhPerPassenger.Mean, CI95: c.WhPerPassenger.CI95, ReturnWh: c.ReturnWhPerPassenger.Mean}
+		}
+		z.PerTrip["upPeak"] = trip(v.Requirement)
+		for _, t := range v.Traffic {
+			z.PerTrip[t.Profile.ID] = trip(t.Check)
+		}
+		zones = append(zones, z)
+	}
+	return energy.Annual(zones, f.Compliance.FireServiceCar.Cars(), f.EnergyInputs(), energy.DefaultModel())
 }
 
 // Run computes everything for a project file: evaluation, validation,
@@ -331,6 +359,7 @@ func verdict(r Report, c design.Criteria) Verdict {
 		capacity,
 		"Traffic: lunch peak and mid-day two-way traffic, simulated; a profile the design can't keep up with is advice, since it is sized for up-peak.",
 		"Safety: one car out of service, Phase I fire recall and evacuation by elevator, simulated.",
+		"Energy and operating cost: estimated for the owner; not part of the verdict.",
 		"Code: " + r.Checklist.CodeName + " (clauses UNVERIFIED).",
 	}
 	return v

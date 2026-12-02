@@ -1,6 +1,6 @@
 section,item,value,unit,target,status,reference,note
 Project,Name,20-floor office,,,,,
-Project,Design reference,a249-9385-3985,,,,,the same design always has the same reference
+Project,Design reference,a4b0-799c-0cd0,,,,,the same design always has the same reference
 Project,Code family,ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction),,,,,
 Project,Units,metric,,,,,JSON exports are always SI
 Verdict,Status,not-ready,,,not-ready,,"Not ready: 4 problems to fix, 5 questions to answer and 2 advisory warnings for the owner to accept or fix."
@@ -52,6 +52,16 @@ Safety,"Evacuation, upper floors first, 2 fire service cars in firefighter use: 
 Safety,"Evacuation, upper floors first, 2 fire service cars in firefighter use: 90% out",23.0,min,,,,"1200 people, 4 cars, everyone ready at once"
 Safety,"Evacuation, upper floors first, 2 fire service cars in firefighter use: everyone out",24.4,min,,measured,,"1200 people, 4 cars, everyone ready at once"
 Safety,"Evacuation, upper floors first, 2 fire service cars in firefighter use: longest wait",23.9,min,,,,"1200 people, 4 cars, everyone ready at once"
+Energy,Energy per passenger trip,9.0,Wh,,,,"drawn by the drive; a day's mix of up-peak, lunch and two-way trips"
+Energy,Passenger trips per year,1200000,trips,,,,"4 trips per person a day, 250 days a year"
+Energy,Running energy per year,10771,kWh,,,,95% CI ± 1482 kWh; drawn by the drives
+Energy,Returned by regenerative drives,3336,kWh,,,,31% of the running energy; not subtracted: the drives burn it in braking resistors
+Energy,Standby energy per year,7884,kWh,,,,"150 W per car, all year"
+Energy,Energy per year,18655,kWh,,,,drives without regeneration
+Energy,Energy per car per year,3109,kWh,,,,6 cars
+Energy,Energy cost per year,2798,USD,,,,at 0.15 USD per kWh
+Energy,Maintenance per year,30000,USD,,,,5000 USD per car
+Energy,Operating cost per year,32798,USD,,,,energy plus maintenance
 Checklist,"Fire service access elevators: Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, each fire service access elevator is rated at least 3,500 lb (1,588 kg).",,,,fail,"IBC 2021 §3007.1, §3007.2 (UNVERIFIED)","Fire service car rated load is 1250 kg; needs at least 1588 kg. Fix: Make at least two cars 1,600 kg (3,500 lb) or larger and designate them fire service access elevators, or enter separate fire service cars."
 Checklist,"Fire service access elevators: Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, at least two elevators (or every elevator, if fewer) are fire service access elevators.",,,,pass,IBC 2021 §3007.1 (UNVERIFIED),Number of fire service cars is 6 (at least 2).
 Checklist,"Fire service access elevators: Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, every floor is served by the fire service access elevators, so firefighters can reach any floor from the access level.",,,,pass,IBC 2021 §3007.1 (UNVERIFIED),The fire service cars serve every floor: yes.
@@ -89,5 +99,6 @@ Notes,Sized for the morning up-peak (everyone arriving at the lobby); lunch and 
 Notes,"Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.",,,,,,
 Notes,"Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.",,,,,,
 Notes,Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.,,,,,,
+Notes,"Energy is an estimate, not a measurement: each simulated trip's drive energy from its motion, load and counterweight, scaled to a year by trips per person and operating days, plus standby power; car masses, efficiency and standby power are typical values (ADR-0025).",,,,,,
 Notes,"Targets are design guidance (CIBSE Guide D), not code requirements.",,,,,,
 Notes,"Screening aid only, not a compliance certification. Clause references and limits are UNVERIFIED until checked against the adopted code editions; the authority having jurisdiction and a qualified elevator consultant decide compliance.",,,,,,

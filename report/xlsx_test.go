@@ -67,7 +67,7 @@ func TestWorkbook(t *testing.T) {
 	for _, n := range names {
 		got = append(got, n[1])
 	}
-	if want := "Summary,Design,Simulation,Runs,Safety,Checklist,Actions and notes"; strings.Join(got, ",") != want {
+	if want := "Summary,Design,Simulation,Runs,Safety,Energy and cost,Checklist,Actions and notes"; strings.Join(got, ",") != want {
 		t.Fatalf("sheets %v, want %s", got, want)
 	}
 

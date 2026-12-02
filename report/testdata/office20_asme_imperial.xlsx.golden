@@ -15,7 +15,7 @@ B5	Name
 C5	20-floor office
 A6	Project
 B6	Design reference
-C6	a249-9385-3985
+C6	a4b0-799c-0cd0
 I6	the same design always has the same reference
 A7	Project
 B7	Code family
@@ -331,6 +331,68 @@ B23	Evacuation, upper floors first, 2 fire service cars in firefighter use: long
 C23	23.923333333333336
 E23	min
 I23	1200 people, 4 cars, everyone ready at once
+== Energy and cost
+A1	20-floor office: energy and cost
+A2	Screening aid, not a compliance certification. Clause references and limits are unverified until checked against the adopted code editions.
+A4	Section
+B4	Item
+C4	Value
+D4	± 95% CI
+E4	Unit
+F4	Target
+G4	Status
+H4	Reference
+I4	Note
+A5	Energy
+B5	Energy per passenger trip
+C5	8.975925379784082
+E5	Wh
+I5	drawn by the drive; a day&#39;s mix of up-peak, lunch and two-way trips
+A6	Energy
+B6	Passenger trips per year
+C6	1.2e+06
+E6	trips
+I6	4 trips per person a day, 250 days a year
+A7	Energy
+B7	Running energy per year
+C7	10771.110455740898
+E7	kWh
+I7	95% CI ± 1482 kWh; drawn by the drives
+A8	Energy
+B8	Returned by regenerative drives
+C8	3335.735008812116
+E8	kWh
+I8	31% of the running energy; not subtracted: the drives burn it in braking resistors
+A9	Energy
+B9	Standby energy per year
+C9	7884
+E9	kWh
+I9	150 W per car, all year
+A10	Energy
+B10	Energy per year
+C10	18655.110455740898
+E10	kWh
+I10	drives without regeneration
+A11	Energy
+B11	Energy per car per year
+C11	3109.1850759568165
+E11	kWh
+I11	6 cars
+A12	Energy
+B12	Energy cost per year
+C12	2798.2665683611344
+E12	USD
+I12	at 0.15 USD per kWh
+A13	Energy
+B13	Maintenance per year
+C13	30000
+E13	USD
+I13	5000 USD per car
+A14	Energy
+B14	Operating cost per year
+C14	32798.266568361134
+E14	USD
+I14	energy plus maintenance
 == Checklist
 A1	20-floor office: checklist
 A2	Screening aid, not a compliance certification. Clause references and limits are unverified until checked against the adopted code editions.
@@ -518,6 +580,8 @@ B18	Evacuation assumes everyone is ready at once, no pre-movement time, unlimite
 A19	Notes
 B19	Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.
 A20	Notes
-B20	Targets are design guidance (CIBSE Guide D), not code requirements.
+B20	Energy is an estimate, not a measurement: each simulated trip&#39;s drive energy from its motion, load and counterweight, scaled to a year by trips per person and operating days, plus standby power; car masses, efficiency and standby power are typical values (ADR-0025).
 A21	Notes
-B21	Screening aid only, not a compliance certification. Clause references and limits are UNVERIFIED until checked against the adopted code editions; the authority having jurisdiction and a qualified elevator consultant decide compliance.
+B21	Targets are design guidance (CIBSE Guide D), not code requirements.
+A22	Notes
+B22	Screening aid only, not a compliance certification. Clause references and limits are UNVERIFIED until checked against the adopted code editions; the authority having jurisdiction and a qualified elevator consultant decide compliance.

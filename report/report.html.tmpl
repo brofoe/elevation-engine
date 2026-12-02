@@ -79,6 +79,29 @@
     {{- end}}
   </table>
 
+  {{- with .Energy}}{{$c := .Inputs.Currency}}
+
+  <h2>Energy and operating cost (estimate)</h2>
+  {{- if gt (len .Zones) 1}}
+  <table>
+    <tr><th>Zone</th><th class="n">Cars</th><th class="n">Passenger trips a year</th><th class="n">Energy per trip</th><th class="n">Running</th><th class="n">Standby</th></tr>
+    {{- range .Zones}}
+    <tr><td>{{.Name}}</td><td class="n">{{.Cars}}</td><td class="n">{{n0 .TripsPerYear}}</td><td class="n">{{s .WhPerTrip}} Wh</td><td class="n">{{n0 .RunningKWh}} kWh</td><td class="n">{{n0 .StandbyKWh}} kWh</td></tr>
+    {{- end}}
+  </table>
+  {{- end}}
+  <table>
+    {{- if eq (len .Zones) 1}}{{with index .Zones 0}}
+    <tr><td>Energy per passenger trip</td><td class="n">{{s .WhPerTrip}} Wh</td><td>Passenger trips a year</td><td class="n">{{n0 .TripsPerYear}}</td></tr>{{end}}{{end}}
+    <tr><td>Running energy (drives)</td><td class="n">{{n0 .RunningKWh}} kWh</td><td>Standby ({{n0 .Model.StandbyW}} W a car, all year)</td><td class="n">{{n0 .StandbyKWh}} kWh</td></tr>
+    <tr><td><b>Energy per year</b></td><td class="n"><b>{{n0 .TotalKWh}} kWh</b></td><td>Per car ({{.Cars}} cars)</td><td class="n">{{n0 .KWhPerCar}} kWh</td></tr>
+    <tr><td>Energy cost ({{.Inputs.PricePerKWh}} {{$c}} per kWh)</td><td class="n">{{$c}} {{n0 .EnergyCost}}</td><td>Maintenance ({{$c}} {{n0 .Inputs.MaintenancePerCar}} a car)</td><td class="n">{{$c}} {{n0 .MaintenanceCost}}</td></tr>
+    <tr><td><b>Operating cost per year</b></td><td class="n"><b>{{$c}} {{n0 .OperatingCost}}</b></td><td></td><td></td></tr>
+  </table>
+  <p class="note">{{if .Inputs.Regenerative}}Regenerative drives return {{n0 .ReturnKWh}} kWh a year ({{.RegenShare}}% of the running energy), already subtracted.{{else}}Regenerative drives would return about {{n0 .ReturnKWh}} kWh a year ({{.RegenShare}}% of the running energy), which these drives burn in braking resistors.{{end}}
+  Usage: {{.Inputs.TripsPerPerson}} elevator trips per person a day on {{.Inputs.DaysPerYear}} days a year, a quarter like the morning up-peak, half like the lunch peak and a quarter like mid-day two-way traffic. Physics: car {{.Model.CarMassFactor}} × the rated load, counterweight balanced at {{pct0 .Model.Balance}}%, drive efficiency {{pct0 .Model.Efficiency}}%, friction {{pct0 .Model.Friction}}% of the moving weight. These are typical values (UNVERIFIED, ADR-0025): an estimate for comparing designs and budgeting, not a guarantee.</p>
+  {{- end}}
+
   <h2>Code checklist</h2>
   <p class="note">{{.Checklist.CodeName}}. Clause references are <span class="uv">UNVERIFIED</span>.</p>
   <table>

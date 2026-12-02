@@ -1,6 +1,6 @@
 section,item,value,unit,target,status,reference,note
 Project,Name,20-floor office,,,,,
-Project,Design reference,c048-7e89-34b8,,,,,the same design always has the same reference
+Project,Design reference,a0cc-9fa5-f7de,,,,,the same design always has the same reference
 Project,Code family,"EN 81-20/50:2020, EN 81-70:2021, EN 81-72:2020, EN 81-73:2020, EN 81-58:2018 (ISO 8100 equivalents) plus national building regulations",,,,,
 Project,Units,imperial,,,,,JSON exports are always SI
 Verdict,Status,not-ready,,,not-ready,,"Not ready: 2 problems to fix, 5 questions to answer and 2 advisory warnings for the owner to accept or fix."
@@ -52,6 +52,16 @@ Safety,"Evacuation, upper floors first, 1 fire service car in firefighter use: 5
 Safety,"Evacuation, upper floors first, 1 fire service car in firefighter use: 90% out",18.7,min,,,,"1200 people, 5 cars, everyone ready at once"
 Safety,"Evacuation, upper floors first, 1 fire service car in firefighter use: everyone out",19.9,min,,measured,,"1200 people, 5 cars, everyone ready at once"
 Safety,"Evacuation, upper floors first, 1 fire service car in firefighter use: longest wait",19.4,min,,,,"1200 people, 5 cars, everyone ready at once"
+Energy,Energy per passenger trip,9.0,Wh,,,,"drawn by the drive; a day's mix of up-peak, lunch and two-way trips"
+Energy,Passenger trips per year,1200000,trips,,,,"4 trips per person a day, 250 days a year"
+Energy,Running energy per year,10771,kWh,,,,95% CI ± 1482 kWh; drawn by the drives
+Energy,Returned by regenerative drives,3336,kWh,,,,31% of the running energy; not subtracted: the drives burn it in braking resistors
+Energy,Standby energy per year,7884,kWh,,,,"150 W per car, all year"
+Energy,Energy per year,18655,kWh,,,,drives without regeneration
+Energy,Energy per car per year,3109,kWh,,,,6 cars
+Energy,Energy cost per year,2798,USD,,,,at 0.15 USD per kWh
+Energy,Maintenance per year,30000,USD,,,,5000 USD per car
+Energy,Operating cost per year,32798,USD,,,,energy plus maintenance
 Checklist,Firefighters lift: A building with a floor more than 18 m above the fire service access level needs a firefighters lift in a firefighting shaft with a protected lobby. The height trigger is set by national regulation; 18 m is the UK value.,,,,needs-input,"National regulation, e.g. UK Approved Document B Vol. 2 §17; EN 81-72:2020 (scope) (UNVERIFIED)",Not known yet: firefighters lift is in a firefighting shaft with a protected lobby.
 Checklist,"Firefighters lift: The firefighters lift is rated at least 630 kg with a car at least 1,100 mm wide and 1,400 mm deep.",,,,pass,EN 81-72:2020 (car size and rated load) (UNVERIFIED),Fire service car rated load is 1250 kg (at least 630 kg); fire service car interior width is 2000 mm (at least 1100 mm); fire service car interior depth is 1400 mm (at least 1400 mm).
 Checklist,Firefighters lift: The firefighters lift doors give at least 800 mm clear width.,,,,pass,EN 81-72:2020 (door width) (UNVERIFIED),Fire service car door clear width is 1100 mm (at least 800 mm).
@@ -86,5 +96,6 @@ Notes,Sized for the morning up-peak (everyone arriving at the lobby); lunch and 
 Notes,"Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.",,,,,,
 Notes,"Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.",,,,,,
 Notes,Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.,,,,,,
+Notes,"Energy is an estimate, not a measurement: each simulated trip's drive energy from its motion, load and counterweight, scaled to a year by trips per person and operating days, plus standby power; car masses, efficiency and standby power are typical values (ADR-0025).",,,,,,
 Notes,"Targets are design guidance (CIBSE Guide D), not code requirements.",,,,,,
 Notes,"Screening aid only, not a compliance certification. Clause references and limits are UNVERIFIED until checked against the adopted code editions; the authority having jurisdiction and a qualified elevator consultant decide compliance.",,,,,,

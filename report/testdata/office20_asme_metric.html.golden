@@ -65,11 +65,11 @@
       <div class="tb-cell"><span>Code family</span><b>ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017</b></div>
       <div class="tb-cell"><span>Units</span><b>Metric (SI)</b></div>
       <div class="tb-cell"><span>Prepared</span><b>not dated</b></div>
-      <div class="tb-cell"><span>Design reference</span><b>a249-9385-3985</b></div>
+      <div class="tb-cell"><span>Design reference</span><b>a4b0-799c-0cd0</b></div>
     </div>
     <p class="tb-note">Clause references and limits are unverified until checked against the adopted code editions. The authority having jurisdiction and a qualified elevator consultant decide compliance.</p>
   </header>
-  <style>@page { @bottom-left { content: "20-floor office · a249-9385-3985 · Screening aid, not a compliance certification"; font: 8pt system-ui, sans-serif; color: #555; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt system-ui, sans-serif; color: #555; } }</style>
+  <style>@page { @bottom-left { content: "20-floor office · a4b0-799c-0cd0 · Screening aid, not a compliance certification"; font: 8pt system-ui, sans-serif; color: #555; } @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt system-ui, sans-serif; color: #555; } }</style>
 
   <div class="verdict not-ready">
     <b class="head">Not ready: 4 problems to fix, 5 questions to answer and 2 advisory warnings for the owner to accept or fix.</b>
@@ -111,6 +111,17 @@
     <tr><td>Evacuation: upper floors first (judged)</td><td>1200 people, 6 cars: top floor out in 1.5 min, half in 9.9, 90% in 15.8, everyone in 17.0 min</td><td class="n">Measured</td></tr><tr><td>Evacuation: collective control (comparison)</td><td>1200 people, 6 cars: top floor out in 17.4 min, half in 7.4, 90% in 14.7, everyone in 17.4 min</td><td class="n">Measured</td></tr><tr><td>Evacuation: upper floors first, 2 fire service cars in firefighter use</td><td>1200 people, 4 cars: top floor out in 1.5 min, half in 14.0, 90% in 23.0, everyone in 24.4 min</td><td class="n">Measured</td></tr>
   </table>
 
+  <h2>Energy and operating cost (estimate)</h2>
+  <table>
+    <tr><td>Energy per passenger trip</td><td class="n">9.0 Wh</td><td>Passenger trips a year</td><td class="n">1,200,000</td></tr>
+    <tr><td>Running energy (drives)</td><td class="n">10,771 kWh</td><td>Standby (150 W a car, all year)</td><td class="n">7,884 kWh</td></tr>
+    <tr><td><b>Energy per year</b></td><td class="n"><b>18,655 kWh</b></td><td>Per car (6 cars)</td><td class="n">3,109 kWh</td></tr>
+    <tr><td>Energy cost (0.15 USD per kWh)</td><td class="n">USD 2,798</td><td>Maintenance (USD 5,000 a car)</td><td class="n">USD 30,000</td></tr>
+    <tr><td><b>Operating cost per year</b></td><td class="n"><b>USD 32,798</b></td><td></td><td></td></tr>
+  </table>
+  <p class="note">Regenerative drives would return about 3,336 kWh a year (31% of the running energy), which these drives burn in braking resistors.
+  Usage: 4 elevator trips per person a day on 250 days a year, a quarter like the morning up-peak, half like the lunch peak and a quarter like mid-day two-way traffic. Physics: car 1.2 × the rated load, counterweight balanced at 45%, drive efficiency 80%, friction 2% of the moving weight. These are typical values (UNVERIFIED, ADR-0025): an estimate for comparing designs and budgeting, not a guarantee.</p>
+
   <h2>Code checklist</h2>
   <p class="note">ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction). Clause references are <span class="uv">UNVERIFIED</span>.</p>
   <table>
@@ -119,7 +130,7 @@
   </table>
 
   <h2>Model limits</h2>
-  <ul class="note"><li>Sized for the morning up-peak (everyone arriving at the lobby); lunch and mid-day two-way traffic are simulated with assumed mixes (ADR-0024). Collective control dispatch.</li><li>Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.</li><li>Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.</li><li>Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.</li><li>Targets are design guidance (CIBSE Guide D), not code requirements.</li></ul>
+  <ul class="note"><li>Sized for the morning up-peak (everyone arriving at the lobby); lunch and mid-day two-way traffic are simulated with assumed mixes (ADR-0024). Collective control dispatch.</li><li>Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.</li><li>Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.</li><li>Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.</li><li>Energy is an estimate, not a measurement: each simulated trip&#39;s drive energy from its motion, load and counterweight, scaled to a year by trips per person and operating days, plus standby power; car masses, efficiency and standby power are typical values (ADR-0025).</li><li>Targets are design guidance (CIBSE Guide D), not code requirements.</li></ul>
   <p class="note"><b>Screening aid only, not a compliance certification. Clause references and limits are UNVERIFIED until checked against the adopted code editions; the authority having jurisdiction and a qualified elevator consultant decide compliance.</b></p>
 </main>
 </body>

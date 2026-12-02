@@ -46,8 +46,11 @@ type CompareRow struct {
 	Group string `json:"group"` // Design, Capacity (formula), Simulation, Traffic, Safety, Checklist
 	Label string `json:"label"`
 	// Kind is how to show the values: count, s, min, pct, length (m),
-	// mass (kg) or speed (m/s); the UI converts length, mass and speed.
-	Kind string  `json:"kind"`
+	// mass (kg), speed (m/s), wh, kwh or money; the UI converts length,
+	// mass and speed.
+	Kind string `json:"kind"`
+	// Unit is the currency of a money row.
+	Unit string  `json:"unit,omitempty"`
 	A    float64 `json:"a"`
 	B    float64 `json:"b"`
 	// Better is "a", "b" or "" (the same, within simulation noise, or
@@ -171,6 +174,23 @@ func Compare(a, b Report) Comparison {
 		sa.FireRecall.AllRecalled.CI95+sb.FireRecall.AllRecalled.CI95, "average")
 	row("Safety", "Evacuation, everyone out", "min", sa.Evacuation.Minutes100, sb.Evacuation.Minutes100, lower, 0.1, "")
 	row("Safety", "Evacuation with firefighters' cars taken", "min", sa.EvacuationFirefighters.Minutes100, sb.EvacuationFirefighters.Minutes100, lower, 0.1, "")
+
+	// Energy and operating cost (ADR-0025): estimates; the simulations'
+	// spread is the noise, and costs only compare in one currency.
+	ea, eb := a.Energy, b.Energy
+	ciE := ea.RunningCI95KWh + eb.RunningCI95KWh
+	row("Energy and cost", "Energy per year", "kwh", ea.TotalKWh, eb.TotalKWh, lower, ciE, "")
+	row("Energy and cost", "Energy per car per year", "kwh", ea.KWhPerCar, eb.KWhPerCar, lower,
+		ea.RunningCI95KWh/math.Max(1, float64(ea.Cars))+eb.RunningCI95KWh/math.Max(1, float64(eb.Cars)), "")
+	if cur := ea.Inputs.Currency; cur == eb.Inputs.Currency {
+		money := func(label string, va, vb, noise float64) {
+			row("Energy and cost", label, "money", va, vb, lower, noise, "")
+			c.Rows[len(c.Rows)-1].Unit = cur
+		}
+		money("Energy cost per year", ea.EnergyCost, eb.EnergyCost, ea.RunningCI95KWh*ea.Inputs.PricePerKWh+eb.RunningCI95KWh*eb.Inputs.PricePerKWh)
+		money("Maintenance per year", ea.MaintenanceCost, eb.MaintenanceCost, 0)
+		money("Operating cost per year", ea.OperatingCost, eb.OperatingCost, ea.RunningCI95KWh*ea.Inputs.PricePerKWh+eb.RunningCI95KWh*eb.Inputs.PricePerKWh)
+	}
 
 	// Checklist.
 	row("Checklist", "Problems to fix", "count", float64(a.Verdict.Fails), float64(b.Verdict.Fails), lower, 0, "")

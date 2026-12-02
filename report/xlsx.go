@@ -35,6 +35,7 @@ func XLSX(w io.Writer, r Report, system string) error {
 		{"Design", []string{"Building", "Design", "Design (formula)"}},
 		{"Simulation", []string{"Simulation", "Traffic"}},
 		{"Safety", []string{"Safety"}},
+		{"Energy and cost", []string{"Energy"}},
 		{"Checklist", []string{"Checklist"}},
 		{"Actions and notes", []string{"Actions", "Notes"}},
 	} {
@@ -70,7 +71,8 @@ func runsSheet(r Report) sheet {
 	sh := sheet{name: "Runs", title: r.Title + ": every simulated run",
 		cols: []column{{"Zone", 14}, {"Traffic", 34}, {"Seed", 7}, {"Arrived", 9}, {"Delivered", 10}, {"Still waiting or riding", 12},
 			{"Average wait (s)", 11}, {"95th percentile wait (s)", 13}, {"Longest wait (s)", 11}, {"Average ride (s)", 11}, {"Average travel (s)", 11},
-			{"Lobby departures", 11}, {"Interval (s)", 10}, {"Round trip (s)", 10}, {"Average load (persons)", 12}, {"Carried per 5 min", 11}}}
+			{"Lobby departures", 11}, {"Interval (s)", 10}, {"Round trip (s)", 10}, {"Average load (persons)", 12}, {"Carried per 5 min", 11},
+			{"Drive energy (Wh)", 11}, {"Energy per passenger (Wh)", 12}, {"Regenerable per passenger (Wh)", 13}}}
 	for _, z := range r.Simulation.Zones {
 		name := z.Name
 		if name == "" {
@@ -92,7 +94,8 @@ func runsSheet(r Report) sheet {
 				sh.rows = append(sh.rows, []xcell{text(name), text(part.label), num(float64(seed), 0),
 					num(float64(m.Arrived), 0), num(float64(m.Served), 0), num(float64(m.Unserved), 0),
 					num(m.AvgWait, 1), num(m.P95Wait, 1), num(m.MaxWait, 1), num(m.AvgRide, 1), num(m.AvgTravel, 1),
-					num(float64(m.Departures), 0), num(m.Interval, 1), num(m.RTT, 1), num(m.AvgLoad, 1), num(m.HC5, 1)})
+					num(float64(m.Departures), 0), num(m.Interval, 1), num(m.RTT, 1), num(m.AvgLoad, 1), num(m.HC5, 1),
+					num(m.EnergyWh, 0), num(m.WhPerPassenger, 2), num(m.ReturnWhPerPassenger, 2)})
 			}
 		}
 	}

@@ -33,16 +33,35 @@ func kindUnit(kind string) (unit string, digits int) {
 		return "kg", 0
 	case "speed":
 		return "m/s", 2
+	case "wh":
+		return "Wh", 1
+	case "kwh":
+		return "kWh", 0
+	case "money":
+		return "", 0
 	}
 	return kind, 1
 }
 
-// cmpNum formats a comparison value in the chosen system: the number and
-// its unit.
-func cmpNum(kind string, v float64, system string) (string, string) {
-	unit, digits := kindUnit(kind)
+// cmpNum formats a comparison row's value in the chosen system: the
+// number and its unit (a money row's currency).
+func cmpNum(r CompareRow, v float64, system string) (string, string) {
+	unit, digits := kindUnit(r.Kind)
 	x, u := convert(v, unit, system)
+	if r.Kind == "money" {
+		u = r.Unit
+	}
 	return strconv.FormatFloat(x, 'f', digitsFor(u, digits), 64), u
+}
+
+// cmpText is cmpNum for reading: large energies and costs get thousands
+// separators.
+func cmpText(r CompareRow, v float64, system string) string {
+	n, u := cmpNum(r, v, system)
+	if r.Kind == "kwh" || r.Kind == "money" {
+		n = thousands(v)
+	}
+	return withUnit(n, u)
 }
 
 // withUnit joins a number and its unit for reading: "26.0 s", "12.3%".
@@ -106,8 +125,8 @@ func CompareCSV(w io.Writer, c Comparison, system string) error {
 		row("Bottom line", s, "", "", "", "", "")
 	}
 	for _, r := range c.Rows {
-		a, u := cmpNum(r.Kind, r.A, system)
-		b, _ := cmpNum(r.Kind, r.B, system)
+		a, u := cmpNum(r, r.A, system)
+		b, _ := cmpNum(r, r.B, system)
 		row(r.Group, r.Label, a, b, u, strings.ToUpper(r.Better), r.Note)
 	}
 	for _, d := range c.Items {
@@ -180,10 +199,8 @@ func CompareHTML(w io.Writer, c Comparison, system string) error {
 		if len(p.Groups) == 0 || p.Groups[len(p.Groups)-1].Name != r.Group {
 			p.Groups = append(p.Groups, cmpGroup{Name: r.Group})
 		}
-		a, u := cmpNum(r.Kind, r.A, system)
-		b, _ := cmpNum(r.Kind, r.B, system)
 		g := &p.Groups[len(p.Groups)-1]
-		g.Rows = append(g.Rows, cmpCell{Label: r.Label, Note: r.Note, A: withUnit(a, u), B: withUnit(b, u), Better: r.Better})
+		g.Rows = append(g.Rows, cmpCell{Label: r.Label, Note: r.Note, A: cmpText(r, r.A, system), B: cmpText(r, r.B, system), Better: r.Better})
 	}
 	return templates.ExecuteTemplate(w, "compare.html.tmpl", p)
 }

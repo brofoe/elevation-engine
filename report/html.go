@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 
@@ -23,6 +24,8 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"min":        func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) },
 	"s":          func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) },
 	"add":        func(a, b float64) float64 { return a + b },
+	"n0":         thousands,
+	"pct0":       func(v float64) string { return strconv.FormatFloat(v*100, 'f', 0, 64) },
 	"itemStatus": itemStatus,
 	"upper":      strings.ToUpper,
 	"verdictLabel": func(st string) string {
@@ -161,6 +164,19 @@ func HTML(w io.Writer, r Report, system string) error {
 		}
 	}
 	return templates.ExecuteTemplate(w, "report.html.tmpl", data)
+}
+
+// thousands rounds v to a whole number with thousands separators:
+// 12345.6 is "12,346".
+func thousands(v float64) string {
+	s := strconv.FormatFloat(math.Abs(math.Round(v)), 'f', 0, 64)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	if math.Round(v) < 0 {
+		s = "-" + s
+	}
+	return s
 }
 
 // or returns s, or def when s is empty.

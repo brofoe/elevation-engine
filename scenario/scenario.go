@@ -11,6 +11,7 @@ import (
 
 	"elevatorsim/compliance"
 	"elevatorsim/design"
+	"elevatorsim/energy"
 	"elevatorsim/metrics"
 	"elevatorsim/sim"
 	"elevatorsim/study"
@@ -28,7 +29,18 @@ type File struct {
 	Criteria   design.Criteria    `json:"criteria"`
 	Design     CarDesign          `json:"design"`
 	Compliance compliance.Project `json:"compliance"`
-	Run        Run                `json:"run"`
+	// Energy holds the operating and cost inputs (ADR-0025); nil in files
+	// saved before it existed means energy.DefaultInputs.
+	Energy *energy.Inputs `json:"energy,omitempty"`
+	Run    Run            `json:"run"`
+}
+
+// EnergyInputs returns the file's energy inputs, or the defaults.
+func (f File) EnergyInputs() energy.Inputs {
+	if f.Energy == nil {
+		return energy.DefaultInputs()
+	}
+	return *f.Energy
 }
 
 // Building is the part of the sizing inputs that describes the building.
@@ -101,9 +113,12 @@ func Defaults() File {
 		Criteria:   design.OfficeCriteria(),
 		Design:     CarDesign{Cars: 6, RatedLoadKg: 1250, Speed: 3.5},
 		Compliance: compliance.Project{Code: compliance.DefaultCode},
+		Energy:     ptr(energy.DefaultInputs()),
 		Run:        Run{Mode: UpPeak, Seed: 1, DemandPercent: 100, Dispatch: EvacuationDispatch},
 	}
 }
+
+func ptr[T any](v T) *T { return &v }
 
 // Inputs returns the sizing inputs for the file's building and its single
 // group design (ignoring any zones).
