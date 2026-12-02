@@ -49,7 +49,25 @@ This page lists what the numbers rest on. The code rules at the end are generate
   - The cars clear the upper floors first and take everyone to the lobby.
   - No pre-movement time, no stair use, and unlimited lobby discharge.
   - A second run assumes firefighters take cars for the whole evacuation: two under IBC and one under EN 81, or none when separate fire service cars are provided. Its target is the evacuation time the architect declares.
-- Not modelled yet: Phase II firefighter operation itself, power loss on standby power, door and sensor faults, stair evacuation, a fire floor in the UI, and energy use.
+- Not modelled yet: Phase II firefighter operation itself, power loss on standby power, door and sensor faults, stair evacuation, and a fire floor in the UI.
+
+## Energy use and operating cost
+
+An estimate for comparing designs and budgeting, not a guaranteed consumption (ADR-0025). It is information for the owner and never changes the verdict.
+
+- **Each simulated trip** is costed from its S-curve motion, its direction and the people aboard:
+  - the car weighs 1.2 × the rated load, and the counterweight weighs the car plus 45% of the rated load;
+  - a passenger weighs 75 kg;
+  - friction is 2% of the moving weight;
+  - the drive is 80% efficient both ways.
+
+  Speeding up, cruising and braking are netted separately. Standard drives burn braking energy in a resistor; regenerative drives return it, and it is subtracted.
+- **A year:**
+  - passenger trips = population × trips per person a day × operating days. The presets set office 4 on 250 days, hotel 4 on 365 and residential 3 on 365; the architect can change them.
+  - Energy per trip mixes a day's traffic: a quarter like the morning up-peak, half like the lunch peak and a quarter like mid-day two-way.
+  - Standby is 150 W a car, all year. Separate fire service cars count for standby and maintenance only.
+- **Cost** is energy × the electricity price entered, plus maintenance per car per year, in the currency entered. Defaults: 0.15 per kWh and 5,000 per car.
+- All of these are typical values written from memory (unverified). Not modelled: car lighting and fans while moving, an ISO 25745 energy class, and down-peak traffic.
 
 ## What the checklist can and can't say
 
