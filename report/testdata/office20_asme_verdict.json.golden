@@ -80,6 +80,7 @@
   ],
   "basis": [
     "Capacity: up-peak formulas (CIBSE Guide D) and Monte Carlo simulation at the target demand.",
+    "Traffic: lunch peak and mid-day two-way traffic, simulated; a profile the design can't keep up with is advice, since it is sized for up-peak.",
     "Safety: one car out of service, Phase I fire recall and evacuation by elevator, simulated.",
     "Code: ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction) (clauses UNVERIFIED)."
   ]

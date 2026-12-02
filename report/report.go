@@ -94,11 +94,24 @@ type ZoneSimulation struct {
 	IntervalOK      bool              `json:"intervalOk"`
 	DeliveredOK     bool              `json:"deliveredOk"`
 	Pass            bool              `json:"pass"`
+	// Traffic is the zone under each two-way profile (ADR-0024). The
+	// design is sized for up-peak, so a profile it can't keep up with is
+	// advice, not a failure.
+	Traffic []Traffic `json:"traffic"`
+}
+
+// Traffic is one zone under one two-way traffic profile.
+type Traffic struct {
+	Profile     design.Profile    `json:"profile"`
+	Mix         string            `json:"mix"` // the trip mix in words
+	Check       study.Check       `json:"check"`
+	Runs        []metrics.Metrics `json:"-"` // for the workbook's Runs sheet
+	DeliveredOK bool              `json:"deliveredOk"`
 }
 
 // Notes are the model limits every report states.
 var Notes = []string{
-	"Up-peak traffic only (morning rush, everyone arriving at the lobby); collective control dispatch.",
+	"Sized for the morning up-peak (everyone arriving at the lobby); lunch and mid-day two-way traffic are simulated with assumed mixes (ADR-0024). Collective control dispatch.",
 	"Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.",
 	"Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.",
 	"Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.",
@@ -122,6 +135,11 @@ func Build(f scenario.File, vs []study.Validation, a compliance.Assessment) Repo
 		z.DeliveredOK = v.Requirement.DeliveredOK()
 		z.Pass = z.IntervalOK && z.DeliveredOK
 		sim.Pass = sim.Pass && z.Pass
+		z.Traffic = []Traffic{}
+		for _, tc := range v.Traffic {
+			z.Traffic = append(z.Traffic, Traffic{Profile: tc.Profile, Mix: tc.Profile.Mix(), Check: stripRuns(tc.Check),
+				Runs: tc.Check.Runs, DeliveredOK: tc.Check.DeliveredOK()})
+		}
 		sim.Zones = append(sim.Zones, z)
 	}
 	notes := Notes
@@ -235,6 +253,20 @@ func verdict(r Report, c design.Criteria) Verdict {
 	}
 
 	var answers, advice []Action
+	for _, z := range r.Simulation.Zones {
+		in := ""
+		if z.Name != "" {
+			in = " in the " + strings.ToLower(z.Name) + " zone"
+		}
+		for _, t := range z.Traffic {
+			if !t.DeliveredOK {
+				advice = append(advice, Action{Kind: "advice", Area: "Traffic (simulation)",
+					Problem: fmt.Sprintf("%s (%s): the simulation%s carries %.0f of the %.0f people arriving per 5 minutes; queues grow.",
+						t.Profile.Name, t.Profile.Mix(), in, t.Check.HC5.Mean, t.Check.ArrivalsPer5m),
+					Do: "The design is sized for the morning up-peak. If this traffic matters to the owner, add a car or use larger cars."})
+			}
+		}
+	}
 	for _, it := range r.Checklist.Items {
 		switch {
 		case it.Status == compliance.Fail && it.Advisory:
@@ -297,6 +329,7 @@ func verdict(r Report, c design.Criteria) Verdict {
 	}
 	v.Basis = []string{
 		capacity,
+		"Traffic: lunch peak and mid-day two-way traffic, simulated; a profile the design can't keep up with is advice, since it is sized for up-peak.",
 		"Safety: one car out of service, Phase I fire recall and evacuation by elevator, simulated.",
 		"Code: " + r.Checklist.CodeName + " (clauses UNVERIFIED).",
 	}

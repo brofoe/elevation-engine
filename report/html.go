@@ -22,6 +22,7 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"pct":        func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) },
 	"min":        func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) },
 	"s":          func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) },
+	"add":        func(a, b float64) float64 { return a + b },
 	"itemStatus": itemStatus,
 	"upper":      strings.ToUpper,
 	"verdictLabel": func(st string) string {
@@ -76,7 +77,15 @@ type htmlData struct {
 	Sim         ZoneSimulation
 	Zones       []htmlZone // zoned buildings
 	Evacuations []namedEvac
+	Traffic     []htmlTraffic // every zone under every two-way profile
 	TB          titleBlock
+}
+
+// htmlTraffic is one row of the two-way traffic table.
+type htmlTraffic struct {
+	Name string // profile, with the zone when zoned
+	Mix  string
+	Traffic
 }
 
 // htmlZone is one row of a zoned building's tables.
@@ -125,6 +134,15 @@ func HTML(w io.Writer, r Report, system string) error {
 	}
 	if len(r.Simulation.Zones) > 0 {
 		data.Sim = r.Simulation.Zones[0]
+	}
+	for _, z := range r.Simulation.Zones {
+		for _, t := range z.Traffic {
+			name := t.Profile.Name
+			if z.Name != "" {
+				name = z.Name + " zone, " + strings.ToLower(name[:1]) + name[1:]
+			}
+			data.Traffic = append(data.Traffic, htmlTraffic{Name: name, Mix: t.Profile.Mix(), Traffic: t})
+		}
 	}
 	if r.Design.Zoned() {
 		for i, z := range r.Design.Zones {

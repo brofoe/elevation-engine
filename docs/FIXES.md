@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-02: The printed report called an advisory a failure
+- Symptom: for a single group, the report's safety table showed "One car out of service" as **Fail**, and the CSV and workbook marked its rows `fail`, while the checklist, the verdict and the UI called it an advisory warning. A code official reading the PDF would see a failure the design doesn't have.
+- Cause: the single-group template branch and `report/csv.go` used pass/fail; only the zoned branch had been changed to pass/warn when redundancy became advisory (ADR-0010).
+- Fix: both show Warn / `warn` (`report/report.html.tmpl`, `report/csv.go`).
+- Guard: the report golden files (`office20_asme_metric.*`).
+
 ## 2026-12-01: A slide opened short of the stage on a phone
 - Symptom: at 390 px, the Inspector's slide filled about 80% of the stage height, with an empty band above the time axis, until Fit was pressed.
 - Cause: OpenSeadragon learns its container's size in its next frame. The first fit, made when the slide opened as the tab appeared, used the old size, and `preserveImageSizeOnResize` then kept that wrong zoom.

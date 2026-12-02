@@ -91,13 +91,22 @@
     <tr><td>Handling capacity</td><td>at least 12.0% per 5 min</td><td class="n">12.3%</td><td class="n">carries 139.3 of 144.0 per 5 min</td></tr>
     <tr><td>Average wait</td><td></td><td class="n">22.1 s</td><td class="n">28.6 s</td></tr>
     <tr><td>95th percentile wait</td><td></td><td class="n"></td><td class="n">63.2 s</td></tr>
+    <tr><td>Average travel (wait + ride)</td><td></td><td class="n">86.6 s</td><td class="n">107.0 s</td></tr>
     <tr><td>Result</td><td></td><td class="n"><span class="st pass">Pass</span></td><td class="n"><span class="st fail">Fail</span></td></tr>
   </table>
   <p class="note">Simulation: 3 runs × 10 min of morning up-peak; ± is a 95% confidence interval.</p>
 
+  <h2>Lunch and two-way traffic (simulated)</h2>
+  <table>
+    <tr><th>Traffic</th><th class="n">Arrivals per 5 min</th><th class="n">Carried per 5 min</th><th class="n">Average wait</th><th class="n">95th percentile wait</th><th class="n">Average travel</th><th class="n">Result</th></tr>
+    <tr><td>Lunch peak<br><span class="clause">45% in, 45% out, 10% between floors</span></td><td class="n">144.0</td><td class="n">145.0 ± 3.2</td><td class="n">44.3 s</td><td class="n">109.1 s</td><td class="n">113.9 s</td><td class="n"><span class="st pass">Keeps up</span></td></tr>
+    <tr><td>Mid-day two-way<br><span class="clause">40% in, 40% out, 20% between floors</span></td><td class="n">108.0</td><td class="n">110.7 ± 7.4</td><td class="n">29.8 s</td><td class="n">77.5 s</td><td class="n">85.1 s</td><td class="n"><span class="st pass">Keeps up</span></td></tr>
+  </table>
+  <p class="note">The design is sized for the morning up-peak, so traffic it can't keep up with is advice, not a failure. Travel is from arriving at the landing to leaving the car. Trip mixes and demands are assumptions (ADR-0024): the lunch peak at the up-peak target demand, mid-day two-way at 75% of it.</p>
+
   <h2>Safety scenarios (simulated)</h2>
   <table>
-    <tr><td>One car out of service</td><td>5 cars left: interval 33.7 s, carries 84.1% of the target demand</td><td class="n"><span class="st fail">Fail</span></td></tr>
+    <tr><td>One car out of service</td><td>5 cars left: interval 33.7 s, carries 84.1% of the target demand</td><td class="n"><span class="st warn">Warn</span></td></tr>
     <tr><td>Phase I fire recall</td><td>All cars at the lobby with doors open in 36.8 s on average (worst 43.2 s); 7.3 people left at landings use the stairs.</td><td class="n">Measured</td></tr>
     <tr><td>Evacuation: upper floors first (judged)</td><td>1200 people, 6 cars: top floor out in 1.5 min, half in 9.9, 90% in 15.8, everyone in 17.0 min</td><td class="n">Measured</td></tr><tr><td>Evacuation: collective control (comparison)</td><td>1200 people, 6 cars: top floor out in 17.4 min, half in 7.4, 90% in 14.7, everyone in 17.4 min</td><td class="n">Measured</td></tr><tr><td>Evacuation: upper floors first, 2 fire service cars in firefighter use</td><td>1200 people, 4 cars: top floor out in 1.5 min, half in 14.0, 90% in 23.0, everyone in 24.4 min</td><td class="n">Measured</td></tr>
   </table>
@@ -110,7 +119,7 @@
   </table>
 
   <h2>Model limits</h2>
-  <ul class="note"><li>Up-peak traffic only (morning rush, everyone arriving at the lobby); collective control dispatch.</li><li>Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.</li><li>Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.</li><li>Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.</li><li>Targets are design guidance (CIBSE Guide D), not code requirements.</li></ul>
+  <ul class="note"><li>Sized for the morning up-peak (everyone arriving at the lobby); lunch and mid-day two-way traffic are simulated with assumed mixes (ADR-0024). Collective control dispatch.</li><li>Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.</li><li>Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.</li><li>Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.</li><li>Targets are design guidance (CIBSE Guide D), not code requirements.</li></ul>
   <p class="note"><b>Screening aid only, not a compliance certification. Clause references and limits are UNVERIFIED until checked against the adopted code editions; the authority having jurisdiction and a qualified elevator consultant decide compliance.</b></p>
 </main>
 </body>

@@ -94,29 +94,37 @@ func TestWorkbook(t *testing.T) {
 	if !found {
 		t.Error("no floor height row on the Design sheet")
 	}
-	// The Runs sheet has every seed, and the mean of its intervals at the
-	// target demand is the report's simulated interval.
+	// The Runs sheet has every seed, and its means are the report's: the
+	// interval (column M) at the up-peak target demand, and the travel time
+	// (column K) at the lunch peak.
 	runs := cells(4)
-	sum, n := 0.0, 0
-	for row := headRow + 1; ; row++ {
-		zone, ok := runs["A"+strconv.Itoa(row)]
-		if !ok {
-			break
+	mean := func(label, col string) float64 {
+		sum, n := 0.0, 0
+		for row := headRow + 1; ; row++ {
+			zone, ok := runs["A"+strconv.Itoa(row)]
+			if !ok {
+				break
+			}
+			if zone != "Whole group" {
+				t.Fatalf("row %d zone %q", row, zone)
+			}
+			if runs["B"+strconv.Itoa(row)] == label {
+				x, _ := strconv.ParseFloat(runs[col+strconv.Itoa(row)], 64)
+				sum += x
+				n++
+			}
 		}
-		if zone != "Whole group" {
-			t.Fatalf("row %d zone %q", row, zone)
+		if n != testOptions.Seeds {
+			t.Fatalf("%d runs %s, want %d", n, label, testOptions.Seeds)
 		}
-		if runs["B"+strconv.Itoa(row)] == "at the target demand" {
-			x, _ := strconv.ParseFloat(runs["L"+strconv.Itoa(row)], 64)
-			sum += x
-			n++
-		}
+		return sum / float64(n)
 	}
-	if n != testOptions.Seeds {
-		t.Fatalf("%d runs at the target demand, want %d", n, testOptions.Seeds)
+	z := r.Simulation.Zones[0]
+	if m := mean("up-peak at the target demand", "M"); math.Abs(m-z.Requirement.Interval.Mean) > 1e-6 {
+		t.Errorf("runs' mean interval %.6f, report says %.6f", m, z.Requirement.Interval.Mean)
 	}
-	if mean := sum / float64(n); math.Abs(mean-r.Simulation.Zones[0].Requirement.Interval.Mean) > 1e-6 {
-		t.Errorf("runs' mean interval %.6f, report says %.6f", mean, r.Simulation.Zones[0].Requirement.Interval.Mean)
+	if m := mean("lunch peak", "K"); math.Abs(m-z.Traffic[0].Check.AvgTravel.Mean) > 1e-6 {
+		t.Errorf("runs' mean lunch travel %.6f, report says %.6f", m, z.Traffic[0].Check.AvgTravel.Mean)
 	}
 
 	// A readable dump of the sheets the architect reads (not Runs, which

@@ -85,7 +85,7 @@
       <div class="tb-cell"><span>Code family</span><b>ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017</b></div>
       <div class="tb-cell"><span>Units</span><b>Imperial (US)</b></div>
       <div class="tb-cell"><span>Prepared</span><b>not dated</b></div>
-      <div class="tb-cell"><span>Measures</span><b>19 compared, the better one ticked</b></div>
+      <div class="tb-cell"><span>Measures</span><b>26 compared, the better one ticked</b></div>
     </div>
     <p class="tb-note">Clause references and limits are unverified until checked against the adopted code editions. The authority having jurisdiction and a qualified elevator consultant decide compliance.</p>
   </header>
@@ -107,7 +107,7 @@
   </div>
 
   <h2>Bottom line</h2>
-  <ul class="bottom"><li>B has 2 more passenger cars compared with A.</li><li>Better on 13 of 19 measures: A on 2, B on 11; the rest are the same or within simulation noise.</li><li>Checklist: 2 items differ; A does better on 0, B on 2.</li></ul>
+  <ul class="bottom"><li>B has 2 more passenger cars compared with A.</li><li>Better on 19 of 26 measures: A on 2, B on 17; the rest are the same or within simulation noise.</li><li>Checklist: 2 items differ; A does better on 0, B on 2.</li></ul>
   
 
   <h2>Measures</h2>
@@ -123,11 +123,19 @@
     <tr><td>Interval</td><td class="n">26.0 s</td><td class="n better">19.5 s</td></tr>
     <tr><td>5-minute handling capacity</td><td class="n">12.3%</td><td class="n better">16.4%</td></tr>
     <tr><td>Average wait</td><td class="n">22.1 s</td><td class="n better">16.5 s</td></tr>
-    <tr><td>Average time to destination</td><td class="n">64.6 s</td><td class="n">64.6 s</td></tr>
+    <tr><td>Average ride (in the car)</td><td class="n">64.6 s</td><td class="n">64.6 s</td></tr>
     <tr class="group"><th colspan="3">Simulation</th></tr>
     <tr><td>Interval</td><td class="n">25.4 s</td><td class="n better">14.7 s</td></tr>
     <tr><td>Average wait</td><td class="n">28.6 s</td><td class="n better">9.8 s</td></tr>
+    <tr><td>Average travel (wait &#43; ride)</td><td class="n">107.0 s</td><td class="n better">73.2 s</td></tr>
     <tr><td>Share of demand carried</td><td class="n">96.8%</td><td class="n better">98.6%</td></tr>
+    <tr class="group"><th colspan="3">Traffic</th></tr>
+    <tr><td>Lunch peak: average wait</td><td class="n">44.3 s</td><td class="n better">20.6 s</td></tr>
+    <tr><td>Lunch peak: average travel</td><td class="n">113.9 s</td><td class="n better">76.5 s</td></tr>
+    <tr><td>Lunch peak: share of demand carried</td><td class="n">100.7%</td><td class="n better">104.5%</td></tr>
+    <tr><td>Mid-day two-way: average wait</td><td class="n">29.8 s</td><td class="n better">16.8 s</td></tr>
+    <tr><td>Mid-day two-way: average travel</td><td class="n">85.1 s</td><td class="n better">57.3 s</td></tr>
+    <tr><td>Mid-day two-way: share of demand carried</td><td class="n">102.5%</td><td class="n">103.9%</td></tr>
     <tr class="group"><th colspan="3">Safety</th></tr>
     <tr><td>Demand carried, one car out</td><td class="n">84.1%</td><td class="n better">98.5%</td></tr>
     <tr><td>Fire recall, all cars at the lobby<small>average</small></td><td class="n">36.8 s</td><td class="n">36.5 s</td></tr>

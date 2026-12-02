@@ -50,16 +50,28 @@
     <tr><td>Handling capacity</td><td>at least {{pct .Project.Criteria.MinHC5Percent}}% per 5 min</td><td class="n">{{pct .D.HC5Percent}}%</td><td class="n">carries {{s .Sim.Requirement.HC5.Mean}} of {{s .Sim.Requirement.ArrivalsPer5m}} per 5 min</td></tr>
     <tr><td>Average wait</td><td></td><td class="n">{{s .D.AWT}} s</td><td class="n">{{s .Sim.Requirement.AvgWait.Mean}} s</td></tr>
     <tr><td>95th percentile wait</td><td></td><td class="n"></td><td class="n">{{s .Sim.Requirement.P95Wait.Mean}} s</td></tr>
+    <tr><td>Average travel (wait + ride)</td><td></td><td class="n">{{s (add .D.AWT .D.ATT)}} s</td><td class="n">{{s .Sim.Requirement.AvgTravel.Mean}} s</td></tr>
     <tr><td>Result</td><td></td><td class="n"><span class="st {{if .D.Pass}}pass{{else}}fail{{end}}">{{if .D.Pass}}Pass{{else}}Fail{{end}}</span></td><td class="n"><span class="st {{if .Sim.Pass}}pass{{else}}fail{{end}}">{{if .Sim.Pass}}Pass{{else}}Fail{{end}}</span></td></tr>
   </table>
     {{- end}}
   <p class="note">Simulation: {{.Options.Seeds}} runs × {{.Options.Minutes}} min of morning up-peak; ± is a 95% confidence interval.</p>
+  {{- with .Traffic}}
+
+  <h2>Lunch and two-way traffic (simulated)</h2>
+  <table>
+    <tr><th>Traffic</th><th class="n">Arrivals per 5 min</th><th class="n">Carried per 5 min</th><th class="n">Average wait</th><th class="n">95th percentile wait</th><th class="n">Average travel</th><th class="n">Result</th></tr>
+    {{- range .}}
+    <tr><td>{{.Name}}<br><span class="clause">{{.Mix}}</span></td><td class="n">{{s .Check.ArrivalsPer5m}}</td><td class="n">{{s .Check.HC5.Mean}} ± {{s .Check.HC5.CI95}}</td><td class="n">{{s .Check.AvgWait.Mean}} s</td><td class="n">{{s .Check.P95Wait.Mean}} s</td><td class="n">{{s .Check.AvgTravel.Mean}} s</td><td class="n"><span class="st {{if .DeliveredOK}}pass{{else}}warn{{end}}">{{if .DeliveredOK}}Keeps up{{else}}Warn{{end}}</span></td></tr>
+    {{- end}}
+  </table>
+  <p class="note">The design is sized for the morning up-peak, so traffic it can't keep up with is advice, not a failure. Travel is from arriving at the landing to leaving the car. Trip mixes and demands are assumptions (ADR-0024): the lunch peak at the up-peak target demand, mid-day two-way at 75% of it.</p>
+  {{- end}}
 
   <h2>Safety scenarios (simulated)</h2>
   <table>
     {{if .Zones}}{{range .Zones}}{{with .OneCarOut}}
     <tr><td>One car out of service, {{.Zone}} zone</td><td>{{if .Requirement}}{{.CarsInService}} cars left: interval {{s .Requirement.Interval.Mean}} s, carries {{pct .DeliveredPercent}}% of the zone's target demand{{else}}{{range .Failures}}{{.}}{{end}}{{end}}</td><td class="n"><span class="st {{if .Pass}}pass{{else}}warn{{end}}">{{if .Pass}}Pass{{else}}Warn{{end}}</span></td></tr>{{end}}{{end}}
-    {{else}}{{with .Safety.OneCarOut}}<tr><td>One car out of service</td><td>{{if .Requirement}}{{.CarsInService}} cars left: interval {{s .Requirement.Interval.Mean}} s, carries {{pct .DeliveredPercent}}% of the target demand{{else}}{{range .Failures}}{{.}}{{end}}{{end}}</td><td class="n"><span class="st {{if .Pass}}pass{{else}}fail{{end}}">{{if .Pass}}Pass{{else}}Fail{{end}}</span></td></tr>{{end}}{{end}}
+    {{else}}{{with .Safety.OneCarOut}}<tr><td>One car out of service</td><td>{{if .Requirement}}{{.CarsInService}} cars left: interval {{s .Requirement.Interval.Mean}} s, carries {{pct .DeliveredPercent}}% of the target demand{{else}}{{range .Failures}}{{.}}{{end}}{{end}}</td><td class="n"><span class="st {{if .Pass}}pass{{else}}warn{{end}}">{{if .Pass}}Pass{{else}}Warn{{end}}</span></td></tr>{{end}}{{end}}
     {{with .Safety.FireRecall}}<tr><td>Phase I fire recall</td><td>All cars at the lobby with doors open in {{s .AllRecalled.Mean}} s on average (worst {{s .WorstRecalled}} s); {{s .LeftWaiting.Mean}} people left at landings use the stairs.</td><td class="n">{{if .Complete}}Measured{{else}}<span class="st fail">Fail</span>{{end}}</td></tr>{{end}}
     {{range .Evacuations}}<tr><td>Evacuation: {{.Name}}</td><td>{{with .Ev}}{{.People}} people, {{.Cars}} cars: top floor out in {{min .TopFloor}} min, half in {{min .Minutes50}}, 90% in {{min .Minutes90}}, everyone in {{min .Minutes100}} min{{end}}</td><td class="n">{{if .Ev.Complete}}Measured{{else}}<span class="st fail">Fail</span>{{end}}</td></tr>{{end}}
     {{- range .Zones}}

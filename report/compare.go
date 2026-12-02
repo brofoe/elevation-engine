@@ -43,7 +43,7 @@ type Side struct {
 
 // CompareRow is one measure for both designs.
 type CompareRow struct {
-	Group string `json:"group"` // Design, Capacity (formula), Simulation, Safety, Checklist
+	Group string `json:"group"` // Design, Capacity (formula), Simulation, Traffic, Safety, Checklist
 	Label string `json:"label"`
 	// Kind is how to show the values: count, s, min, pct, length (m),
 	// mass (kg) or speed (m/s); the UI converts length, mass and speed.
@@ -122,7 +122,7 @@ func Compare(a, b Report) Comparison {
 		minOf(b.Design, func(r design.Result) float64 { return r.HC5Percent }), higher, 0, worst)
 	row("Capacity (formula)", "Average wait", "s", maxOf(a.Design, func(r design.Result) float64 { return r.AWT }),
 		maxOf(b.Design, func(r design.Result) float64 { return r.AWT }), lower, 0, worst)
-	row("Capacity (formula)", "Average time to destination", "s", maxOf(a.Design, func(r design.Result) float64 { return r.ATT }),
+	row("Capacity (formula)", "Average ride (in the car)", "s", maxOf(a.Design, func(r design.Result) float64 { return r.ATT }),
 		maxOf(b.Design, func(r design.Result) float64 { return r.ATT }), lower, 0, worst)
 
 	// Simulation at the target demand, worst zone; differences within the
@@ -133,7 +133,36 @@ func Compare(a, b Report) Comparison {
 	row("Simulation", "Interval", "s", ia.Mean, ib.Mean, lower, ia.CI95+ib.CI95, worst)
 	wa, wb := worstSim(a, wait), worstSim(b, wait)
 	row("Simulation", "Average wait", "s", wa.Mean, wb.Mean, lower, wa.CI95+wb.CI95, worst)
+	travel := func(z ZoneSimulation) study.Stat { return z.Requirement.AvgTravel }
+	ta, tb := worstSim(a, travel), worstSim(b, travel)
+	row("Simulation", "Average travel (wait + ride)", "s", ta.Mean, tb.Mean, lower, ta.CI95+tb.CI95, worst)
 	row("Simulation", "Share of demand carried", "pct", delivered(a), delivered(b), higher, 1, worst)
+
+	// Two-way traffic (ADR-0024), worst zone, for the profiles both have.
+	for _, p := range design.Profiles() {
+		pick := func(f func(study.Check) study.Stat) func(ZoneSimulation) study.Stat {
+			return func(z ZoneSimulation) study.Stat {
+				for _, t := range z.Traffic {
+					if t.Profile.ID == p.ID {
+						return f(t.Check)
+					}
+				}
+				return study.Stat{}
+			}
+		}
+		if !hasTraffic(a, p.ID) || !hasTraffic(b, p.ID) {
+			continue
+		}
+		w := pick(func(c study.Check) study.Stat { return c.AvgWait })
+		wa, wb := worstSim(a, w), worstSim(b, w)
+		row("Traffic", p.Name+": average wait", "s", wa.Mean, wb.Mean, lower, wa.CI95+wb.CI95, worst)
+		tr := pick(func(c study.Check) study.Stat { return c.AvgTravel })
+		ta, tb := worstSim(a, tr), worstSim(b, tr)
+		row("Traffic", p.Name+": average travel", "s", ta.Mean, tb.Mean, lower, ta.CI95+tb.CI95, worst)
+		da, ca := trafficDelivered(a, p.ID)
+		db, cb := trafficDelivered(b, p.ID)
+		row("Traffic", p.Name+": share of demand carried", "pct", da, db, higher, math.Max(1, ca+cb), worst)
+	}
 
 	// Safety scenarios.
 	sa, sb := a.Safety, b.Safety
@@ -288,6 +317,37 @@ func delivered(r Report) float64 {
 		return 0
 	}
 	return v
+}
+
+// hasTraffic reports whether every zone of r was simulated under profile id.
+func hasTraffic(r Report, id string) bool {
+	for _, z := range r.Simulation.Zones {
+		found := false
+		for _, t := range z.Traffic {
+			found = found || t.Profile.ID == id
+		}
+		if !found {
+			return false
+		}
+	}
+	return len(r.Simulation.Zones) > 0
+}
+
+// trafficDelivered is the smallest share of a two-way profile's demand any
+// zone carried in simulation, and its 95% confidence interval (%).
+func trafficDelivered(r Report, id string) (share, ci float64) {
+	share = math.Inf(1)
+	for _, z := range r.Simulation.Zones {
+		for _, t := range z.Traffic {
+			if q := t.Check; t.Profile.ID == id && q.ArrivalsPer5m > 0 && 100*q.HC5.Mean/q.ArrivalsPer5m < share {
+				share, ci = 100*q.HC5.Mean/q.ArrivalsPer5m, 100*q.HC5.CI95/q.ArrivalsPer5m
+			}
+		}
+	}
+	if math.IsInf(share, 1) {
+		return 0, 0
+	}
+	return share, ci
 }
 
 // shown is how the UI shows an item's status: a failed advisory is a

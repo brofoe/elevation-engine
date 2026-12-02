@@ -187,16 +187,32 @@ func rows(r Report, system string) []row {
 		stat("Simulation", in+"Average wait", req.AvgWait, "s", "", "", note)
 		stat("Simulation", in+"95th percentile wait", req.P95Wait, "s", "", "", note)
 		stat("Simulation", in+"Average ride", req.AvgRide, "s", "", "", note)
+		stat("Simulation", in+"Average travel (wait + ride)", req.AvgTravel, "s", "", "", note)
 		stat("Simulation", in+"Round trip at design capacity", s.Capacity.RTT, "s", "", "", fmt.Sprintf("formula %.1f s", z.RTT))
+		for _, t := range s.Traffic {
+			ch, name := t.Check, in+t.Profile.Name+": "
+			tn := fmt.Sprintf("%s; %d runs x %d min", t.Profile.Mix(), r.Options.Seeds, r.Options.Minutes)
+			status := "pass"
+			if !t.DeliveredOK {
+				status = "warn"
+			}
+			stat("Traffic", name+"carried per 5 min", ch.HC5, "people", fmt.Sprintf(">= %.0f (98%% of %.0f)", 0.98*ch.ArrivalsPer5m, ch.ArrivalsPer5m), status, tn)
+			stat("Traffic", name+"average wait", ch.AvgWait, "s", "", "", tn)
+			stat("Traffic", name+"95th percentile wait", ch.P95Wait, "s", "", "", tn)
+			stat("Traffic", name+"average travel (wait + ride)", ch.AvgTravel, "s", "", "", tn)
+		}
 	}
 
 	sf := r.Safety
+	// Redundancy is advisory (ADR-0010): a miss is a warning, as in the
+	// checklist.
+	pw := func(ok bool) string { return map[bool]string{true: "pass", false: "warn"}[ok] }
 	oneCarOut := func(prefix string, one study.OneCarOut) {
 		if one.Requirement != nil {
-			stat("Safety", prefix+"interval", one.Requirement.Interval, "s", fmt.Sprintf("<= %g", crit.MaxInterval), pf(one.Requirement.IntervalOK(crit)), fmt.Sprintf("%d cars in service", one.CarsInService))
-			q("Safety", prefix+"share of demand carried", one.DeliveredPercent, "%", 0, ">= 98", pf(one.Requirement.DeliveredOK()), "Design guidance", "")
+			stat("Safety", prefix+"interval", one.Requirement.Interval, "s", fmt.Sprintf("<= %g", crit.MaxInterval), pw(one.Requirement.IntervalOK(crit)), fmt.Sprintf("%d cars in service", one.CarsInService))
+			q("Safety", prefix+"share of demand carried", one.DeliveredPercent, "%", 0, ">= 98", pw(one.Requirement.DeliveredOK()), "Design guidance", "")
 		} else {
-			text("Safety", strings.TrimSuffix(prefix, ": "), "", "", "", "fail", "", strings.Join(one.Failures, "; "))
+			text("Safety", strings.TrimSuffix(prefix, ": "), "", "", "", "warn", "", strings.Join(one.Failures, "; "))
 		}
 	}
 	if len(sf.Zones) == 0 {

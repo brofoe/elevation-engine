@@ -150,11 +150,69 @@ D9	0.5361783655072057
 E9	s
 I9	3 runs x 10 min at the target demand
 A10	Simulation
-B10	Round trip at design capacity
-C10	169.94822775263953
-D10	11.798576169160182
+B10	Average travel (wait + ride)
+C10	106.96938888981151
+D10	3.061064252778195
 E10	s
-I10	formula 155.9 s
+I10	3 runs x 10 min at the target demand
+A11	Simulation
+B11	Round trip at design capacity
+C11	169.94822775263953
+D11	11.798576169160182
+E11	s
+I11	formula 155.9 s
+A12	Traffic
+B12	Lunch peak: carried per 5 min
+C12	145
+D12	3.150259248591032
+E12	people
+F12	&gt;= 141 (98% of 144)
+G12	pass
+I12	45% in, 45% out, 10% between floors; 3 runs x 10 min
+A13	Traffic
+B13	Lunch peak: average wait
+C13	44.275819867759175
+D13	13.989756718930671
+E13	s
+I13	45% in, 45% out, 10% between floors; 3 runs x 10 min
+A14	Traffic
+B14	Lunch peak: 95th percentile wait
+C14	109.13333333333334
+D14	23.821414940716213
+E14	s
+I14	45% in, 45% out, 10% between floors; 3 runs x 10 min
+A15	Traffic
+B15	Lunch peak: average travel (wait + ride)
+C15	113.87317250904528
+D15	19.322829659054907
+E15	s
+I15	45% in, 45% out, 10% between floors; 3 runs x 10 min
+A16	Traffic
+B16	Mid-day two-way: carried per 5 min
+C16	110.66666666666667
+D16	7.362692744128635
+E16	people
+F16	&gt;= 106 (98% of 108)
+G16	pass
+I16	40% in, 40% out, 20% between floors; 3 runs x 10 min
+A17	Traffic
+B17	Mid-day two-way: average wait
+C17	29.763165204968455
+D17	5.072643807059266
+E17	s
+I17	40% in, 40% out, 20% between floors; 3 runs x 10 min
+A18	Traffic
+B18	Mid-day two-way: 95th percentile wait
+C18	77.53333333333335
+D18	11.841565286922354
+E18	s
+I18	40% in, 40% out, 20% between floors; 3 runs x 10 min
+A19	Traffic
+B19	Mid-day two-way: average travel (wait + ride)
+C19	85.1025417675305
+D19	8.756647553435943
+E19	s
+I19	40% in, 40% out, 20% between floors; 3 runs x 10 min
 == Safety
 A1	20-floor office: safety
 A2	Screening aid, not a compliance certification. Clause references and limits are unverified until checked against the adopted code editions.
@@ -173,14 +231,14 @@ C5	33.725927871148464
 D5	1.9730762195592206
 E5	s
 F5	&lt;= 30
-G5	fail
+G5	warn
 I5	5 cars in service
 A6	Safety
 B6	One car out: share of demand carried
 C6	84.14351851851853
 E6	%
 F6	&gt;= 98
-G6	fail
+G6	warn
 H6	Design guidance
 A7	Safety
 B7	Fire recall: all cars at the lobby
@@ -452,7 +510,7 @@ B15	11. Redundancy
 G15	advice
 I15	Simulated interval with one car out of service is 33.7 s; needs at most 30 s. Add a car or increase speed if waits with one car out are not acceptable to the owner.
 A16	Notes
-B16	Up-peak traffic only (morning rush, everyone arriving at the lobby); collective control dispatch.
+B16	Sized for the morning up-peak (everyone arriving at the lobby); lunch and mid-day two-way traffic are simulated with assumed mixes (ADR-0024). Collective control dispatch.
 A17	Notes
 B17	Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.
 A18	Notes

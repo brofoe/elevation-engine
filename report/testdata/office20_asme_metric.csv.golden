@@ -23,9 +23,18 @@ Simulation,Carried per 5 min,139.3,people,>= 141 (98% of 144),fail,,95% CI ± 2.
 Simulation,Average wait,28.6,s,,,,95% CI ± 3.5 s. 3 runs x 10 min at the target demand
 Simulation,95th percentile wait,63.2,s,,,,95% CI ± 7.7 s. 3 runs x 10 min at the target demand
 Simulation,Average ride,78.4,s,,,,95% CI ± 0.5 s. 3 runs x 10 min at the target demand
+Simulation,Average travel (wait + ride),107.0,s,,,,95% CI ± 3.1 s. 3 runs x 10 min at the target demand
 Simulation,Round trip at design capacity,169.9,s,,,,95% CI ± 11.8 s. formula 155.9 s
-Safety,One car out: interval,33.7,s,<= 30,fail,,95% CI ± 2.0 s. 5 cars in service
-Safety,One car out: share of demand carried,84,%,>= 98,fail,Design guidance,
+Traffic,Lunch peak: carried per 5 min,145.0,people,>= 141 (98% of 144),pass,,"95% CI ± 3.2 people. 45% in, 45% out, 10% between floors; 3 runs x 10 min"
+Traffic,Lunch peak: average wait,44.3,s,,,,"95% CI ± 14.0 s. 45% in, 45% out, 10% between floors; 3 runs x 10 min"
+Traffic,Lunch peak: 95th percentile wait,109.1,s,,,,"95% CI ± 23.8 s. 45% in, 45% out, 10% between floors; 3 runs x 10 min"
+Traffic,Lunch peak: average travel (wait + ride),113.9,s,,,,"95% CI ± 19.3 s. 45% in, 45% out, 10% between floors; 3 runs x 10 min"
+Traffic,Mid-day two-way: carried per 5 min,110.7,people,>= 106 (98% of 108),pass,,"95% CI ± 7.4 people. 40% in, 40% out, 20% between floors; 3 runs x 10 min"
+Traffic,Mid-day two-way: average wait,29.8,s,,,,"95% CI ± 5.1 s. 40% in, 40% out, 20% between floors; 3 runs x 10 min"
+Traffic,Mid-day two-way: 95th percentile wait,77.5,s,,,,"95% CI ± 11.8 s. 40% in, 40% out, 20% between floors; 3 runs x 10 min"
+Traffic,Mid-day two-way: average travel (wait + ride),85.1,s,,,,"95% CI ± 8.8 s. 40% in, 40% out, 20% between floors; 3 runs x 10 min"
+Safety,One car out: interval,33.7,s,<= 30,warn,,95% CI ± 2.0 s. 5 cars in service
+Safety,One car out: share of demand carried,84,%,>= 98,warn,Design guidance,
 Safety,Fire recall: all cars at the lobby,36.8,s,,measured,,95% CI ± 7.2 s. worst 43.2 s; alarm after 3 min of up-peak
 Safety,Fire recall: people left at landings,7.3,people,,,,95% CI ± 6.6 people. they must use the stairs
 Safety,"Evacuation, upper floors first (judged): top floor out",1.5,min,,,,"1200 people, 6 cars, everyone ready at once"
@@ -76,7 +85,7 @@ Actions,8. Hoistway and lobbies,,,,answer,,"In a high-rise, elevator hoistway op
 Actions,9. Hoistway and lobbies,,,,answer,,"Where four or more elevator cars serve the same floors, they are in at least two separate hoistway enclosures, with no more than four cars in any one. Declare: Most cars in one hoistway."
 Actions,10. Redundancy,,,,advice,,"Share of the target demand carried with one car out of service is 84.1 %; needs at least 98 %. Add a car, or agree with the owner that service degrades during maintenance and schedule it outside peak hours."
 Actions,11. Redundancy,,,,advice,,Simulated interval with one car out of service is 33.7 s; needs at most 30 s. Add a car or increase speed if waits with one car out are not acceptable to the owner.
-Notes,"Up-peak traffic only (morning rush, everyone arriving at the lobby); collective control dispatch.",,,,,,
+Notes,Sized for the morning up-peak (everyone arriving at the lobby); lunch and mid-day two-way traffic are simulated with assumed mixes (ADR-0024). Collective control dispatch.,,,,,,
 Notes,"Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.",,,,,,
 Notes,"Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.",,,,,,
 Notes,Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.,,,,,,
