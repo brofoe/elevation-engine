@@ -103,6 +103,18 @@ func TestAPI(t *testing.T) {
 		t.Errorf("report csv: %d %q %.200s", resp.StatusCode, resp.Header.Get("Content-Disposition"), csvBody)
 	}
 
+	// The report downloads as an Excel workbook (a zip package).
+	resp, err = http.Post(ts.URL+"/api/report?format=xlsx&units=metric", "application/json", bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	xl := new(bytes.Buffer)
+	_, _ = xl.ReadFrom(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.Contains(resp.Header.Get("Content-Disposition"), ".xlsx") || !strings.HasPrefix(xl.String(), "PK") {
+		t.Errorf("report xlsx: %d %q %d bytes", resp.StatusCode, resp.Header.Get("Content-Disposition"), xl.Len())
+	}
+
 	// Declarations re-evaluate the checklist (safety results come from the cache).
 	var cat Catalog
 	resp, err = http.Get(ts.URL + "/api/catalog")

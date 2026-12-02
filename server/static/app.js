@@ -1245,7 +1245,7 @@ function renderVerdict(v) {
   return `<div class="overall ${esc(v.status)}">
     <div class="head"><span class="pill ${STATUS[st][0]}" title="${label}">${icon(STATUS[st][1])}</span><b>${esc(v.headline)}</b></div>
     ${list ? `<ol>${list}</ol>` : ""}
-    <div class="dl">Architect report ${hb("report")}<button type="button" class="btn small" data-report="html">PDF</button><button type="button" class="btn small" data-report="csv">CSV</button><button type="button" class="btn small" data-report="json">JSON</button></div>
+    <div class="dl">Architect report ${hb("report")}<button type="button" class="btn small" data-report="html">PDF</button><button type="button" class="btn small" data-report="xlsx">Excel</button><button type="button" class="btn small" data-report="csv">CSV</button><button type="button" class="btn small" data-report="json">JSON</button></div>
   </div>`;
 }
 
@@ -1278,7 +1278,7 @@ async function fetchDoc(url, body, format, name, what) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast(format === "csv" ? `${what} downloaded (CSV, ${U.getSystem()} units).` : `${what} downloaded (JSON, SI units).`);
+    toast(format === "json" ? `${what} downloaded (JSON, SI units).` : `${what} downloaded (${format === "xlsx" ? "Excel workbook" : "CSV"}, ${U.getSystem()} units).`);
   } catch (e) {
     tab?.close();
     toast(e.message);

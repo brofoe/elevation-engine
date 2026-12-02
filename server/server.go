@@ -7,6 +7,7 @@
 package server
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"elevatorsim/compliance"
 	"elevatorsim/design"
@@ -346,6 +348,7 @@ func (s *server) compare(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	c := report.Compare(reps[0], reps[1])
+	c.Prepared = time.Now().Format("2006-01-02")
 	units := r.URL.Query().Get("units")
 	switch r.URL.Query().Get("format") {
 	case "csv":
@@ -374,8 +377,18 @@ func (s *server) report(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
+	rep.Prepared = time.Now().Format("2006-01-02")
 	name := slug(rep.Title) + "-report"
 	switch r.URL.Query().Get("format") {
+	case "xlsx":
+		var buf bytes.Buffer
+		if err := report.XLSX(&buf, rep, r.URL.Query().Get("units")); err != nil {
+			httpError(w, http.StatusInternalServerError, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.xlsx"`)
+		_, _ = w.Write(buf.Bytes())
 	case "csv":
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.csv"`)
@@ -390,7 +403,7 @@ func (s *server) report(w http.ResponseWriter, r *http.Request) {
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(rep)
 	default:
-		writeError(w, errors.New("format must be json, csv or html"))
+		writeError(w, errors.New("format must be json, csv, xlsx or html"))
 	}
 }
 

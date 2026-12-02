@@ -64,7 +64,7 @@
     </button>
     <button type="button" class="btn" id="saveBtn" title="Save the project, including the run, as a file you can load later"><svg class="i"><use href="#i-save"/></svg><span class="label">Save</span></button>
     <button type="button" class="btn" id="loadBtn" title="Load a saved project; its run replays exactly"><svg class="i"><use href="#i-open"/></svg><span class="label">Load</span></button>
-    <button type="button" class="btn" id="exportBtn" title="Download the architect report (PDF, CSV or JSON) or the raw results" aria-haspopup="menu"><svg class="i"><use href="#i-export"/></svg><span class="label">Export</span></button>
+    <button type="button" class="btn" id="exportBtn" title="Download the architect report (PDF, Excel, CSV or JSON) or the raw results" aria-haspopup="menu"><svg class="i"><use href="#i-export"/></svg><span class="label">Export</span></button>
     <input type="file" id="loadFile" accept=".json,application/json" hidden>
   </div>
 </header>
@@ -416,6 +416,7 @@
       <p class="sub" id="reportSub">The report for the active workspace, as it prints. Updates when the design changes.</p>
       <div class="panel-actions">
         <button type="button" class="btn small primary" id="reportPrint" title="Print the report, or save it as a PDF"><svg class="i"><use href="#i-export"/></svg>Print / PDF</button>
+        <button type="button" class="btn small" data-report="xlsx" title="Workbook of the underlying numbers, with every simulated run"><svg class="i"><use href="#i-export"/></svg>Excel</button>
         <button type="button" class="btn small" data-report="csv"><svg class="i"><use href="#i-export"/></svg>CSV</button>
         <button type="button" class="btn small" data-report="json"><svg class="i"><use href="#i-export"/></svg>JSON</button>
       </div>
@@ -463,6 +464,7 @@
 <div class="popover" id="carMenu" role="menu" hidden></div>
 <div class="popover" id="reportMenu" role="menu" hidden>
   <h4>Download</h4>
+  <button type="button" role="menuitem" data-report="xlsx"><svg class="i"><use href="#i-export"/></svg><span><b>Workbook of the numbers (Excel)</b><small>The numbers behind the report, a sheet per part, and every simulated run. Units as shown.</small></span></button>
   <button type="button" role="menuitem" data-report="csv"><svg class="i"><use href="#i-export"/></svg><span><b>Architect report (CSV)</b><small>Verdict, actions, design, simulation, safety and checklist in one table, in the units shown. Opens in a spreadsheet.</small></span></button>
   <button type="button" role="menuitem" data-report="html"><svg class="i"><use href="#i-export"/></svg><span><b>Printable report (PDF)</b><small>Opens the report in a new tab; use Print, then Save as PDF. Units as shown.</small></span></button>
   <button type="button" role="menuitem" data-report="json"><svg class="i"><use href="#i-export"/></svg><span><b>Architect report (JSON)</b><small>The same report as structured data, SI units.</small></span></button>
