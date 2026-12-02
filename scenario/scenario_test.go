@@ -52,6 +52,60 @@ func TestReplayIsExact(t *testing.T) {
 	}
 }
 
+// TestPowerLossAndPhaseIIReplay: a live power loss records the project's
+// standby cars, and a run with a power loss, a recall and firefighters
+// taking a car replays exactly.
+func TestPowerLossAndPhaseIIReplay(t *testing.T) {
+	f := Defaults()
+	f.Compliance.Declared = map[string]float64{"standbyCars": 3}
+	live, err := NewPlayer(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for live.Tick() < 3000 {
+		live.Step()
+	}
+	if err := live.Do(Recall, 0); err != nil {
+		t.Fatal(err)
+	}
+	for !live.Groups[0].Cars[1].Recalled {
+		if live.Tick() > 9000 {
+			t.Fatal("car 2 never recalled")
+		}
+		live.Step()
+	}
+	if err := live.Do(Firefighter, 1); err != nil {
+		t.Fatal(err)
+	}
+	for range 300 {
+		live.Step()
+	}
+	if err := live.Do(PowerLoss, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := live.Do(PowerLoss, 0); err == nil {
+		t.Error("a second power loss was accepted")
+	}
+	for range 3000 {
+		live.Step()
+	}
+	acts := live.Actions()
+	if len(acts) != 3 || acts[2].Kind != PowerLoss || acts[2].Cars != 3 {
+		t.Fatalf("recorded %+v; want the power loss with 3 standby cars last", acts)
+	}
+	f.Run.Actions = acts
+	replay, err := NewPlayer(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for replay.Tick() < live.Tick() {
+		replay.Step()
+	}
+	if !reflect.DeepEqual(live.Groups[0].Events, replay.Groups[0].Events) {
+		t.Error("replayed event log differs from the live run")
+	}
+}
+
 func TestEvacuationRunFinishes(t *testing.T) {
 	f := Defaults()
 	f.Building = Building{Floors: 8, FloorHeight: 3.5, Population: 120}

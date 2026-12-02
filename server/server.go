@@ -48,7 +48,7 @@ func DefaultOptions() Options {
 
 // New returns the HTTP handler for the UI.
 func New(o Options) http.Handler {
-	s := &server{opts: o, store: o.Store, cache: map[string]simulated{}, firefighters: map[string]study.Evacuation{}}
+	s := &server{opts: o, store: o.Store, cache: map[string]simulated{}, firefighters: map[string]study.Evacuation{}, powerLoss: map[string]study.PowerLoss{}}
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(staticFiles, "static")
 	mux.Handle("GET /", http.FileServerFS(static))
@@ -75,6 +75,30 @@ type server struct {
 	// firefighters caches the evacuation with fire service cars in
 	// firefighter use, by design and number of cars taken.
 	firefighters map[string]study.Evacuation
+	// powerLoss caches the power loss scenario by design, targets and cars
+	// on standby power (ADR-0026).
+	powerLoss map[string]study.PowerLoss
+}
+
+// cached returns m's value for key, computing and storing it when missing.
+// The computation runs outside the lock; two requests may both compute it.
+func cached[T any](s *server, m map[string]T, key []any, compute func() T) T {
+	kb, _ := json.Marshal(key)
+	k := string(kb)
+	s.mu.Lock()
+	v, ok := m[k]
+	s.mu.Unlock()
+	if ok {
+		return v
+	}
+	v = compute()
+	s.mu.Lock()
+	if len(m) >= maxCached {
+		clear(m)
+	}
+	m[k] = v
+	s.mu.Unlock()
+	return v
 }
 
 // simulated is everything simulated for one design.
@@ -116,31 +140,25 @@ func (s *server) simulate(plan design.Plan, c design.Criteria) (simulated, error
 }
 
 // safetyFor returns the project's safety scenarios: the cached design
-// scenarios plus the evacuation with the project's fire service cars in
-// firefighter use (cached by design and number of cars taken).
-func (s *server) safetyFor(f scenario.File, plan design.Plan, sims simulated) study.Safety {
-	sf := sims.safety
-	k := compliance.FirefighterCars(f.Compliance, compliance.LargestGroup(plan))
-	if k == 0 {
-		compliance.AddFirefighterEvacuation(&sf, f.Compliance, plan)
-		return sf
+// scenarios plus those that depend on the project: the evacuation with its
+// fire service cars in firefighter use, the power loss on its standby
+// power (both cached), and Phase II in a separate fire service car.
+func (s *server) safetyFor(f scenario.File, plan design.Plan, sims simulated) (study.Safety, error) {
+	sf, p := sims.safety, f.Compliance
+	if k := compliance.FirefighterCars(p, compliance.LargestGroup(plan)); k == 0 {
+		compliance.AddFirefighterEvacuation(&sf, p, plan)
+	} else {
+		sf.FirefighterCars = k
+		sf.EvacuationFirefighters = cached(s, s.firefighters, []any{plan.Results(), k}, func() study.Evacuation {
+			return study.EvacuatePlanReserving(plan.Results(), k)
+		})
 	}
-	kb, _ := json.Marshal([]any{plan.Results(), k})
-	key := string(kb)
-	s.mu.Lock()
-	ev, ok := s.firefighters[key]
-	s.mu.Unlock()
-	if !ok {
-		ev = study.EvacuatePlanReserving(plan.Results(), k)
-		s.mu.Lock()
-		if len(s.firefighters) >= maxCached {
-			clear(s.firefighters)
-		}
-		s.firefighters[key] = ev
-		s.mu.Unlock()
-	}
-	sf.FirefighterCars, sf.EvacuationFirefighters = k, ev
-	return sf
+	n, assumed := compliance.StandbyCars(p, plan)
+	sf.PowerLoss = cached(s, s.powerLoss, []any{plan.Results(), f.Criteria, n}, func() study.PowerLoss {
+		return study.PlanPowerLoss(plan.Results(), f.Criteria, s.opts.Assess, n)
+	})
+	sf.PowerLoss.Assumed = assumed
+	return sf, compliance.AddSeparateFireCar(&sf, p, plan)
 }
 
 // Catalog is what /api/catalog returns: the code families and, for each,
@@ -428,7 +446,11 @@ func (s *server) buildReport(f scenario.File) (report.Report, compliance.Assessm
 	if err != nil {
 		return report.Report{}, compliance.Assessment{}, err
 	}
-	a, err := compliance.Assess(f.Compliance, plan, f.Criteria, s.safetyFor(f, plan, sims))
+	sf, err := s.safetyFor(f, plan, sims)
+	if err != nil {
+		return report.Report{}, compliance.Assessment{}, err
+	}
+	a, err := compliance.Assess(f.Compliance, plan, f.Criteria, sf)
 	if err != nil {
 		return report.Report{}, compliance.Assessment{}, err
 	}

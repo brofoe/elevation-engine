@@ -51,17 +51,22 @@ type zoneInfo struct {
 // frame is the state of the run, sent about 30 times a second while it
 // plays and after every change while paused.
 type frame struct {
-	Type     string             `json:"type"` // "frame"
-	Tick     int                `json:"tick"`
-	Seconds  float64            `json:"seconds"`
-	Playing  bool               `json:"playing"`
-	Speed    float64            `json:"speed"`
-	Finished bool               `json:"finished"`
-	Recall   int                `json:"recall"` // recall floor while Phase I is active, else 0
-	Cars     []carFrame         `json:"cars"`
-	Waiting  [][2]int           `json:"waiting"`           // per floor from 1: [up, down]
-	Live     *scenario.Live     `json:"live,omitempty"`    // refreshed about 5 times a second
-	Actions  *[]scenario.Action `json:"actions,omitempty"` // sent when they change
+	Type     string  `json:"type"` // "frame"
+	Tick     int     `json:"tick"`
+	Seconds  float64 `json:"seconds"`
+	Playing  bool    `json:"playing"`
+	Speed    float64 `json:"speed"`
+	Finished bool    `json:"finished"`
+	Recall   int     `json:"recall"` // recall floor while Phase I is active, else 0
+	// Power is "" with normal power, "out" after a power failure until
+	// standby power starts, then "standby" (ADR-0026). StandbyCars is how
+	// many cars of each group a power loss would put on standby power.
+	Power       string             `json:"power,omitempty"`
+	StandbyCars int                `json:"standbyCars"`
+	Cars        []carFrame         `json:"cars"`
+	Waiting     [][2]int           `json:"waiting"`           // per floor from 1: [up, down]
+	Live        *scenario.Live     `json:"live,omitempty"`    // refreshed about 5 times a second
+	Actions     *[]scenario.Action `json:"actions,omitempty"` // sent when they change
 }
 
 type carFrame struct {
@@ -78,6 +83,8 @@ type carFrame struct {
 	Stuck        bool    `json:"stuck"`
 	Armed        bool    `json:"armed"` // stuck fault waiting for the car to move
 	Recalled     bool    `json:"recalled"`
+	NoPower      bool    `json:"noPower"` // stuck because of a power failure, waiting for standby power
+	PhaseII      int     `json:"phaseII"` // firefighters' floor under Phase II, else 0
 }
 
 // capture answers a client's "capture": the project exactly as this
@@ -263,6 +270,12 @@ func (ses *session) frame(withMetrics bool) frame {
 	f := frame{
 		Type: "frame", Tick: tick, Seconds: float64(tick) * sim.TickSeconds,
 		Playing: ses.playing, Speed: ses.speed, Finished: p.Finished(), Recall: p.RecallFloor(),
+		StandbyCars: p.StandbyCars(),
+	}
+	if out, standby := p.PowerOut(); standby {
+		f.Power = "standby"
+	} else if out {
+		f.Power = "out"
 	}
 	floors := 0
 	for i := range p.Cars() {
@@ -272,6 +285,7 @@ func (ses *session) frame(withMetrics bool) frame {
 			ID: i, Zone: zone, Position: c.Position, Floor: c.Floor, Target: c.Target, State: c.State.String(),
 			Direction: int(c.Direction), Doors: c.DoorFraction(s.Config), Load: len(c.Riders),
 			OutOfService: c.OutOfService, Stuck: c.State == sim.Halted, Armed: c.StickArmed, Recalled: c.Recalled,
+			NoPower: c.WaitingForPower(), PhaseII: c.PhaseII,
 		})
 	}
 	f.Waiting = make([][2]int, floors)

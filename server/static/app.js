@@ -746,7 +746,7 @@ function declRow(d) {
   if (!d.yesNo) {
     const val = v === undefined ? "" : v;
     return `<div class="decl-row" id="decl-${esc(d.name)}"><span class="decl-label">${esc(d.short)} ${help}</span>
-      <div class="input num"><input type="number" min="1" max="600" step="1" inputmode="decimal" data-decl-num="${esc(d.name)}" value="${val}" placeholder="not set" aria-label="${esc(d.short)}"><span class="unit">${esc(d.unit)}</span></div></div>`;
+      <div class="input num"><input type="number" min="1" max="${d.whole ? 50 : 600}" step="1" inputmode="${d.whole ? "numeric" : "decimal"}" data-decl-num="${esc(d.name)}"${d.whole ? " data-whole" : ""} value="${val}" placeholder="not set" aria-label="${esc(d.short)}"><span class="unit">${esc(d.unit)}</span></div></div>`;
   }
   const opt = (val, text, label) => `<button type="button" data-v="${val}" aria-pressed="${String(v === undefined ? val === "" : String(v) === val)}" aria-label="${label}">${text}</button>`;
   return `<div class="decl-row" id="decl-${esc(d.name)}"><span class="decl-label">${esc(d.short)} ${help}</span>
@@ -856,7 +856,7 @@ function wireCompliance() {
       delete comp().declared[name];
     } else {
       const v = parseFloat(el.value);
-      if (!isFinite(v) || v < +el.min || v > +el.max) { box.classList.add("invalid"); return; }
+      if (!isFinite(v) || v < +el.min || v > +el.max || (el.dataset.whole !== undefined && !Number.isInteger(v))) { box.classList.add("invalid"); return; }
       box.classList.remove("invalid");
       comp().declared[name] = v;
     }
@@ -1054,11 +1054,13 @@ function onFrame(fr) {
     if (!chip) continue;
     const cls = `car-chip${c.stuck ? " stuck" : c.armed ? " armed" : c.recalled ? " recalled" : c.outOfService ? " oos" : ""}`;
     if (chip.className !== cls) chip.className = cls;
-    const status = c.stuck ? "Stuck" : c.recalled ? "Recalled" : c.outOfService ? "Out of service"
+    const status = c.noPower ? "No power" : c.stuck ? "Stuck" : c.recalled ? "Recalled"
+      : c.phaseII ? (c.direction ? `Firefighters ▲ ${c.phaseII}` : `Firefighters · ${c.floor}`)
+      : c.outOfService ? "Out of service"
       : c.direction > 0 ? `▲ ${c.target || ""}` : c.direction < 0 ? `▼ ${c.target || ""}` : `Floor ${c.floor}`;
     const compact = fr.cars.length > 10;
     // Compact chips keep the state short; the dot's colour shows recall.
-    const status2 = c.stuck ? "stuck" : c.outOfService && !c.recalled ? "off"
+    const status2 = c.noPower ? "no power" : c.stuck ? "stuck" : c.outOfService && !c.recalled ? "off"
       : c.direction > 0 ? `▲ ${c.target || ""}` : c.direction < 0 ? `▼ ${c.target || ""}` : `${c.floor === 1 ? "L" : c.floor}`;
     const text = compact ? `${status2} · ${c.load}` : `${status} · ${c.load}/${capacity}${c.armed && !c.stuck ? " · fault armed" : ""}`;
     const meta = chip.querySelector(".meta");
@@ -1079,13 +1081,42 @@ function onFrame(fr) {
   rb.hidden = !fr.recall;
   $("recallBtn").disabled = !!fr.recall;
   if (fr.recall) {
-    const done = fr.cars.filter((c) => c.recalled).length;
+    const recalled = fr.cars.filter((c) => c.recalled).length;
+    const ff = fr.cars.filter((c) => c.phaseII);
     const stuck = fr.cars.filter((c) => c.stuck).length;
-    let text = done === fr.cars.length
-      ? "Fire recall complete: every car is at the lobby with its doors open, ready for firefighters (Phase II)."
-      : `Fire recall: ${done} of ${fr.cars.length} cars at the lobby with doors open. Nobody else can board.`;
+    const taken = ff.length ? ` Firefighters have ${ff.map((c) => carLabel(c.id)).join(" and ")} (Phase II).` : "";
+    let text = recalled + ff.length === fr.cars.length
+      ? (ff.length
+        ? `Fire recall complete.${taken}${recalled ? ` The other cars wait at the lobby with their doors open.` : ""}`
+        : "Fire recall complete: every car is at the lobby with its doors open, ready for firefighters (Phase II).")
+      : `Fire recall: ${recalled} of ${fr.cars.length} cars at the lobby with doors open. Nobody else can board.${taken}`;
     if (stuck) text += ` ${stuck} car${stuck === 1 ? " is" : "s are"} stuck and cannot return.`;
+    if (!ff.length && recalled > 0) text += " Click a recalled car for firefighter service.";
     setText($("recallText"), text);
+  }
+
+  // Power loss banner (ADR-0026).
+  const pb = $("powerBanner");
+  pb.hidden = !fr.power;
+  $("powerBtn").disabled = !!fr.power;
+  if (fr.power) {
+    const trapped = fr.cars.filter((c) => !c.recalled && !c.phaseII).reduce((n, c) => n + c.load, 0);
+    const down = fr.cars.filter((c) => c.recalled || c.phaseII).length;
+    const per = `${fr.standbyCars} car${fr.standbyCars === 1 ? "" : "s"} of each group at a time`;
+    let text;
+    if (fr.power === "out") {
+      text = fr.standbyCars
+        ? `Power failure: every car stopped where it is, ${trapped} people trapped. Standby power starts within 60 s.`
+        : `Power failure with no standby power: every car stays where it stopped, ${trapped} people trapped.`;
+    } else if (down === fr.cars.length) {
+      const ff = fr.cars.filter((c) => c.phaseII).map((c) => carLabel(c.id));
+      text = `On standby power, everyone is out of the cars: ${ff.length
+        ? `firefighters have ${ff.join(" and ")}${ff.length < fr.cars.length ? ", the other cars wait at the lobby with their doors open" : ""}`
+        : "every car is at the lobby with its doors open"}. Standby power runs ${per}.`;
+    } else {
+      text = `On standby power, ${per}: ${down} of ${fr.cars.length} cars lowered to the lobby, ${trapped} people still in cars.`;
+    }
+    setText($("powerText"), text);
   }
 
   if (fr.live) renderLive(fr.live);
@@ -1146,10 +1177,15 @@ function renderMenu() {
     c.outOfService
       ? ["inService", "check", "Return to service", "Takes hall calls and boards passengers again."]
       : ["outOfService", "ban", "Take out of service", "Boards nobody, delivers its riders, then parks. Like maintenance."],
-    c.stuck || c.armed
-      ? ["release", "check", "Release fault", c.stuck ? "Levels to the nearest floor and lets riders out." : "Cancels the armed fault."]
-      : ["stick", "alert", "Stuck between floors", "Stops dead in the shaft with riders trapped until released. A parked car sticks as soon as it next moves."],
   ];
+  if (!c.noPower) {
+    items.push(c.stuck || c.armed
+      ? ["release", "check", "Release fault", c.stuck ? "Levels to the nearest floor and lets riders out." : "Cancels the armed fault."]
+      : ["stick", "alert", "Stuck between floors", "Stops dead in the shaft with riders trapped until released. A parked car sticks as soon as it next moves."]);
+  }
+  if (c.recalled) {
+    items.unshift(["firefighter", "fire", "Firefighter service (Phase II)", "Firefighters take the car nonstop to the top floor; its doors stay open there."]);
+  }
   const key = JSON.stringify([i, items.map((x) => x[0])]);
   const m = $("carMenu");
   if (m.dataset.key === key) return;
@@ -1240,9 +1276,12 @@ function renderSafety() {
   if (!onePass) oneText += " Add a car, or agree with the owner that service degrades during maintenance.";
 
   const fr = s.fireRecall;
-  const frText = fr.complete
+  const frText = (fr.complete
     ? `Every car back at the lobby with doors open in ${fr.allRecalled.mean.toFixed(0)} s on average (worst ${fr.worstRecalled.toFixed(0)} s). ${fr.returned.mean.toFixed(0)} riders brought down; ${fr.leftWaiting.mean.toFixed(0)} people at landings were left to use the stairs.`
-    : "Not every car reached the lobby within 30 minutes.";
+    : "Not every car reached the lobby within 30 minutes.")
+    + (fr.phaseIIComplete
+      ? ` Phase II: firefighters take ${fr.separateFireCar ? "the separate fire service car" : "fire service car 1"} when it is back, ${fr.fireCarReady.mean.toFixed(0)} s after the alarm, and are at the top floor ${fr.firefightersAtTop.mean.toFixed(0)} s after the alarm (worst ${fr.worstAtTop.toFixed(0)} s), a ${fr.phaseIIRide.toFixed(0)} s ride. Their own time to reach the building comes on top.`
+      : " Phase II: firefighters could not reach the top floor within 30 minutes.");
 
   const ev = s.evacuation;
   const col = s.evacuationCollective;
@@ -1252,6 +1291,19 @@ function renderSafety() {
       + (s.firefighterCars > 0 ? firefighterText(s) : "")
       + (s.zones?.length ? ` By zone, everyone out in: ${s.zones.map((z) => `${z.name.toLowerCase()} ${mins(z.evacuation.minutes100)}`).join(", ")}.` : "")
     : `Not finished within ${mins(ev.minutes100)}.`;
+
+  // Power loss on standby power (ADR-0026).
+  const pl = s.powerLoss;
+  const plOK = pl.complete && pl.evacuation.complete;
+  const plCars = `${pl.standbyCars} car${pl.standbyCars === 1 ? "" : "s"} of each group`;
+  const plText = pl.standbyCars ? (pl.complete
+    ? `The power fails ${pl.failMinute} minutes into the morning rush with ${pl.trapped.mean.toFixed(0)} people in the cars. Standby power starts within ${pl.startSeconds.toFixed(0)} s and runs ${plCars} at once: every car is lowered to the lobby and everyone is out in ${mins(pl.allReleased.mean / 60)} on average (worst ${mins(pl.worstReleased / 60)}).`
+    : `The power fails with ${pl.trapped.mean.toFixed(0)} people in the cars, and not every car was lowered within an hour.`)
+    + (pl.evacuation.complete
+      ? ` Evacuating the building on standby power alone, ${plCars}: everyone out in ${mins(pl.evacuation.minutes100)} (${mins(ev.minutes100)} with every car).`
+      : " Evacuation on standby power alone does not finish.")
+    + (pl.assumed ? ` ${plCars[0].toUpperCase() + plCars.slice(1)} on standby power is assumed (the fire service cars of the group); declare the real number.` : "")
+    : "";
 
   const cl = a.checklist;
   const order = ["fail", "warn", "needs-input", "pass", "not-applicable"];
@@ -1288,9 +1340,11 @@ function renderSafety() {
     <div class="scenario"><div class="body">
       <div class="title"><span>One car out of service ${hb("oneCarOut")}</span>${statusPill(onePass ? "pass" : "warn")}</div><p>${esc(oneText)}</p></div></div>
     <div class="scenario"><div class="body">
-      <div class="title"><span>Fire recall (Phase I) ${hb("recallScenario")}</span><span class="pill ${fr.complete ? "st-info" : "st-fail"}">${icon(fr.complete ? "fire" : "x")}${fr.complete ? "Measured" : "Fail"}</span></div><p>${esc(frText)}</p></div></div>
+      <div class="title"><span>Fire recall and firefighter service ${hb("recallScenario")}</span><span class="pill ${fr.complete ? "st-info" : "st-fail"}">${icon(fr.complete ? "fire" : "x")}${fr.complete ? "Measured" : "Fail"}</span></div><p>${esc(frText)}</p></div></div>
     <div class="scenario"><div class="body">
       <div class="title"><span>Evacuation by elevator ${hb("evacScenario")}</span><span class="pill ${ev.complete ? "st-info" : "st-fail"}">${icon(ev.complete ? "lift" : "x")}${ev.complete ? "Measured" : "Fail"}</span></div><p>${esc(evText)}</p></div></div>
+    ${plText ? `<div class="scenario"><div class="body">
+      <div class="title"><span>Power loss on standby power ${hb("powerScenario")}</span><span class="pill ${plOK ? "st-info" : "st-fail"}">${icon(plOK ? "bolt" : "x")}${plOK ? "Measured" : "Fail"}</span></div><p>${esc(plText)}</p>${pl.assumed ? `<button type="button" class="btn small" data-answer="standbyCars">Cars on standby power</button>` : ""}</div></div>` : ""}
 
     ${renderEnergyResult(a.energy)}
 
@@ -2100,6 +2154,7 @@ function wire() {
     startRun({ replay: true });
   });
   $("recallBtn").addEventListener("click", () => send({ type: "action", kind: "recall" }));
+  $("powerBtn").addEventListener("click", () => send({ type: "action", kind: "powerLoss" }));
 
   $("carMenu").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-kind]");

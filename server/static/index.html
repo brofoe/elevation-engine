@@ -28,6 +28,7 @@
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8M7 21v-7h10v7"/></symbol>
   <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
   <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L4.5 13.5H11l-1 8L19.5 10H13z"/></symbol>
   <symbol id="i-fire" viewBox="0 0 24 24"><path d="M12 22c4 0 7-2.7 7-6.8 0-3.4-2.3-5.6-3.6-7.5-.6 1.7-1.6 2.6-2.6 2.9.4-3.4-1.3-6.4-4.3-8.6.3 3.6-3.5 6.3-3.5 11.1C5 19.3 8 22 12 22z"/></symbol>
   <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></symbol>
@@ -315,9 +316,8 @@
         <button type="button" class="btn icon" id="diceBtn" aria-label="New random seed" data-help="dice"><svg class="i"><use href="#i-dice"/></svg></button>
         <button type="button" class="btn" id="restartBtn" data-help="restart"><svg class="i"><use href="#i-restart"/></svg>Restart</button>
         <button type="button" class="btn" id="replayBtn" data-help="replay"><svg class="i"><use href="#i-replay"/></svg>Replay</button>
-        <span class="spacer"></span>
-        <button type="button" class="btn danger" id="recallBtn" data-help="recall"><svg class="i"><use href="#i-fire"/></svg>Fire recall</button>
-        <button class="help" data-help="recall"></button>
+        <span class="emergencies"><span class="with-help"><button type="button" class="btn danger" id="powerBtn" data-help="powerLoss"><svg class="i"><use href="#i-bolt"/></svg>Power loss</button><button class="help" data-help="powerLoss"></button></span>
+        <span class="with-help"><button type="button" class="btn danger" id="recallBtn" data-help="recall"><svg class="i"><use href="#i-fire"/></svg>Fire recall</button><button class="help" data-help="recall"></button></span></span>
       </div>
 
       <div class="banner" id="staleBanner" hidden>
@@ -327,6 +327,10 @@
       <div class="banner fire" id="recallBanner" hidden>
         <svg class="i"><use href="#i-fire"/></svg>
         <span class="grow" id="recallText">Fire recall active: cars are returning to the lobby.</span>
+      </div>
+      <div class="banner fire" id="powerBanner" hidden>
+        <svg class="i"><use href="#i-bolt"/></svg>
+        <span class="grow" id="powerText">Power failure.</span>
       </div>
 
       <div>
@@ -416,7 +420,7 @@
         <span class="pill" id="safetyPill" hidden>Out of date</span>
       </div>
       <button type="button" class="btn primary block" id="assessBtn"><svg class="i"><use href="#i-shield"/></svg>Run safety check</button>
-      <p class="rec-note">Simulates the morning rush, one car out of service, a fire recall and a full evacuation (a few seconds), then checks the code rules and gives a verdict.</p>
+      <p class="rec-note">Simulates the morning rush, lunch traffic, one car out of service, a fire recall with firefighters, a full evacuation and a power loss (a few seconds), then checks the code rules and gives a verdict.</p>
       <div id="safetyOut"></div>
     </section>
   </div>

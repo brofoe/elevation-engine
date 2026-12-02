@@ -421,6 +421,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .stage { display: flex; flex-direction: column; gap: 12px; }
 .stage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .stage-bar .spacer { flex: 1; }
+/* Power loss and fire recall stay together, at the right, on any width. */
+.emergencies { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
 /* A switch and its help button wrap together. */
 .with-help { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .stage-bar .seg button { white-space: nowrap; }

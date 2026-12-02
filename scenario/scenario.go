@@ -8,6 +8,7 @@ package scenario
 
 import (
 	"fmt"
+	"math"
 
 	"elevatorsim/compliance"
 	"elevatorsim/design"
@@ -94,6 +95,8 @@ const (
 	InService    = "inService"    // car takes calls again
 	Stick        = "stick"        // stuck-car fault
 	Release      = "release"      // clear a stuck fault
+	PowerLoss    = "powerLoss"    // normal power fails; standby power lowers Cars cars of each group at a time
+	Firefighter  = "firefighter"  // Phase II: firefighters take a recalled car to its group's top floor
 )
 
 // Action is one what-if, applied when the simulation is at Tick, before the
@@ -101,7 +104,10 @@ const (
 type Action struct {
 	Tick int    `json:"tick"`
 	Kind string `json:"kind"`
-	Car  int    `json:"car"` // car index; ignored for Recall
+	Car  int    `json:"car"` // car index; ignored for Recall and PowerLoss
+	// Cars is, for PowerLoss, the cars of each group standby power runs at
+	// once (0: no standby power), as the project had it when recorded.
+	Cars int `json:"cars,omitempty"`
 }
 
 // Defaults returns a file for the 20-floor office preset with the
@@ -160,6 +166,7 @@ type Player struct {
 	Mode    string
 	pending []Action // from the file, not yet applied, by tick
 	applied []Action // applied so far, in order
+	standby int      // cars of each group on standby power, for a live PowerLoss
 }
 
 // NewPlayer builds the simulation for f. Actions in f.Run are replayed as
@@ -170,6 +177,7 @@ func NewPlayer(f File) (*Player, error) {
 		return nil, err
 	}
 	p := &Player{Mode: f.Run.Mode}
+	p.standby, _ = compliance.StandbyCars(f.Compliance, plan)
 	if p.Mode == "" {
 		p.Mode = UpPeak
 	}
@@ -266,6 +274,14 @@ func (p *Player) Car(i int) (car *sim.Car, zone int, s *sim.Simulation) {
 // else 0.
 func (p *Player) RecallFloor() int { return p.Groups[0].RecallFloor() }
 
+// PowerOut reports whether normal power has failed, and whether standby
+// power supplies the elevators yet.
+func (p *Player) PowerOut() (out, onStandby bool) { return p.Groups[0].PowerOut() }
+
+// StandbyCars is how many cars of each group standby power runs at once
+// in a live power loss: the project's declared number, or the assumed one.
+func (p *Player) StandbyCars() int { return p.standby }
+
 // WaitingAt returns how many passengers wait at floor to go up and down,
 // in all zones (at the lobby, each zone has its own queue).
 func (p *Player) WaitingAt(floor int) (up, down int) {
@@ -282,7 +298,12 @@ func checkAction(a Action, cars int) error {
 	switch a.Kind {
 	case Recall:
 		return nil
-	case OutOfService, InService, Stick, Release:
+	case PowerLoss:
+		if a.Cars < 0 {
+			return fmt.Errorf("action %s: negative standby cars", a.Kind)
+		}
+		return nil
+	case OutOfService, InService, Stick, Release, Firefighter:
 		if a.Car < 0 || a.Car >= cars {
 			return fmt.Errorf("action %s: no car %d", a.Kind, a.Car+1)
 		}
@@ -294,8 +315,11 @@ func checkAction(a Action, cars int) error {
 // Do applies a what-if now and records it with the current tick.
 func (p *Player) Do(kind string, car int) error {
 	a := Action{Tick: p.Tick(), Kind: kind, Car: car}
-	if kind == Recall {
+	switch kind {
+	case Recall:
 		a.Car = 0
+	case PowerLoss:
+		a.Car, a.Cars = 0, p.standby
 	}
 	if err := checkAction(a, p.Cars()); err != nil {
 		return err
@@ -320,6 +344,19 @@ func (p *Player) apply(a Action) error {
 		p.applied = append(p.applied, a)
 		return nil
 	}
+	if a.Kind == PowerLoss {
+		if out, _ := p.PowerOut(); out {
+			return fmt.Errorf("the power is already out")
+		}
+		st := sim.Standby{Cars: a.Cars, StartTicks: int(math.Round(study.StandbyStartSeconds / sim.TickSeconds))}
+		for _, s := range p.Groups { // the building's power fails everywhere at once
+			if err := s.PowerFail(st); err != nil {
+				return err
+			}
+		}
+		p.applied = append(p.applied, a)
+		return nil
+	}
 	car, _, s := p.Car(a.Car)
 	if car == nil {
 		return fmt.Errorf("no car %d", a.Car+1)
@@ -333,6 +370,8 @@ func (p *Player) apply(a Action) error {
 		err = s.Stick(car.ID)
 	case Release:
 		err = s.Release(car.ID)
+	case Firefighter:
+		err = s.FirefighterService(car.ID, s.Building.Floors)
 	}
 	if err == nil {
 		p.applied = append(p.applied, a)

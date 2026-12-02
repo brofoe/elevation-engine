@@ -40,7 +40,13 @@ function dur(sec) {
 }
 const floorName = (f) => (f === 1 ? "Lobby" : `Floor ${f}`);
 const RUN_MODES = { upPeak: "Up-peak", lunch: "Lunch peak", twoWay: "Two-way", evacuation: "Evacuation" };
-const ACTION_TEXT = { recall: "Fire recall", outOfService: "out of service", inService: "back in service", stick: "stuck", release: "released" };
+const ACTION_TEXT = { recall: "Fire recall", powerLoss: "Power loss", outOfService: "out of service", inService: "back in service", stick: "stuck", release: "released", firefighter: "to firefighters (Phase II)" };
+
+// actionLabel names a what-if: building-wide ones (recall, power loss) alone,
+// the others with their car.
+function actionLabel(a, cars) {
+  return a.kind === "recall" || a.kind === "powerLoss" ? ACTION_TEXT[a.kind] : `Car ${cars[a.car]?.label} ${ACTION_TEXT[a.kind] || a.kind}`;
+}
 
 async function req(path, opts) {
   const res = await fetch(path, opts);
@@ -293,13 +299,13 @@ export class Inspector {
     for (const a of this.info.actions) {
       const [x] = this.px(a.tick, 0);
       if (x < 0 || x > W) continue;
-      const col = a.kind === "recall" ? serious : a.kind === "stick" ? critical : ink;
+      const col = a.kind === "recall" || a.kind === "firefighter" ? serious : a.kind === "stick" || a.kind === "powerLoss" ? critical : ink;
       ctx.strokeStyle = col;
       ctx.globalAlpha = 0.8;
       ctx.setLineDash([4, 4]);
       ctx.beginPath(); ctx.moveTo(x + 0.5, Math.max(0, yTop)); ctx.lineTo(x + 0.5, yBot); ctx.stroke();
       ctx.setLineDash([]);
-      const label = a.kind === "recall" ? ACTION_TEXT.recall : `Car ${this.info.cars[a.car]?.label} ${ACTION_TEXT[a.kind]}`;
+      const label = actionLabel(a, this.info.cars);
       const tw = ctx.measureText(label).width + 10;
       ctx.globalAlpha = 0.95;
       ctx.fillStyle = paper;
@@ -626,7 +632,7 @@ export class Inspector {
           ${row("Building", `${i.floors} floors, ${i.floorHeight} m apart`)}
           ${row("Cars", `${i.cars.length}${zones.length ? ` in ${zones.length} zones` : ""}`)}
           ${row("Passengers", i.passengers)}
-          ${row("What-ifs", i.actions.length ? i.actions.map((a) => `${t(a.tick * i.tickSeconds)} ${a.kind === "recall" ? "fire recall" : `car ${esc(i.cars[a.car]?.label)} ${ACTION_TEXT[a.kind]}`}`).join("<br>") : "none")}
+          ${row("What-ifs", i.actions.length ? i.actions.map((a) => `${t(a.tick * i.tickSeconds)} ${esc(actionLabel(a, i.cars))}`).join("<br>") : "none")}
           ${row("Image", `${g.width.toLocaleString()} × ${g.height.toLocaleString()} px, ${g.maxLevel + 1} levels`, "Full resolution: 1 px per 0.1 s across; car paths 40 px a floor, waiting 12 px a floor, 30 px a car's lane")}
           ${row("Scan", `${(i.scanBytes / 1024).toFixed(0)} kB`)}
           ${row("SHA-256", `<code>${esc(i.hash.slice(0, 16))}…</code>`, i.hash)}
