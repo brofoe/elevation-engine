@@ -319,6 +319,7 @@ async function evaluate() {
     const cand = await api("/api/evaluate", state.file);
     if (seq !== evalSeq) return;
     state.evaluation = cand;
+    renderFireFloor();
     renderCheck();
     renderZones();
     renderCarPlaceholders();
@@ -506,6 +507,21 @@ const OPT_FIELDS = [
   { id: "fcDoor", kind: "mm", si: [500, 3000, 10], imperialStep: 0.5, get: (c) => c.fireServiceCar?.size.doorMm, set: (c, v) => { c.fireServiceCar.size.doorMm = v; } },
 ];
 
+// renderFireFloor shows the fire floor the scenarios use: the one entered,
+// else the top floor (the placeholder). One above a lowered building's top
+// shows blank, as the server then uses the top floor.
+function renderFireFloor() {
+  const el = $("fireFloor");
+  const top = state.file.building.floors;
+  const ff = comp().fireFloor || 0;
+  if (document.activeElement !== el) {
+    el.value = ff > 1 && ff <= top ? String(ff) : "";
+    el.closest(".input").classList.remove("invalid");
+  }
+  el.placeholder = `${top} (top)`;
+  el.max = String(top);
+}
+
 function codeInfo() {
   return state.catalog?.codes.find((x) => x.id === comp().code) || state.catalog?.codes[0];
 }
@@ -616,6 +632,7 @@ function renderCompliance() {
     el.closest(".input").classList.remove("invalid");
   }
   $("fireCarFields").hidden = !c.fireServiceCar;
+  renderFireFloor();
   renderCarPlaceholders();
   renderCarChoices();
   renderComplianceSummary();
@@ -688,6 +705,9 @@ function applyRemedy(id) {
   } else if (id === "typicalCar") {
     c.car = { widthMm: 0, depthMm: 0, doorMm: 0 };
     toast("Passenger cars: the typical size for the rated load.");
+  } else if (id === "standbyCars" && standbyFix()) {
+    declareStandby(standbyFix().cars);
+    return;
   } else return;
   renderCompliance();
   onComplianceChanged();
@@ -703,12 +723,22 @@ function remedyLabel(id) {
     return c.fireServiceCar ? "Use the code-minimum fire service cars" : `Add ${n} fire service car${n === 1 ? "" : "s"} (${U.fmt("mass", opt.fireCar.ratedLoadKg)}, stretcher)`;
   }
   if (id === "typicalCar") return "Use the typical car";
+  if (id === "standbyCars") {
+    const o = standbyFix();
+    return `Run ${carsText(o.cars)} of each group on standby power (${Math.round(o.powerKW).toLocaleString()} kW)`;
+  }
   return id;
+}
+
+// standbyFix is the fewest standby cars that meet the evacuation target.
+function standbyFix() {
+  const pl = state.assessment?.safety.powerLoss;
+  return pl?.recommended ? pl.options[pl.recommended] : null;
 }
 
 function remedyButtons(ids) {
   const opt = carOptions();
-  const ok = (id) => id === "typicalCar" || (id === "stretcherCar" ? !!opt?.stretcher : !!opt?.fireCar);
+  const ok = (id) => id === "typicalCar" || (id === "standbyCars" ? !!standbyFix() : id === "stretcherCar" ? !!opt?.stretcher : !!opt?.fireCar);
   return (ids || []).filter(ok).map((id) =>
     `<button type="button" class="btn small" data-remedy="${esc(id)}">${icon("check")}${esc(remedyLabel(id))}</button>`).join("");
 }
@@ -900,6 +930,20 @@ function wireCompliance() {
     if (b) openDeclaration(b.dataset.answer);
     const r = e.target.closest("button[data-remedy]");
     if (r) applyRemedy(r.dataset.remedy);
+    const sb = e.target.closest("button[data-standby]");
+    if (sb) declareStandby(+sb.dataset.standby);
+  });
+  $("fireFloor").addEventListener("input", (e) => {
+    const el = e.target, box = el.closest(".input"), c = comp();
+    const raw = el.value.trim();
+    if (raw === "") delete c.fireFloor;
+    else {
+      const v = Number(raw);
+      if (!Number.isInteger(v) || v < 2 || v > state.file.building.floors) { box.classList.add("invalid"); return; }
+      c.fireFloor = v;
+    }
+    box.classList.remove("invalid");
+    onComplianceChanged();
   });
 }
 
@@ -1203,6 +1247,7 @@ let assessSeq = 0;
 async function assess({ quiet = false } = {}) {
   const seq = ++assessSeq;
   const btn = $("assessBtn");
+  $("safetyOut").classList.toggle("busy", quiet);
   if (!quiet) {
     btn.disabled = true;
     btn.innerHTML = `<span class="spinner"></span>Simulating…`;
@@ -1218,6 +1263,7 @@ async function assess({ quiet = false } = {}) {
   } catch (e) {
     if (seq === assessSeq) toast(e.message);
   } finally {
+    if (seq === assessSeq) $("safetyOut").classList.remove("busy");
     if (!quiet) {
       btn.disabled = false;
       btn.innerHTML = `${icon("shield")}Run safety check`;
@@ -1233,15 +1279,176 @@ const STATUS = {
   "not-applicable": ["st-na", "minus", "N/A"],
 };
 
-// firefighterText describes the evacuation with the fire service cars in
-// firefighter use (only when they come out of the passenger group).
-function firefighterText(s) {
-  const ff = s.evacuationFirefighters;
-  const n = s.firefighterCars;
-  const cars = `${n} fire service car${n === 1 ? "" : "s"}`;
-  return ff.complete
-    ? ` With ${cars} in firefighter use from the start: everyone out in ${mins(ff.minutes100)}.`
-    : ` With ${cars} in firefighter use, no car is left for occupants.`;
+const carsText = (n) => `${n} car${n === 1 ? "" : "s"}`;
+
+// dur splits seconds into a figure's number and unit: seconds below two
+// minutes, else minutes.
+function dur(sec) {
+  return sec < 120 ? [sec.toFixed(0), "s"] : [(sec / 60).toFixed(1), "min"];
+}
+const durText = (sec) => dur(sec).join(" ");
+
+// figs is a row of figures: [label, [value, unit], note].
+function figs(list) {
+  return `<div class="tiles figs">${list.map(([label, [v, unit], sub]) =>
+    `<div class="tile"><span>${esc(label)}</span><strong>${esc(String(v))}${unit ? `<small>${esc(unit)}</small>` : ""}</strong>${sub ? `<small class="sub">${esc(sub)}</small>` : ""}</div>`).join("")}</div>`;
+}
+
+// evacChart draws the share of occupants out against minutes for each
+// evacuation run (ADR-0027), with the target, and a table of the same
+// numbers. The curves are the server's: the minutes until each further 5%
+// is out. wireEvacChart adds the hover readout.
+const EVAC = { W: 320, H: 184, L: 34, R: 12, T: 22, B: 22 };
+function evacChart(series, target, fireFloor) {
+  const { W, H, L, R, T, B } = EVAC;
+  const pw = W - L - R, ph = H - T - B;
+  const ends = series.filter((x) => x.ev.complete).map((x) => x.ev.minutes100);
+  const top = Math.max(1, target || 0, ...(ends.length ? ends : series.map((x) => x.ev.minutes100)));
+  const raw = top / 4, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((k) => k * mag).find((v) => v >= raw);
+  const xmax = Math.ceil((top * 1.04) / step) * step;
+  const x = (m) => L + (Math.min(m, xmax * 1.5) / xmax) * pw;
+  const y = (p) => T + ph - (p / 100) * ph;
+  const f = (v) => v.toFixed(1);
+  let g = "";
+  for (const p of [50, 90, 100]) {
+    g += `<line class="gl" x1="${L}" x2="${W - R}" y1="${f(y(p))}" y2="${f(y(p))}"/><text class="tick" x="${L - 6}" y="${f(y(p) + 3.5)}" text-anchor="end">${p}%</text>`;
+  }
+  g += `<line class="ax" x1="${L}" x2="${W - R}" y1="${f(y(0))}" y2="${f(y(0))}"/>`;
+  for (let m = 0; m <= xmax + 1e-9; m += step) {
+    const last = m + step > xmax + 1e-9;
+    g += `<text class="tick" x="${f(x(m))}" y="${H - 6}" text-anchor="${m === 0 ? "start" : last ? "end" : "middle"}">${+m.toFixed(1)}${last ? " min" : ""}</text>`;
+  }
+  if (target) {
+    const at = target / xmax;
+    g += `<line class="tg" x1="${f(x(target))}" x2="${f(x(target))}" y1="${T - 6}" y2="${f(y(0))}"/><text class="tl" x="${f(x(target))}" y="${T - 10}" text-anchor="${at > 0.8 ? "end" : at < 0.2 ? "start" : "middle"}">Target ${target} min</text>`;
+  }
+  const lines = [...series].reverse().map((sr) => {
+    // A run that never finishes stays flat after the last share it reached.
+    const pts = [[0, 0]];
+    for (const [i, m] of sr.ev.curve.entries()) {
+      if (!sr.ev.complete && m >= sr.ev.minutes100) { pts.push([xmax, pts.at(-1)[1]]); break; }
+      pts.push([m, 5 * (i + 1)]);
+    }
+    const dots = sr.ev.complete ? (sr.key === 1 ? [50, 90, 100] : [100])
+      .map((p) => `<circle cx="${f(x(sr.ev.curve[p / 5 - 1]))}" cy="${f(y(p))}" r="4"/>`).join("") : "";
+    return `<g class="s${sr.key}"><polyline points="${pts.map(([m, p]) => `${f(x(m))},${f(y(p))}`).join(" ")}"/>${dots}</g>`;
+  }).join("");
+  const label = series.map((sr) => `${sr.name}: everyone out ${sr.ev.complete ? `in ${mins(sr.ev.minutes100)}` : "not reached"}`).join("; ");
+  const row = (name, fn) => `<tr><th>${esc(name)}</th>${series.map((sr) => `<td class="v">${esc(fn(sr.ev))}</td>`).join("")}</tr>`;
+  const reached = (e, m) => (e.complete || m < e.minutes100 ? mins(m) : "not reached");
+  return `<div class="evac-chart">
+    <ul class="chart-legend">${series.map((sr) => `<li><i class="lk s${sr.key}"></i><span>${esc(sr.name)}</span><b>${sr.ev.complete ? mins(sr.ev.minutes100) : sr.ev.cars === 0 ? "no car for occupants" : "not finished"}</b></li>`).join("")}</ul>
+    <svg viewBox="0 0 ${W} ${H}" role="img" tabindex="0" aria-label="Share of occupants out against minutes. ${esc(label)}${target ? `. Target ${target} min` : ""}">
+      <defs><clipPath id="evacClip"><rect x="${L - 6}" y="0" width="${pw + 12}" height="${H}"/></clipPath></defs>
+      ${g}<g clip-path="url(#evacClip)">${lines}</g>
+      <line class="xh" x1="${L}" x2="${W - R}" y1="0" y2="0" visibility="hidden"/>
+      <rect class="hit" x="${L}" y="${T - 6}" width="${pw}" height="${ph + 12}"/>
+    </svg>
+    <div class="chart-tip" hidden></div>
+    <details class="chart-table"><summary>Table</summary>
+      <table class="cmp-table"><thead><tr><th></th>${series.map((sr) => `<th class="v"><i class="lk s${sr.key}"></i>${esc(sr.short)}</th>`).join("")}</tr></thead><tbody>
+        ${row("50% out", (e) => reached(e, e.minutes50))}${row("90% out", (e) => reached(e, e.minutes90))}${row("Everyone out", (e) => reached(e, e.minutes100))}
+        ${row(`Fire floor (${fireFloor}) out`, (e) => reached(e, e.fireFloorOut))}${row("Top floor out", (e) => reached(e, e.topFloor))}
+      </tbody></table></details>
+  </div>`;
+}
+
+// wireEvacChart adds the readout: a horizontal crosshair snaps to the
+// nearest 5% and lists every run's minutes until that share is out (the
+// server's numbers, read, not interpolated). Arrow keys do the same.
+function wireEvacChart(box, series) {
+  if (!box) return;
+  const svg = box.querySelector("svg"), tip = box.querySelector(".chart-tip"), xh = svg.querySelector(".xh");
+  const { W, H, T, B } = EVAC;
+  const ph = H - T - B;
+  let cur = 0;
+  const hide = () => { tip.hidden = true; xh.setAttribute("visibility", "hidden"); };
+  const show = (p, px) => {
+    cur = p;
+    const yy = T + ph - (p / 100) * ph;
+    xh.setAttribute("y1", yy);
+    xh.setAttribute("y2", yy);
+    xh.setAttribute("visibility", "visible");
+    const head = document.createElement("div");
+    head.className = "th";
+    head.textContent = p === 100 ? "Everyone out" : `${p}% out`;
+    const rows = series.map((sr) => {
+      const m = sr.ev.curve[p / 5 - 1];
+      const r = document.createElement("div");
+      r.className = "tr";
+      const k = document.createElement("i");
+      k.className = `lk s${sr.key}`;
+      const b = document.createElement("b");
+      b.textContent = sr.ev.complete || m < sr.ev.minutes100 ? mins(m) : "not reached";
+      const n = document.createElement("span");
+      n.textContent = sr.short;
+      r.append(k, b, n);
+      return r;
+    });
+    tip.replaceChildren(head, ...rows);
+    tip.hidden = false;
+    const rect = svg.getBoundingClientRect();
+    const scale = rect.width / W;
+    const lineY = svg.offsetTop + yy * scale;
+    const above = lineY - tip.offsetHeight - 8;
+    tip.style.top = `${above >= svg.offsetTop ? above : lineY + 8}px`;
+    const right = px === undefined || px < rect.width / 2;
+    tip.style.left = right ? `${rect.width - tip.offsetWidth - 2}px` : `${EVAC.L * scale + 2}px`;
+  };
+  const fromPointer = (e) => {
+    const rect = svg.getBoundingClientRect();
+    const vy = (e.clientY - rect.top) * (H / rect.height);
+    const p = Math.min(20, Math.max(1, Math.round(((T + ph - vy) / ph) * 20))) * 5;
+    show(p, e.clientX - rect.left);
+  };
+  svg.addEventListener("pointermove", fromPointer);
+  svg.addEventListener("pointerdown", fromPointer);
+  svg.addEventListener("pointerleave", hide);
+  svg.addEventListener("focus", () => show(cur || 50));
+  svg.addEventListener("blur", hide);
+  svg.addEventListener("keydown", (e) => {
+    const d = { ArrowUp: 5, ArrowRight: 5, ArrowDown: -5, ArrowLeft: -5 }[e.key];
+    if (d) { e.preventDefault(); show(Math.min(100, Math.max(5, (cur || 50) + d))); }
+    else if (e.key === "Escape") hide();
+  });
+}
+
+// standbyTable answers how big the standby power must be (ADR-0027): one
+// row per number of cars of each group it runs at once, with the server's
+// figures for each, and a button that declares that row.
+function standbyTable(pl, target) {
+  const one = (v) => v.toFixed(1);
+  const rows = pl.options.slice(1).map((o) => {
+    const sel = o.cars === pl.standbyCars;
+    const e = o.evacuation;
+    const ok = e.complete && target && e.minutes100 <= target;
+    const mark = target ? `<span class="okmark ${ok ? "ok" : "no"}" title="${ok ? "Meets" : "Misses"} the ${target} min target">${icon(ok ? "check" : "x")}</span>` : "";
+    return `<tr${sel ? ' class="sel"' : ""}>
+      <td>${o.cars}</td>
+      <td class="v">${Math.round(o.powerKW).toLocaleString()}</td>
+      <td class="v">${o.complete ? one(o.worstReleased / 60) : `>${Math.round(o.worstReleased / 60)}`}</td>
+      <td class="v">${Math.round(o.servicePercent)}%</td>
+      <td class="v">${mark}${e.complete ? one(e.minutes100) : e.cars === 0 ? "no car" : `>${Math.round(e.minutes100)}`}</td>
+      <td class="act">${sel ? `<small>${pl.assumed ? "assumed" : "declared"}</small>` : `<button type="button" class="btn small" data-standby="${o.cars}" aria-label="Declare standby power for ${carsText(o.cars)} of each group">Use</button>`}</td></tr>`;
+  }).join("");
+  const rec = pl.recommended ? pl.options[pl.recommended] : null;
+  const answer = !target ? "Declare the evacuation target to find the smallest standby power that meets it."
+    : rec ? `The smallest that evacuates within ${target} min: <b>${carsText(rec.cars)} of each group, ${Math.round(rec.powerKW).toLocaleString()} kW</b>.`
+      : `No standby power evacuates the building within ${target} min, even running every car: add cars or speed, or agree a longer target.`;
+  return `<p class="answer">${answer}</p>
+    <table class="cmp-table standby-table">
+    <thead><tr><th>Cars</th><th class="v">Power<small>kW</small></th><th class="v">Trapped<small>min</small></th><th class="v">Service<small>demand</small></th><th class="v">Evac.<small>min</small></th><th></th></tr></thead>
+    <tbody>${rows}</tbody></table>
+    <p class="sub">Cars of each group running at once on standby power. Power is their peak demand (${Math.round(pl.peakKWPerCar)} kW a car, UNVERIFIED), before starting current, other loads and margins; trapped is the longest anyone waits in a car (worst run); service is the share of the morning demand they carry; "no car" means firefighters hold every car that runs.</p>`;
+}
+
+// declareStandby declares how many cars of each group standby power runs.
+function declareStandby(n) {
+  comp().declared.standbyCars = n;
+  toast(`Standby power runs ${carsText(n)} of each group at once.`);
+  renderCompliance();
+  onComplianceChanged();
 }
 
 // itemStatus is how a checklist item is shown: a failed advisory (good
@@ -1275,35 +1482,61 @@ function renderSafety() {
   const onePass = s.zones?.length ? s.zones.every((z) => z.oneCarOut.pass) : one.pass;
   if (!onePass) oneText += " Add a car, or agree with the owner that service degrades during maintenance.";
 
+  // Fire recall, evacuation and power loss show what our scenario email
+  // promised (ADR-0027) as figures first, then the detail. Every number is
+  // the server's; the pills repeat the checklist's verdict.
+  const item = (id) => a.checklist.items.find((it) => it.id === id);
+  const judged = (id, ok, ic) => {
+    const it = item(id);
+    if (!ok) return statusPill("fail");
+    if (it && it.status !== "not-applicable") return statusPill(itemStatus(it));
+    return `<span class="pill st-info">${icon(ic)}Measured</span>`;
+  };
+  const target = comp().declared.evacuationTargetMin;
+  const fireFloor = s.fire.floor;
+
   const fr = s.fireRecall;
-  const frText = (fr.complete
-    ? `Every car back at the lobby with doors open in ${fr.allRecalled.mean.toFixed(0)} s on average (worst ${fr.worstRecalled.toFixed(0)} s). ${fr.returned.mean.toFixed(0)} riders brought down; ${fr.leftWaiting.mean.toFixed(0)} people at landings were left to use the stairs.`
-    : "Not every car reached the lobby within 30 minutes.")
+  const crewCars = fr.separateFireCar
+    ? `the ${carsText(fr.fireCars)} kept for firefighters`
+    : `${fr.fireCars} of the passenger cars`;
+  const frFigs = figs([
+    ["All cars recalled", fr.complete ? dur(fr.allRecalled.mean) : ["–", ""], fr.complete ? `worst ${durText(fr.worstRecalled)}` : "not within 30 min"],
+    ["Left at landings", [fr.leftWaiting.mean.toFixed(0), "people"], "to use the stairs"],
+    [`Crews at floor ${fr.stagingFloor}`, fr.phaseIIComplete ? dur(fr.crewsUp.mean) : ["–", ""], fr.phaseIIComplete ? "after the alarm" : "not within 30 min"],
+  ]);
+  const frText = `Alarm ${fr.alarmMinute} minutes into the morning rush, fire on floor ${fireFloor}. Phase I: every car returns nonstop to the lobby and opens, bringing ${fr.returned.mean.toFixed(0)} riders down; nobody else can board.`
     + (fr.phaseIIComplete
-      ? ` Phase II: firefighters take ${fr.separateFireCar ? "the separate fire service car" : "fire service car 1"} when it is back, ${fr.fireCarReady.mean.toFixed(0)} s after the alarm, and are at the top floor ${fr.firefightersAtTop.mean.toFixed(0)} s after the alarm (worst ${fr.worstAtTop.toFixed(0)} s), a ${fr.phaseIIRide.toFixed(0)} s ride. Their own time to reach the building comes on top.`
-      : " Phase II: firefighters could not reach the top floor within 30 minutes.");
+      ? ` Phase II: firefighters take ${crewCars} as each is back (the last ${durText(fr.fireCarsReady.mean)} after the alarm) and ride to floor ${fr.stagingFloor}, below the fire, in ${durText(fr.phaseIIRide)}. Their own time to reach the building comes on top.`
+      : ` Phase II: firefighters could not reach floor ${fr.stagingFloor} within 30 minutes.`);
 
   const ev = s.evacuation;
   const col = s.evacuationCollective;
-  const evText = ev.complete
-    ? `${ev.people.toLocaleString()} people with all ${ev.cars} cars, upper floors first: top floor out in ${mins(ev.topFloor)}, half out in ${mins(ev.minutes50)}, everyone in ${mins(ev.minutes100)}. Longest wait ${mins(ev.maxWait / 60)}.`
-      + (col.complete ? ` Collective control for comparison: top floor out in ${mins(col.topFloor)}, everyone in ${mins(col.minutes100)}.` : "")
-      + (s.firefighterCars > 0 ? firefighterText(s) : "")
-      + (s.zones?.length ? ` By zone, everyone out in: ${s.zones.map((z) => `${z.name.toLowerCase()} ${mins(z.evacuation.minutes100)}`).join(", ")}.` : "")
-    : `Not finished within ${mins(ev.minutes100)}.`;
-
-  // Power loss on standby power (ADR-0026).
   const pl = s.powerLoss;
-  const plOK = pl.complete && pl.evacuation.complete;
-  const plCars = `${pl.standbyCars} car${pl.standbyCars === 1 ? "" : "s"} of each group`;
-  const plText = pl.standbyCars ? (pl.complete
-    ? `The power fails ${pl.failMinute} minutes into the morning rush with ${pl.trapped.mean.toFixed(0)} people in the cars. Standby power starts within ${pl.startSeconds.toFixed(0)} s and runs ${plCars} at once: every car is lowered to the lobby and everyone is out in ${mins(pl.allReleased.mean / 60)} on average (worst ${mins(pl.worstReleased / 60)}).`
-    : `The power fails with ${pl.trapped.mean.toFixed(0)} people in the cars, and not every car was lowered within an hour.`)
-    + (pl.evacuation.complete
-      ? ` Evacuating the building on standby power alone, ${plCars}: everyone out in ${mins(pl.evacuation.minutes100)} (${mins(ev.minutes100)} with every car).`
-      : " Evacuation on standby power alone does not finish.")
-    + (pl.assumed ? ` ${plCars[0].toUpperCase() + plCars.slice(1)} on standby power is assumed (the fire service cars of the group); declare the real number.` : "")
-    : "";
+  // Series keep their color whichever are shown (color follows the run).
+  const evSeries = [{ key: 1, ev, name: ev.held ? `${ev.held} held for firefighters, ${ev.cars} carrying` : `Every car (${ev.cars})`, short: ev.held ? `${ev.held} held` : "Every car" }];
+  if (ev.held && s.evacuationAllCars) evSeries.push({ key: 2, ev: s.evacuationAllCars, name: `Every car (${s.evacuationAllCars.cars})`, short: "Every car" });
+  if (pl.standbyCars) evSeries.push({ key: 3, ev: pl.evacuation, name: `Standby power, ${carsText(pl.standbyCars)} of each group`, short: "Standby" });
+  const evFigs = figs([
+    ["50% out", [ev.minutes50.toFixed(1), "min"], ""],
+    ["90% out", [ev.minutes90.toFixed(1), "min"], ""],
+    ["100% out", ev.complete ? [ev.minutes100.toFixed(1), "min"] : ["–", ""], target ? `target ${target} min` : "no target declared"],
+  ]);
+  const evText = (ev.complete
+    ? `${ev.people.toLocaleString()} people, everyone ready at once. The cars empty the fire floor (${fireFloor}) first, clear in ${mins(ev.fireFloorOut)}, then the floors above it nearest first, then those below; the top floor is clear in ${mins(ev.topFloor)}.`
+    : `Not everyone is out within ${mins(ev.minutes100)}.`)
+    + (ev.held ? ` ${cap(carsText(ev.held))} ${ev.held === 1 ? "is" : "are"} held for firefighters from the start, the conservative case the checklist judges.` : "")
+    + (col.complete ? ` Ordinary collective control would leave the top floor until ${mins(col.topFloor)}.` : "")
+    + (s.zones?.length ? ` By zone, everyone out in: ${s.zones.map((z) => `${z.name.toLowerCase()} ${mins(z.evacuation.minutes100)}`).join(", ")}.` : "")
+    + (target ? "" : " Declare the evacuation target agreed with the fire engineer to judge it.");
+
+  // Power loss on standby power (ADR-0026, ADR-0027).
+  const plFigs = figs([
+    ["Longest trapped", pl.complete ? dur(pl.worstReleased) : [">60", "min"], `${pl.trapped.mean.toFixed(0)} people in the cars`],
+    ["Service on standby", [Math.round(pl.servicePercent), "%"], `of the morning demand, interval ${pl.serviceInterval.toFixed(0)} s`],
+    ["Standby power", [Math.round(pl.powerKW).toLocaleString(), "kW"], `${carsText(pl.standbyCars)} of each group at once`],
+  ]);
+  const plText = `The power fails ${pl.failMinute} minutes into the morning rush. Standby power starts within ${pl.startSeconds.toFixed(0)} s and lowers ${carsText(pl.standbyCars)} of each group at a time to the lobby, fullest first: everyone is out of the cars in ${durText(pl.allReleased.mean)} on average. Then those cars run a limited service.`
+    + (pl.assumed ? ` ${cap(carsText(pl.standbyCars))} is assumed (the fire service cars); choose your standby power below.` : "");
 
   const cl = a.checklist;
   const order = ["fail", "warn", "needs-input", "pass", "not-applicable"];
@@ -1340,11 +1573,16 @@ function renderSafety() {
     <div class="scenario"><div class="body">
       <div class="title"><span>One car out of service ${hb("oneCarOut")}</span>${statusPill(onePass ? "pass" : "warn")}</div><p>${esc(oneText)}</p></div></div>
     <div class="scenario"><div class="body">
-      <div class="title"><span>Fire recall and firefighter service ${hb("recallScenario")}</span><span class="pill ${fr.complete ? "st-info" : "st-fail"}">${icon(fr.complete ? "fire" : "x")}${fr.complete ? "Measured" : "Fail"}</span></div><p>${esc(frText)}</p></div></div>
+      <div class="title"><span>Fire recall and firefighter service ${hb("recallScenario")}</span>${fr.complete && fr.phaseIIComplete ? `<span class="pill st-info">${icon("fire")}Measured</span>` : statusPill("fail")}</div>
+      ${frFigs}<p>${esc(frText)}</p></div></div>
     <div class="scenario"><div class="body">
-      <div class="title"><span>Evacuation by elevator ${hb("evacScenario")}</span><span class="pill ${ev.complete ? "st-info" : "st-fail"}">${icon(ev.complete ? "lift" : "x")}${ev.complete ? "Measured" : "Fail"}</span></div><p>${esc(evText)}</p></div></div>
-    ${plText ? `<div class="scenario"><div class="body">
-      <div class="title"><span>Power loss on standby power ${hb("powerScenario")}</span><span class="pill ${plOK ? "st-info" : "st-fail"}">${icon(plOK ? "bolt" : "x")}${plOK ? "Measured" : "Fail"}</span></div><p>${esc(plText)}</p>${pl.assumed ? `<button type="button" class="btn small" data-answer="standbyCars">Cars on standby power</button>` : ""}</div></div>` : ""}
+      <div class="title"><span>Evacuation by elevator ${hb("evacScenario")}</span>${judged("guide-evacuation-time", ev.complete, "lift")}</div>
+      ${evFigs}${evacChart(evSeries, target, fireFloor)}<p>${esc(evText)}</p></div></div>
+    <div class="scenario"><div class="body">
+      <div class="title"><span>Power loss on standby power ${hb("powerScenario")}</span>${judged("guide-evacuation-standby", pl.complete, "bolt")}</div>
+      ${plFigs}<p>${esc(plText)}</p>
+      <h4 class="mini">How big the standby power must be ${hb("standbyTable")}</h4>
+      ${standbyTable(pl, target)}</div></div>
 
     ${renderEnergyResult(a.energy)}
 
@@ -1365,6 +1603,7 @@ function renderSafety() {
         </div>
       </details>`).join("")}
     <p class="disclaimer">${esc(cl.disclaimer)}</p>`;
+  wireEvacChart(out.querySelector(".evac-chart"), evSeries);
 }
 
 const VERDICT = {
@@ -1931,6 +2170,7 @@ function cmpValue(kind, v, unit) {
   switch (kind) {
     case "wh": return `${v.toFixed(1)} Wh`;
     case "kwh": return `${Math.round(v).toLocaleString()} kWh`;
+    case "kw": return `${Math.round(v).toLocaleString()} kW`;
     case "money": return `${unit} ${Math.round(v).toLocaleString()}`;
     case "count": return String(Math.round(v));
     case "s": return `${v.toFixed(1)} s`;
