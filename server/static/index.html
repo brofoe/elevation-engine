@@ -175,6 +175,21 @@
             <div class="input"><input id="speed" type="number" min="0.25" max="12" step="0.1" inputmode="decimal" list="speeds"><span class="unit" data-unit="speed">m/s</span></div>
           </label>
         </div>
+        <div class="stack car-kind">
+          <div class="field"><span>Car type <button class="help" data-help="carType"></button></span>
+            <div class="seg block" role="group" aria-label="Car type" id="carTypeSeg">
+              <button type="button" data-type="passenger">Passenger</button>
+              <button type="button" data-type="stretcher">Stretcher</button>
+            </div>
+          </div>
+          <div class="field"><span>Fire service <button class="help" data-help="fireService"></button></span>
+            <div class="seg block" role="group" aria-label="Fire service cars" id="fsSeg">
+              <button type="button" data-fs="group" id="fsGroupBtn">From these</button>
+              <button type="button" data-fs="separate">Separate</button>
+            </div>
+          </div>
+        </div>
+        <small class="hint car-kind-hint" id="carKindHint"></small>
         <datalist id="loads"></datalist>
         <datalist id="speeds"></datalist>
         <button type="button" class="btn primary block" id="recommendBtn" data-help="recommend"><svg class="i"><use href="#i-spark"/></svg>Recommend a design</button>
@@ -398,6 +413,7 @@
         <span><i class="recalled"></i>Recalled</span>
         <span><i class="wait"></i>Waiting (▲ up, ▼ down)</span>
         <span id="fireKey" hidden><i class="fire"></i>Fire floor<span id="crewKey"> · <i class="crews"></i>Crews below it</span></span>
+        <span id="fsKey" hidden><b class="fs-tag">FS</b><span id="fsKeyText">Fire service car</span></span>
         <span class="legend-tip">Click a car for what-ifs</span>
       </div>
     </section>

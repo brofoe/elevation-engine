@@ -68,12 +68,15 @@ type frame struct {
 	// takes the fire service cars, or an evacuation fire floor first),
 	// Staging where the crews go, and FireCars the cars firefighters take
 	// or hold (ADR-0027).
-	Fire     int            `json:"fire,omitempty"`
-	Staging  int            `json:"staging,omitempty"`
-	FireCars []int          `json:"fireCars,omitempty"`
-	Cars     []carFrame     `json:"cars"`
-	Waiting  [][2]int       `json:"waiting"`        // per floor from 1: [up, down]
-	Live     *scenario.Live `json:"live,omitempty"` // refreshed about 5 times a second
+	Fire     int   `json:"fire,omitempty"`
+	Staging  int   `json:"staging,omitempty"`
+	FireCars []int `json:"fireCars,omitempty"`
+	// FireService is the project's fire service cars from the group, at
+	// all times, for the FS marks (ADR-0033).
+	FireService []int          `json:"fireService,omitempty"`
+	Cars        []carFrame     `json:"cars"`
+	Waiting     [][2]int       `json:"waiting"`        // per floor from 1: [up, down]
+	Live        *scenario.Live `json:"live,omitempty"` // refreshed about 5 times a second
 	// Emergency is the figures of a fire recall or power failure in
 	// progress (ADR-0032), refreshed with Live.
 	Emergency *scenario.Emergency `json:"emergency,omitempty"`
@@ -294,6 +297,7 @@ func (ses *session) frame(withMetrics bool) frame {
 	if f.Fire, f.Staging = p.FireShown(); f.Fire > 0 {
 		f.FireCars = p.FireCars()
 	}
+	f.FireService = p.FireServiceCars()
 	if out, standby := p.PowerOut(); standby {
 		f.Power = "standby"
 	} else if out {

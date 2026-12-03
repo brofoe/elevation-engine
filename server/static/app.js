@@ -834,6 +834,102 @@ function renderCarChoices() {
     ? (min && sameFireCar(fc, min) ? `The ${code} minimum: ${fireCarText(min)}, taking a stretcher. Edit below if yours differ.` : "Your fire service cars, outside the passenger group.")
     : `The passenger cars are the fire service cars${codeInfo()?.fireService ? ` (${codeInfo().fireService.basis})` : ""}, so they must meet the fire service size and serve every floor.${min ? ` Separate cars start at the ${code} minimum: ${fireCarText(min)}.` : ""}`);
   $("fcMinimum").hidden = !fc || !min || sameFireCar(fc, min);
+
+  // The Elevators card's quick switches (ADR-0033).
+  for (const b of $("carTypeSeg").children) b.setAttribute("aria-pressed", String((b.dataset.type === "stretcher") === (shape === "stretcher")));
+  const st = $("carTypeSeg").querySelector("[data-type=stretcher]");
+  st.disabled = !opt?.stretcher && shape !== "stretcher";
+  st.title = st.disabled ? `No standard stretcher car fits ${load} under ${code}` : "";
+  for (const b of $("fsSeg").children) b.setAttribute("aria-pressed", String(b.dataset.fs === (fc ? "separate" : "group")));
+  const n = fireServiceCount();
+  setText($("fsGroupBtn"), n ? `${n} of these` : "From these");
+  renderCarKindHint();
+}
+
+// fireServiceCount is how many of the group's cars the code makes fire
+// service cars (its rules file's header).
+function fireServiceCount() {
+  const n = codeInfo()?.fireService?.cars || 0;
+  return Math.min(n, state.started?.cars || n);
+}
+
+// renderCarKindHint says, under the Elevators card's switches, which cars
+// are the fire service cars and how to change them.
+function renderCarKindHint() {
+  const fc = comp().fireServiceCar;
+  const ids = state.frame?.fireService || [];
+  let hint = "";
+  if (fc) hint = `${fc.count || 1} separate fire service car${(fc.count || 1) === 1 ? "" : "s"} of ${U.fmt("mass", fc.ratedLoadKg)}, set under Code & fire.`;
+  else if (ids.length) hint = `Fire service: ${ids.map(carLabel).join(" and ")}. Click another car in the run to swap.`;
+  setText($("carKindHint"), hint);
+  const key = $("fsKey");
+  key.hidden = !ids.length;
+}
+
+// zoneStart is the across-zone number of the first car of car i's zone.
+function zoneStart(i) {
+  let first = 0;
+  for (const z of state.started?.zones || []) {
+    if (i < first + z.cars) return first;
+    first += z.cars;
+  }
+  return first;
+}
+
+// fireServiceSwap is what making car i a fire service car would do: the
+// group's chosen cars (numbered from 1 in their group, oldest choice first,
+// as compliance.Project.FireCars) and the car it replaces; null when car i
+// can't be one (separate fire service cars, already one, another zone).
+function fireServiceSwap(i) {
+  const ids = state.frame?.fireService || [];
+  if (comp().fireServiceCar || !ids.length || ids.includes(i)) return null;
+  const first = zoneStart(ids[0]);
+  if (zoneStart(i) !== first) return null;
+  const base = comp().fireCars?.length ? comp().fireCars.filter((n) => ids.includes(first + n - 1)) : ids.map((id) => id - first + 1);
+  const next = [...base, i - first + 1].slice(-ids.length);
+  const dropped = first + base.find((n) => !next.includes(n)) - 1;
+  return { next, dropped };
+}
+
+// makeFireCar makes car i one of the project's fire service cars in place
+// of the oldest choice: the live run takes it after a recall from now on.
+function makeFireCar(i) {
+  const swap = fireServiceSwap(i);
+  if (!swap) return;
+  comp().fireCars = swap.next;
+  toast(`${carLabel(i)} is now a fire service car, in place of ${carLabel(swap.dropped)}.`);
+  onComplianceChanged();
+  // An evacuation holds its fire service cars from the start: run it again.
+  if (currentMode() === "evacuation" && currentDispatch() === "fire") startRun({ replay: false });
+}
+
+// setFireCarMode switches between the group's cars as fire service cars
+// and separate ones, which start from the code minimum (its rules file:
+// IBC §3007 two 1,600 kg cars; EN 81-72 one stretcher lift).
+function setFireCarMode(separate) {
+  const c = comp();
+  if (separate === !!c.fireServiceCar) return;
+  if (!separate) c.fireServiceCar = undefined;
+  else {
+    const min = carOptions()?.fireCar;
+    const fs = codeInfo()?.fireService;
+    c.fireServiceCar = min ? structuredClone(min)
+      : { count: fs?.cars || 1, ratedLoadKg: fs?.ratedLoadKg || 1600, speed: 0, size: { widthMm: 0, depthMm: 0, doorMm: 0 } };
+  }
+  renderCompliance();
+  onComplianceChanged();
+}
+
+// setCarShape picks the car size: typical, the stretcher option or custom.
+function setCarShape(shape) {
+  if (shape === carShape()) return;
+  const c = comp();
+  state.customCar = shape === "custom";
+  if (shape === "typical") c.car = { widthMm: 0, depthMm: 0, doorMm: 0 };
+  else if (shape === "stretcher") c.car = { ...carOptions().stretcher };
+  else if (!c.car.widthMm && state.evaluation?.typicalCar) c.car = { ...state.evaluation.typicalCar }; // start from the car assumed now
+  renderCompliance();
+  onComplianceChanged();
 }
 
 // applyRemedy makes a one-click change from the car options: the stretcher
@@ -1048,31 +1144,23 @@ function wireCompliance() {
   }
   $("fireCarSeg").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-fc]");
-    const c = comp();
-    if (!b || (b.dataset.fc === "separate") === !!c.fireServiceCar) return;
-    if (b.dataset.fc === "group") c.fireServiceCar = undefined;
-    else {
-      // Start from the code minimum (its rules file: IBC §3007 two
-      // 1,600 kg cars; EN 81-72 one stretcher lift), checked by the server.
-      const min = carOptions()?.fireCar;
-      const fs = codeInfo()?.fireService;
-      c.fireServiceCar = min ? structuredClone(min)
-        : { count: fs?.cars || 1, ratedLoadKg: fs?.ratedLoadKg || 1600, speed: 0, size: { widthMm: 0, depthMm: 0, doorMm: 0 } };
-    }
-    renderCompliance();
-    onComplianceChanged();
+    if (b) setFireCarMode(b.dataset.fc === "separate");
+  });
+  $("fsSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-fs]");
+    if (b) setFireCarMode(b.dataset.fs === "separate");
+  });
+  $("carTypeSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-type]");
+    if (!b || b.disabled) return;
+    if (b.dataset.type === "stretcher") setCarShape("stretcher");
+    else if (carShape() === "stretcher") setCarShape("typical");
   });
   $("fcMinimum").addEventListener("click", () => applyRemedy("fireCar"));
   $("carShapeSeg").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-shape]");
-    if (!b || b.disabled || b.dataset.shape === carShape()) return;
-    const c = comp();
-    state.customCar = b.dataset.shape === "custom";
-    if (b.dataset.shape === "typical") c.car = { widthMm: 0, depthMm: 0, doorMm: 0 };
-    else if (b.dataset.shape === "stretcher") c.car = { ...carOptions().stretcher };
-    else if (!c.car.widthMm && state.evaluation?.typicalCar) c.car = { ...state.evaluation.typicalCar }; // start from the car assumed now
-    renderCompliance();
-    onComplianceChanged();
+    if (!b || b.disabled) return;
+    setCarShape(b.dataset.shape);
     if (b.dataset.shape === "custom") $("carWidth").focus();
   });
   $("safetyOut").addEventListener("click", (e) => {
@@ -1188,7 +1276,7 @@ function onStarted(m) {
       b.type = "button";
       b.className = "car-chip";
       b.dataset.car = car;
-      b.innerHTML = `<span class="dot"></span>${esc(m.cars > 10 ? carLabel(car).replace("Car ", "") : carLabel(car))}<span class="meta"></span>`;
+      b.innerHTML = `<span class="dot"></span>${esc(m.cars > 10 ? carLabel(car).replace("Car ", "") : carLabel(car))}<b class="fs-tag" hidden title="Fire service car">FS</b><span class="meta"></span>`;
       b.setAttribute("aria-label", carLabel(car));
       b.addEventListener("click", () => {
         const r = b.getBoundingClientRect();
@@ -1261,6 +1349,14 @@ function onFrame(fr) {
     const text = compact ? `${status2} · ${c.load}` : `${status} · ${c.load}/${capacity}${c.armed && !c.stuck ? " · fault armed" : ""}`;
     const meta = chip.querySelector(".meta");
     if (meta.textContent !== text) meta.textContent = text;
+    const fsTag = chip.querySelector(".fs-tag");
+    const notFS = !fr.fireService?.includes(c.id);
+    if (fsTag.hidden !== notFS) fsTag.hidden = notFS;
+  }
+  const fsKey = JSON.stringify(fr.fireService || []);
+  if (fsKey !== state.fsKey) {
+    state.fsKey = fsKey;
+    renderCarKindHint();
   }
   // The chips re-wrap as their text changes length. Let their area only
   // grow during a run, so the view below doesn't jump up and down (a
@@ -1418,6 +1514,8 @@ function renderMenu() {
       ? ["release", "check", "Release fault", c.stuck ? "Levels to the nearest floor and lets riders out." : "Cancels the armed fault."]
       : ["stick", "alert", "Stuck between floors", "Stops dead in the shaft with riders trapped until released. A parked car sticks as soon as it next moves."]);
   }
+  const fsSwap = fireServiceSwap(i);
+  if (fsSwap) items.push(["makeFireCar", "fire", "Make it a fire service car", `Firefighters take it in a fire, in place of ${carLabel(fsSwap.dropped)}. Changes the project.`]);
   if (c.recalled) {
     const below = state.frame?.staging;
     items.unshift(["firefighter", "fire", "Firefighter service (Phase II)", below
@@ -2636,7 +2734,8 @@ function wire() {
   $("carMenu").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-kind]");
     if (!b) return;
-    send({ type: "action", kind: b.dataset.kind, car: state.menuCar });
+    if (b.dataset.kind === "makeFireCar") makeFireCar(state.menuCar);
+    else send({ type: "action", kind: b.dataset.kind, car: state.menuCar });
     closeMenu();
   });
   document.addEventListener("pointerdown", (e) => {
@@ -2792,7 +2891,8 @@ function renderSummaries() {
   setText($("buildingSum"), `${preset ? `${preset.name}: ` : ""}${b.floors} floors, ${U.fmt("length", b.floorHeight)} each, ${b.population.toLocaleString()} people`);
   setText($("targetsSummary"), `≤ ${c.maxInterval} s · ≥ ${c.minHC5Percent}%`);
   const plan = state.evaluation;
-  setText($("elevatorsSum"), plan ? describePlan(plan) : "");
+  const kind = [carShape() === "stretcher" ? "stretcher cars" : "", comp().fireServiceCar ? "separate fire service cars" : ""].filter(Boolean).join(", ");
+  setText($("elevatorsSum"), plan ? describePlan(plan) + (kind ? `; ${kind}` : "") : "");
   if (state.catalog) {
     const code = state.catalog.codes?.find((x) => x.id === comp().code);
     const ff = comp().fireFloor > 1 && comp().fireFloor <= b.floors ? comp().fireFloor : b.floors;

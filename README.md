@@ -5,7 +5,7 @@ Size, simulate and safety-check the elevators of a high-rise building. It is bui
 > **Screening aid only, not a compliance certification.** Code clauses and limits are UNVERIFIED until checked against the adopted code editions. The authority having jurisdiction and a qualified elevator consultant decide compliance.
 
 - **Design doc:** [docs/DESIGN.md](docs/DESIGN.md) (requirements, architecture, tool choices, testing).
-- **Decisions:** [docs/adr](docs/adr), 32 records.
+- **Decisions:** [docs/adr](docs/adr), 33 records.
 - **Assumptions and the code rules modelled:** [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), also in the app's Report tab as a printable page.
 - **Demo script:** [docs/DEMO.md](docs/DEMO.md).
 
@@ -32,7 +32,7 @@ The tabs are **Simulate**, **Compare A·B**, **Report** and **Inspector**. The h
 **New here? Take the tour.** It is offered on the first visit and from the **Tour** button: about three minutes, it drives the app through every step below, the three safety scenarios included, and gives your design back at the end.
 
 1. **Pick a preset** (Building, left). There are six, from a 12-floor office to a 60-floor supertall that needs zoning. Edit floors, population and targets as needed.
-2. **Press Recommend a design** (Elevators). It fills cars, rated load and speed with the smallest group that meets the targets, or a zoning plan. Any value can then be overridden. If those cars can't be the code's fire service cars, it shows both ways to get them (separate cars, or the group's cars as stretcher cars) with the hoistways each takes, and **Compare both** sets them side by side. The **Design check** (right) updates as you type.
+2. **Press Recommend a design** (Elevators). It fills cars, rated load and speed with the smallest group that meets the targets, or a zoning plan. Any value can then be overridden. If those cars can't be the code's fire service cars, it shows both ways to get them (separate cars, or the group's cars as stretcher cars) with the hoistways each takes, and **Compare both** sets them side by side. **Car type** (Passenger or Stretcher) and **Fire service** (some of these cars, or separate ones) are switches in the same card; click a car in the run to make it a fire service car. The **Design check** (right) updates as you type.
 3. **Watch it run** (center).
    - Controls: play/pause (Space), step (`.`), 1×/10×/100×, and a 2D or 3D view.
    - Traffic: up-peak, lunch, two-way or evacuation (fire floor first, with the fire service cars held for firefighters, as the safety check runs it).

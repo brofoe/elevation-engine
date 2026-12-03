@@ -663,7 +663,8 @@ export class View3D {
         ropes.set([cx, y + k.h, 0, cx, k.topY, 0, cx + 0.35, k.cw.position.y + 0.9, -SHAFT_D / 2 + 0.35, cx + 0.35, k.topY, -SHAFT_D / 2 + 0.35], i * 12);
         // Label: car name, floor and direction.
         const arrow = c.stuck ? "■" : c.direction > 0 ? "▲" : c.direction < 0 ? "▼" : "";
-        const text = `${this.carLabel(i).replace("Car ", "")} · ${c.floor === 1 ? "L" : c.floor}${arrow ? " " + arrow : ""}`;
+        const fs = f.fireService?.includes(i) ? "FS " : ""; // a fire service car (ADR-0033)
+        const text = `${fs}${this.carLabel(i).replace("Car ", "")} · ${c.floor === 1 ? "L" : c.floor}${arrow ? " " + arrow : ""}`;
         const key = text + "|" + col.getHexString();
         if (key !== k.labelKey) {
           k.labelKey = key;

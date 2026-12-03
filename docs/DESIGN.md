@@ -92,9 +92,9 @@ Only `main`, `server` and `store` do I/O; `report` and `slide` write to a passed
 ## 6. How it was built (SDLC)
 
 - **Thin end to end first** (ADR-0001). Each step left the product usable and demoable: engine → sizing → simulation validation → safety and compliance → report → UI → zoning → compare → customer requirements R1–R5.
-- **A decision record for every real choice.** 32 ADRs, each with the options considered and the one chosen. Recent ones compare at least three genuinely different approaches.
+- **A decision record for every real choice.** 33 ADRs, each with the options considered and the one chosen. Recent ones compare at least three genuinely different approaches.
 - **A fix log** ([FIXES.md](FIXES.md)). Each entry gives the symptom, cause, fix and the guard that stops a repeat. Its lessons are condensed into the project instructions, for example: never rewrite a clickable element every frame; a nil slice encodes as `null`; a needs-input fix must only ask for declarable facts.
-- **Tests sized to the risk** (102 test functions):
+- **Tests sized to the risk** (103 test functions):
   - **unit tests** on each package's main path and its safety-critical edges;
   - **determinism tests**: the same seed replays identically, a saved run with what-ifs replays exactly, and a captured slide hashes the same twice;
   - **golden files** lock the architect-facing output: `size`, `validate` and `check` text, and the report's HTML, CSV, workbook and verdict;
@@ -168,3 +168,4 @@ The known limits are listed per area in [ASSUMPTIONS.md](ASSUMPTIONS.md) and in 
 | [0030](adr/0030-the-assumptions-in-the-app.md) | The assumptions document in the app, as a printed page |
 | [0031](adr/0031-a-compact-workspace.md) | A compact workspace: folding cards, sliding panels and a check bar |
 | [0032](adr/0032-ending-an-emergency.md) | Ending an emergency in the live run, with its figures |
+| [0033](adr/0033-car-type-and-chosen-fire-service-cars.md) | Car type and the fire service cars, chosen where the cars are |

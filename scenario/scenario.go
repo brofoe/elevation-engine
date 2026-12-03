@@ -121,6 +121,9 @@ type Action struct {
 	// fire, for Recall and Firefighter. 0 (files saved before ADR-0027)
 	// means the car's top floor.
 	Floor int `json:"floor,omitempty"`
+	// IDs are, for Recall, which cars of their group the fire service cars
+	// are (ADR-0033); none means the first Cars.
+	IDs []int `json:"ids,omitempty"`
 }
 
 // Defaults returns a file for the 20-floor office preset with the
@@ -188,6 +191,7 @@ type Player struct {
 	evacFire  bool       // the evacuation runs fire floor first with the fire cars held
 	evac      study.Fire // the fire it started with
 	taken     []bool     // fire service cars taken so far after a recall
+	takeIDs   []int      // which cars of their group they are
 	takeZone  int        // the group they come from
 	takeFloor int        // where they go
 	recall    *recallTrack
@@ -211,6 +215,9 @@ type powerTrack struct {
 func NewPlayer(f File) (*Player, error) {
 	plan, err := f.Evaluate()
 	if err != nil {
+		return nil, err
+	}
+	if err := f.Compliance.Validate(); err != nil {
 		return nil, err
 	}
 	p := &Player{Mode: f.Run.Mode, plan: plan, results: plan.Results()}
@@ -261,9 +268,9 @@ func NewPlayer(f File) (*Player, error) {
 				}
 			}
 		case p.Mode == Evacuation && p.evacFire:
-			held := 0
+			var held []int
 			if i == fireZone {
-				held = p.Fire.Cars
+				held = p.Fire.CarIDs()
 			}
 			if s, err = study.FireEvacuationSim(cfg, z.Population, p.Fire.Floor, held); err != nil {
 				return nil, err
@@ -360,21 +367,38 @@ func (p *Player) SetCompliance(c compliance.Project) error {
 // FireCars returns the cars (numbered across the zones) firefighters take
 // after a recall, or hold in an evacuation fire floor first.
 func (p *Player) FireCars() []int {
-	zone, n := study.FireZone(p.results, p.evac), p.evac.Cars
+	zone, ids := study.FireZone(p.results, p.evac), p.evac.CarIDs()
 	if p.taken != nil {
-		zone, n = p.takeZone, len(p.taken)
+		zone, ids = p.takeZone, p.takeIDs
 	} else if !(p.Mode == Evacuation && p.evacFire) {
 		return nil
 	}
+	return p.across(zone, ids)
+}
+
+// FireServiceCars returns the project's fire service cars taken from the
+// group (numbered across the zones), whatever is happening: the cars the
+// run marks FS. None with separate fire service cars.
+func (p *Player) FireServiceCars() []int {
+	if p.Fire.Cars == 0 {
+		return nil
+	}
+	return p.across(study.FireZone(p.results, p.Fire), p.Fire.CarIDs())
+}
+
+// across numbers zone's cars ids across the zones.
+func (p *Player) across(zone int, ids []int) []int {
 	first := 0
 	for _, g := range p.Groups[:zone] {
 		first += len(g.Cars)
 	}
-	var ids []int
-	for c := range min(n, len(p.Groups[zone].Cars)) {
-		ids = append(ids, first+c)
+	var out []int
+	for _, c := range ids {
+		if c < len(p.Groups[zone].Cars) {
+			out = append(out, first+c)
+		}
 	}
-	return ids
+	return out
 }
 
 // WaitingAt returns how many passengers wait at floor to go up and down,
@@ -412,7 +436,7 @@ func (p *Player) Do(kind string, car int) error {
 	a := Action{Tick: p.Tick(), Kind: kind, Car: car}
 	switch kind {
 	case Recall:
-		a.Car, a.Cars, a.Floor = 0, p.Fire.Cars, p.Fire.Staging()
+		a.Car, a.Cars, a.Floor, a.IDs = 0, p.Fire.Cars, p.Fire.Staging(), slices.Clone(p.Fire.IDs)
 	case Firefighter:
 		if _, z, s := p.Car(car); s != nil && p.servesStaging(z) {
 			a.Floor = p.Fire.Staging()
@@ -445,7 +469,17 @@ func (p *Player) apply(a Action) error {
 		if a.Cars > 0 && a.Floor > 0 { // firefighters take the fire service cars as each is back
 			p.takeFloor = a.Floor
 			p.takeZone = study.FireZone(p.results, study.Fire{Floor: a.Floor + 1})
-			p.taken = make([]bool, min(a.Cars, len(p.Groups[p.takeZone].Cars)))
+			ids := a.IDs
+			if len(ids) == 0 {
+				ids = study.FirstCars(a.Cars)
+			}
+			p.takeIDs = nil
+			for _, c := range ids {
+				if c < len(p.Groups[p.takeZone].Cars) {
+					p.takeIDs = append(p.takeIDs, c)
+				}
+			}
+			p.taken = make([]bool, len(p.takeIDs))
 		}
 		p.recall = &recallTrack{start: p.Tick()}
 		p.applied = append(p.applied, a)
@@ -550,7 +584,7 @@ func (p *Player) Step() {
 	}
 	p.applyDue()
 	if p.taken != nil {
-		_, _ = study.TakeFireCars(p.Groups[p.takeZone], p.taken, p.takeFloor) // a car the user already sent is skipped
+		_, _ = study.TakeFireCars(p.Groups[p.takeZone], p.takeIDs, p.taken, p.takeFloor) // a car the user already sent is skipped
 	}
 	p.track()
 }
@@ -565,7 +599,7 @@ func (p *Player) track() {
 		if r.crewsUp == 0 && p.taken != nil && slices.Index(p.taken, false) < 0 {
 			g := p.Groups[p.takeZone]
 			up := true
-			for c := range p.taken {
+			for _, c := range p.takeIDs {
 				car := &g.Cars[c]
 				up = up && car.PhaseII == p.takeFloor && car.Floor == p.takeFloor && car.State == sim.DoorsOpen
 			}

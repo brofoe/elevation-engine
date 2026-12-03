@@ -232,8 +232,31 @@ func FireFloor(p Project, plan design.Plan) int {
 func FireFor(p Project, plan design.Plan) study.Fire {
 	f := study.Fire{Floor: FireFloor(p, plan)}
 	zones := plan.Results()
-	f.Cars = FirefighterCars(p, zones[study.FireZone(zones, f)].Cars)
+	group := zones[study.FireZone(zones, f)].Cars
+	f.Cars = FirefighterCars(p, group)
+	if len(p.FireCars) > 0 && f.Cars > 0 {
+		f.IDs = fireCarIDs(p.FireCars, f.Cars, group)
+	}
 	return f
+}
+
+// fireCarIDs returns n fire service cars of a group of groupCars, as car
+// indices in ascending order: the latest chosen first (chosen are car
+// numbers from 1, in the order chosen), then the lowest-numbered others.
+func fireCarIDs(chosen []int, n, groupCars int) []int {
+	var ids []int
+	for i := len(chosen) - 1; i >= 0 && len(ids) < n; i-- {
+		if c := chosen[i] - 1; c < groupCars && !slices.Contains(ids, c) {
+			ids = append(ids, c)
+		}
+	}
+	for c := 0; len(ids) < n && c < groupCars; c++ {
+		if !slices.Contains(ids, c) {
+			ids = append(ids, c)
+		}
+	}
+	slices.Sort(ids)
+	return ids
 }
 
 // StandbyCars returns how many cars of each group standby power runs at
@@ -322,6 +345,11 @@ type Project struct {
 	// FireFloor is the floor the fire scenarios put the fire on (ADR-0027);
 	// 0 means the top floor.
 	FireFloor int `json:"fireFloor,omitempty"`
+	// FireCars are the group's cars the architect chose as its fire service
+	// cars (ADR-0033), numbered from 1 in the group serving the floor below
+	// the fire, in the order chosen: the latest choices win. Empty: the
+	// first cars.
+	FireCars []int `json:"fireCars,omitempty"`
 }
 
 // TypicalCarSize returns the interior and door of a typical car for a rated
@@ -448,6 +476,11 @@ func (p Project) Validate() error {
 	}
 	if p.FireFloor < 0 || p.FireFloor == 1 {
 		return fmt.Errorf("the fire floor must be above the lobby, got %d", p.FireFloor)
+	}
+	for i, c := range p.FireCars {
+		if c < 1 || c > design.MaxCarsPerGroup || slices.Contains(p.FireCars[:i], c) {
+			return fmt.Errorf("fire service cars must be distinct car numbers from 1 to %d, got %v", design.MaxCarsPerGroup, p.FireCars)
+		}
 	}
 	return nil
 }

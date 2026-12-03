@@ -44,6 +44,30 @@ type Safety struct {
 type Fire struct {
 	Floor int `json:"floor"` // 2 or more
 	Cars  int `json:"cars"`  // fire service cars taken from the group; 0 with separate fire service cars
+	// IDs are which cars they are, as indices in the group serving the
+	// floor below the fire: the architect's choice (ADR-0033), else nil for
+	// the first Cars. The simulated scenarios don't depend on which of the
+	// identical cars it is (so IDs are not part of the cache key); the live
+	// run takes these ones.
+	IDs []int `json:"-"`
+}
+
+// CarIDs returns the fire service cars' indices in their group: IDs, else
+// the first Cars.
+func (f Fire) CarIDs() []int {
+	if len(f.IDs) > 0 {
+		return f.IDs
+	}
+	return FirstCars(f.Cars)
+}
+
+// FirstCars returns the indices 0 to n-1.
+func FirstCars(n int) []int {
+	ids := make([]int, max(0, n))
+	for i := range ids {
+		ids[i] = i
+	}
+	return ids
 }
 
 // Staging returns the floor firefighters ride to: the one below the fire.
@@ -230,7 +254,7 @@ func recallRuns(cfg sim.Config, per5m float64, o Options, staging, fireCars int)
 					arrived[c], crews, up = true, crews+1, s.Tick
 				}
 			}
-			if n, err := TakeFireCars(s, taken, staging); err != nil {
+			if n, err := TakeFireCars(s, FirstCars(k), taken, staging); err != nil {
 				panic(err)
 			} else if n > 0 {
 				ready = s.Tick
@@ -367,16 +391,19 @@ func Evacuate(cfg sim.Config, population int, d sim.Dispatcher) Evacuation {
 }
 
 // FireEvacuationSim returns a group's evacuation (EvacuationSim) with the
-// fire floor and the floors nearest it first, and its first held cars, the
-// fire service cars, held for firefighters: out of service at the lobby,
+// fire floor and the floors nearest it first, and the fire service cars
+// (held, car indices) held for firefighters: out of service at the lobby,
 // carrying nobody (ADR-0027). The live evacuation runs the same one.
-func FireEvacuationSim(cfg sim.Config, population, fireFloor, held int) (*sim.Simulation, error) {
+func FireEvacuationSim(cfg sim.Config, population, fireFloor int, held []int) (*sim.Simulation, error) {
 	s, err := EvacuationSim(cfg, population)
 	if err != nil {
 		return nil, err
 	}
 	s.Dispatcher = sim.Evacuation{FireFloor: fireFloor}
-	for c := range min(held, len(s.Cars)) {
+	for _, c := range held {
+		if c >= len(s.Cars) {
+			continue
+		}
 		if err := s.SetOutOfService(c, true); err != nil {
 			return nil, err
 		}
@@ -384,19 +411,20 @@ func FireEvacuationSim(cfg sim.Config, population, fireFloor, held int) (*sim.Si
 	return s, nil
 }
 
-// TakeFireCars puts firefighters in each of the first len(taken) cars of s
-// once it is recalled and open at the recall level, and sends it nonstop
-// to floor under Phase II (ADR-0027). taken marks the cars already taken;
-// it returns how many it took now. The live fire recall uses it too.
-func TakeFireCars(s *sim.Simulation, taken []bool, floor int) (int, error) {
+// TakeFireCars puts firefighters in each fire service car of s (ids, car
+// indices) once it is recalled and open at the recall level, and sends it
+// nonstop to floor under Phase II (ADR-0027). taken marks the cars already
+// taken, parallel to ids; it returns how many it took now. The live fire
+// recall uses it too.
+func TakeFireCars(s *sim.Simulation, ids []int, taken []bool, floor int) (int, error) {
 	n := 0
-	for c := range taken {
+	for k, c := range ids {
 		car := &s.Cars[c]
-		if !taken[c] && car.Recalled && car.PhaseII == 0 && car.State == sim.DoorsOpen {
+		if !taken[k] && car.Recalled && car.PhaseII == 0 && car.State == sim.DoorsOpen {
 			if err := s.FirefighterService(c, floor); err != nil {
 				return n, err
 			}
-			taken[c] = true
+			taken[k] = true
 			n++
 		}
 	}
@@ -544,7 +572,7 @@ func planRuns(zones []design.Result, fire Fire, held, cars int) []evacRun {
 			continue
 		}
 		cfg.Cars = n
-		s, err := FireEvacuationSim(cfg, r.Population, fire.Floor, h)
+		s, err := FireEvacuationSim(cfg, r.Population, fire.Floor, FirstCars(h))
 		if err != nil {
 			panic(err) // validated by the caller
 		}

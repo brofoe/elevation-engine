@@ -220,6 +220,71 @@ func TestEmergencyEndsAndReplays(t *testing.T) {
 	}
 }
 
+// TestChosenFireServiceCars (ADR-0033): the architect's choice of fire
+// service cars is what the run marks, what a live recall takes to the floor
+// below the fire (and replays), and what an evacuation holds; the latest
+// choices win when there are more than the code asks for.
+func TestChosenFireServiceCars(t *testing.T) {
+	f := Defaults()
+	f.Compliance.FireCars = []int{2, 5, 6} // IBC asks for two: 5 and 6 win
+	live, err := NewPlayer(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := live.FireServiceCars(); !reflect.DeepEqual(got, []int{4, 5}) {
+		t.Fatalf("fire service cars %v, want cars 5 and 6 (4, 5)", got)
+	}
+	for live.Tick() < 3000 {
+		live.Step()
+	}
+	if err := live.Do(Recall, 0); err != nil {
+		t.Fatal(err)
+	}
+	cars := live.Groups[0].Cars
+	for cars[4].PhaseII == 0 || cars[5].PhaseII == 0 {
+		if live.Tick() > 9000 {
+			t.Fatal("firefighters never took cars 5 and 6")
+		}
+		live.Step()
+	}
+	for i := range 4 {
+		if cars[i].PhaseII != 0 {
+			t.Errorf("firefighters took car %d, not a fire service car", i+1)
+		}
+	}
+	f.Run.Actions = live.Actions()
+	f.Compliance.FireCars = nil // the recorded recall keeps its cars
+	replay, err := NewPlayer(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for replay.Tick() < live.Tick() {
+		replay.Step()
+	}
+	if !reflect.DeepEqual(live.Groups[0].Events, replay.Groups[0].Events) {
+		t.Error("replayed event log differs from the live run")
+	}
+
+	e := Defaults()
+	e.Run.Mode, e.Run.Dispatch = Evacuation, FireDispatch
+	e.Compliance.FireCars = []int{3}
+	evac, err := NewPlayer(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := evac.FireCars(); !reflect.DeepEqual(got, []int{0, 2}) {
+		t.Errorf("evacuation holds %v, want cars 1 and 3 (0, 2)", got)
+	}
+	if c := evac.Groups[0].Cars; !c[0].OutOfService || !c[2].OutOfService || c[1].OutOfService {
+		t.Error("the evacuation does not hold cars 1 and 3")
+	}
+	bad := Defaults()
+	bad.Compliance.FireCars = []int{2, 2}
+	if _, err := NewPlayer(bad); err == nil {
+		t.Error("a car chosen twice was accepted")
+	}
+}
+
 // TestEvacuationRunFinishes: a live evacuation, fire floor first with the
 // fire service cars held (ADR-0027), gets everyone out with the other cars
 // in the time the safety check gives; the held cars carry nobody.

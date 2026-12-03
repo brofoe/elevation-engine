@@ -240,6 +240,26 @@ export class Shafts {
         ctx.fillRect(x + g.inset, y0, g.shaftW - 2 * g.inset, y1 - y0);
       }
     }
+    // Fire service cars (ADR-0033): a red edge and FS over the shaft.
+    for (const i of f.fireService || []) {
+      if (i >= info.cars) continue;
+      const z = this.zones[this.zoneOf[i]];
+      const yTop = this.floorBottom(z.top) - g.fh - 4;
+      const x = this.shaftX(i);
+      ctx.strokeStyle = col.critical;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, x + 0.75, yTop + 0.75, g.shaftW - 1.5, g.h - PAD + 4 - yTop - 1.5, 6);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      if (g.shaftW >= 14) {
+        ctx.font = "700 9px system-ui, -apple-system, Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = col.critical;
+        ctx.fillText("FS", x + g.shaftW / 2, yTop - 5);
+      }
+    }
     // Zone names over their groups.
     if (this.zones.length > 1) {
       ctx.font = "600 11px system-ui, -apple-system, Segoe UI, sans-serif";

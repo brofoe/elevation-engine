@@ -558,6 +558,13 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .car-chip.armed .dot { background: transparent; border: 2px dashed var(--critical); }
 .car-chip.recalled .dot { background: var(--serious); }
 .car-chip .meta { color: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; }
+/* Fire service car mark (ADR-0033): chips, the legend, the 2D and 3D views. */
+.fs-tag { display: inline-block; padding: 0 4px; border-radius: 4px; font: 700 10px/15px var(--font-display); letter-spacing: .04em; color: #fff; background: var(--critical); }
+.fs-tag[hidden] { display: none; }
+#fsKey { display: inline-flex; align-items: center; gap: 5px; }
+.car-kind { gap: 10px; }
+.car-kind-hint { display: block; margin-top: -4px; }
+.car-kind-hint:empty { display: none; }
 
 .canvas-wrap {
   position: relative; flex: 1; min-height: 380px;
