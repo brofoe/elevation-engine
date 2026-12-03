@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-03: Standby power left out the separate fire service cars
+- Symptom: with separate fire service cars, the standby power table (the answer to "how big should the generator be") counted only the passenger cars: 138 kW for one car of each group in the 30-floor check, about 113 kW short.
+- Cause: the power options are computed per group in `study`, which knows nothing of separate fire service cars; compliance only replaced their Phase II figures.
+- Fix: `AddSeparateFireCar` adds their peak demand (`PowerLoss.FireCarKW`) to every supply, since fire service elevators run on standby power (IBC §3007.8), and re-selects the project's (`compliance/facts.go`); the UI, report and CSV say it is included.
+- Guard: `TestFireFloor` checks every option is cars × peak + the fire cars' kW; the `check` golden.
+
 ## 2026-12-03: A live recall ignored the fire floor just entered
 - Symptom: with the fire floor set to 14 while the run played, Fire recall sent the crews to floor 19, below the top floor.
 - Cause: a live session builds its `scenario.Player` from the project once, at start; changes in Code & fire strategy never reached it (the standby cars of a power loss had the same gap).

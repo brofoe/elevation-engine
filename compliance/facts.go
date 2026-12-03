@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"elevatorsim/design"
+	"elevatorsim/energy"
 	"elevatorsim/sim"
 	"elevatorsim/study"
 )
@@ -268,7 +269,10 @@ func SelectStandby(s *study.Safety, p Project, plan design.Plan) {
 // AddSeparateFireCar replaces the Phase II figures with those of the
 // separate fire service cars, when the project has them: they are idle at
 // the lobby when the alarm sounds, and run at their own speed (or the
-// high-rise zone's) to the floor below the fire.
+// high-rise zone's) to the floor below the fire. Their peak demand is added
+// to every standby supply, since fire service elevators run on standby
+// power (IBC 2021 §3007.8, EN 81-72; UNVERIFIED). Call it after
+// SelectStandby, on a copy of any shared Options.
 func AddSeparateFireCar(s *study.Safety, p Project, plan design.Plan) error {
 	fc := p.FireServiceCar
 	if fc == nil {
@@ -289,6 +293,14 @@ func AddSeparateFireCar(s *study.Safety, p Project, plan design.Plan) error {
 	fr.FireCars, fr.FireCarsReady, fr.CrewsUp = max(fc.Count, 1), study.Stat{Mean: ready}, study.Stat{Mean: up}
 	fr.WorstCrewsUp, fr.PhaseIIRide = up, up-ready
 	fr.PhaseIIComplete, fr.SeparateFireCar = up < float64(30*60), true
+
+	pl := &s.PowerLoss
+	rise := float64(cfg.Floors-1) * cfg.FloorHeight
+	pl.FireCarKW = float64(fc.Cars()) * energy.DefaultModel().PeakKW(sim.PlanTrip(rise, cfg.Motion), float64(fc.RatedLoadKg))
+	for k := 1; k < len(pl.Options); k++ {
+		pl.Options[k].PowerKW += pl.FireCarKW
+	}
+	pl.Select(pl.StandbyCars)
 	return nil
 }
 

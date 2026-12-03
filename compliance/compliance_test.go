@@ -511,6 +511,16 @@ func TestFireFloor(t *testing.T) {
 	if ev, fr := s.Evacuation, s.FireRecall; ev.Held != 0 || ev.Cars != 6 || !fr.SeparateFireCar || fr.FireCars != 2 || fr.CrewsUp.Mean <= fr.FireCarsReady.Mean {
 		t.Errorf("separate fire service cars: evacuation %+v, recall %+v", ev, fr)
 	}
+	// They run on standby power too, whatever else it runs.
+	pl := s.PowerLoss
+	if pl.FireCarKW <= pl.PeakKWPerCar || pl.PowerKW != pl.Options[pl.StandbyCars].PowerKW {
+		t.Errorf("separate fire service cars on standby power: %.0f kW, a passenger car %.0f kW, selected %.0f kW", pl.FireCarKW, pl.PeakKWPerCar, pl.PowerKW)
+	}
+	for _, opt := range pl.Options[1:] {
+		if math.Abs(opt.PowerKW-pl.FireCarKW-float64(opt.Cars)*pl.PeakKWPerCar) > 0.01 {
+			t.Errorf("standby power for %d cars: %.1f kW, want %d × %.1f + %.1f", opt.Cars, opt.PowerKW, opt.Cars, pl.PeakKWPerCar, pl.FireCarKW)
+		}
+	}
 	if f := FireFor(Project{Code: ASME, FireFloor: 25}, plan); f.Floor != 20 {
 		t.Errorf("a fire above the top floor (the building was made lower): %+v", f)
 	}

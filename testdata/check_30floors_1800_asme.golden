@@ -16,11 +16,11 @@ SAFETY SCENARIOS (simulated)
   Phase II firefighter service, fire on floor 30: firefighters take 1 separate fire service car(s) as each is recalled, to floor 29 below the fire:
     ready at the lobby in 2.1 ± 0.0 s; every crew at floor 29 29.6 ± 0.0 s after the alarm (worst 29.6 s), a 27.5 s ride; their response time not included
   Power loss after 5 min of up-peak, 38.2 people trapped; standby power from 60 s, 89 kW peak per car (UNVERIFIED):
-    1 car(s) of each group, 138 kW: everyone out of the cars in 175.2 s (worst 181.1 s); limited service interval 149.0 s, 20% of demand; evacuation 83.4 min <- assumed; declare standbyCars
-    2 car(s) of each group, 276 kW: everyone out of the cars in 121.9 s (worst 124.3 s); limited service interval 74.5 s, 41% of demand; evacuation 42.3 min
-    3 car(s) of each group, 414 kW: everyone out of the cars in 107.9 s (worst 115.4 s); limited service interval 49.7 s, 61% of demand; evacuation 28.3 min
-    4 car(s) of each group, 552 kW: everyone out of the cars in 94.7 s (worst 97.3 s); limited service interval 37.3 s, 81% of demand; evacuation 21.2 min
-    5 car(s) of each group, 690 kW: everyone out of the cars in 91.2 s (worst 94.9 s); limited service interval 29.8 s, 100% of demand; evacuation 17.5 min <- fewest that meet the evacuation target
+    1 car(s) of each group, 251 kW: everyone out of the cars in 175.2 s (worst 181.1 s); limited service interval 149.0 s, 20% of demand; evacuation 83.4 min <- assumed; declare standbyCars
+    2 car(s) of each group, 389 kW: everyone out of the cars in 121.9 s (worst 124.3 s); limited service interval 74.5 s, 41% of demand; evacuation 42.3 min
+    3 car(s) of each group, 527 kW: everyone out of the cars in 107.9 s (worst 115.4 s); limited service interval 49.7 s, 61% of demand; evacuation 28.3 min
+    4 car(s) of each group, 665 kW: everyone out of the cars in 94.7 s (worst 97.3 s); limited service interval 37.3 s, 81% of demand; evacuation 21.2 min
+    5 car(s) of each group, 804 kW: everyone out of the cars in 91.2 s (worst 94.9 s); limited service interval 29.8 s, 100% of demand; evacuation 17.5 min <- fewest that meet the evacuation target
   Evacuation by elevator, 1800 people, fire on floor 30, everyone ready at once:
     fire floor first, 10 cars, 0 held for firefighters (judged): fire floor out in 1.7 min, top floor out in 1.7 min, 50% in 9.2, 90% in 15.0, everyone in 17.5 min; longest wait 17.1 min
     collective control, every car (comparison): top floor out in 15.2 min, 50% in 7.5, 90% in 14.4, everyone in 17.8 min; longest wait 17.0 min

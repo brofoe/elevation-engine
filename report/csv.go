@@ -259,7 +259,11 @@ func rows(r Report, system string) []row {
 			basis := fmt.Sprintf("standby power from %.0f s runs %s of each group at once (%s)", pl.StartSeconds, plural(pl.StandbyCars, "car"), standbyBasis(pl))
 			stat("Safety", "Power loss: every car lowered, everyone out", pl.AllReleased, "s", "", map[bool]string{true: "measured", false: "fail"}[pl.Complete],
 				fmt.Sprintf("worst %.1f s; %s", pl.WorstReleased, basis))
-			q("Safety", "Power loss: standby power for the elevators", pl.PowerKW, "kW", 0, "", "", "", "peak electrical demand of the standby cars (energy model, UNVERIFIED); add starting current, other loads and margins")
+			note := "peak electrical demand of the standby cars (energy model, UNVERIFIED); add starting current, other loads and margins"
+			if pl.FireCarKW > 0 {
+				note += fmt.Sprintf("; includes %.0f kW for the separate fire service cars", pl.FireCarKW)
+			}
+			q("Safety", "Power loss: standby power for the elevators", pl.PowerKW, "kW", 0, "", "", "", note)
 			q("Safety", "Power loss: limited service interval", pl.ServiceInterval, "s", 1, "", "", "", "the standby cars running the morning rush once everyone is out (up-peak formulas)")
 			q("Safety", "Power loss: limited service, share of demand carried", pl.ServicePercent, "%", 0, "", "", "", "of the morning-rush target demand")
 		}

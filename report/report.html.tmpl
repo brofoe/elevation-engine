@@ -87,7 +87,7 @@
     {{- range $i, $o := .Options}}{{if $i}}
     <tr{{if eq $o.Cars $.Safety.PowerLoss.StandbyCars}} class="sel"{{end}}><td>{{$o.Cars}}{{if eq $o.Cars $.Safety.PowerLoss.StandbyCars}} (this design){{end}}{{if eq $o.Cars $.Safety.PowerLoss.Recommended}} (fewest that meet the target){{end}}</td><td class="n">{{n0 $o.PowerKW}}</td><td class="n">{{if $o.Complete}}{{s $o.AllReleased.Mean}} s{{else}}not within 60 min{{end}}</td><td class="n">interval {{s $o.ServiceInterval}} s, {{pct $o.ServicePercent}}% of demand</td><td class="n">{{if $o.Evacuation.Complete}}{{min $o.Evacuation.Minutes100}} min{{else}}no car for occupants{{end}}</td></tr>{{end}}{{end}}
   </table>
-  <p class="note">Power is each car's peak electrical demand going up full (energy model, UNVERIFIED); the electrical engineer adds motor starting current, other loads and margins. The fire service cars get standby power first and are held for firefighters, so they evacuate nobody.</p>
+  <p class="note">Power is each car's peak electrical demand going up full (energy model, UNVERIFIED); the electrical engineer adds motor starting current, other loads and margins. {{if .FireCarKW}}It includes {{n0 .FireCarKW}} kW for the separate fire service cars, which run on standby power too.{{else}}The fire service cars get standby power first and are held for firefighters, so they evacuate nobody.{{end}}</p>
   {{- end}}{{end}}
 
   {{- with .Energy}}{{$c := .Inputs.Currency}}

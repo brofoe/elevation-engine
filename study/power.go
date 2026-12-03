@@ -24,6 +24,10 @@ type PowerLoss struct {
 	// PeakKWPerCar is one car's peak electrical demand (energy.Model.PeakKW),
 	// the highest of any zone. Status: UNVERIFIED.
 	PeakKWPerCar float64 `json:"peakKWPerCar"`
+	// FireCarKW is the peak demand of separate fire service cars, included
+	// in every supply's PowerKW: fire service elevators run on standby
+	// power whatever else it runs (set by compliance; 0 without them).
+	FireCarKW float64 `json:"fireCarKW,omitempty"`
 	// StandbyOption is the selected supply: Options[StandbyCars].
 	StandbyOption
 	// Options holds every supply from none (index 0) to every car of the
