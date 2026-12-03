@@ -5,7 +5,7 @@ Size, simulate and safety-check the elevators of a high-rise building. It is bui
 > **Screening aid only, not a compliance certification.** Code clauses and limits are UNVERIFIED until checked against the adopted code editions. The authority having jurisdiction and a qualified elevator consultant decide compliance.
 
 - **Design doc:** [docs/DESIGN.md](docs/DESIGN.md) (requirements, architecture, tool choices, testing).
-- **Decisions:** [docs/adr](docs/adr), 31 records.
+- **Decisions:** [docs/adr](docs/adr), 32 records.
 - **Assumptions and the code rules modelled:** [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), also in the app's Report tab as a printable page.
 - **Demo script:** [docs/DEMO.md](docs/DEMO.md).
 

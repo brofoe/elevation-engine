@@ -23,6 +23,8 @@ const (
 	PowerLost     // normal power fails: every car stops where it is
 	StandbyOn     // standby power supplies the elevators; Floor is where cars are lowered
 	PhaseII       // firefighters take a recalled car (Phase II); Target is their floor
+	RecallEnded   // the fire alarm is reset: cars return to normal service
+	PowerRestored // normal power returns: cars return to normal service
 )
 
 func (k EventKind) String() string {
@@ -61,6 +63,10 @@ func (k EventKind) String() string {
 		return "StandbyOn"
 	case PhaseII:
 		return "PhaseII"
+	case RecallEnded:
+		return "RecallEnded"
+	case PowerRestored:
+		return "PowerRestored"
 	}
 	return fmt.Sprintf("EventKind(%d)", int(k))
 }

@@ -124,9 +124,8 @@ func (s *Simulation) returnFloor() int {
 // already stepping out finishes. Once standby power starts (after
 // st.StartTicks), it lowers up to st.Cars cars at a time, riders first, to
 // the lobby, where they open their doors, let everyone out and stay. With
-// no standby power the cars stay where they are. Normal power does not
-// return within a run. The dispatcher is bypassed from then on, and a car
-// already stuck by a fault stays stuck.
+// no standby power the cars stay where they are. The dispatcher is bypassed
+// until RestorePower, and a car already stuck by a fault stays stuck.
 //
 // Simplifications: riders in a car stopped at a landing are trapped too
 // (conservative), and cars are lowered in order of riders aboard.
@@ -242,6 +241,63 @@ func (s *Simulation) FirefighterService(id, floor int) error {
 	return nil
 }
 
+// RestorePower ends a power failure: normal power returns to every car.
+// A car still stopped by the failure levels to the nearest floor and opens
+// its doors there; cars lowered to the lobby go back to normal service
+// (unless Phase I recall is still active), and the dispatcher takes over
+// again. A car stuck by a fault stays stuck until released.
+func (s *Simulation) RestorePower() error {
+	if !s.powerOut {
+		return fmt.Errorf("the power is not out")
+	}
+	s.powerOut, s.standby, s.standbyAt, s.standbyOn = false, Standby{}, 0, false
+	for i := range s.Cars {
+		c := &s.Cars[i]
+		c.powered = false
+		if s.recallFloor == 0 {
+			c.Recalled = false
+		}
+		c.restoreCalls(s)
+		if c.powerHeld {
+			c.powerHeld = false
+			s.level(c)
+		}
+	}
+	s.emit(Event{Kind: PowerRestored, Car: NoCar, Floor: 1})
+	return nil
+}
+
+// EndRecall resets the fire alarm (Phase I recall reset): cars recalled to
+// the lobby, and those firefighters had, go back to normal service; the
+// dispatcher takes over again, and people still waiting are served. The
+// time firefighters take to hand cars back is not modelled.
+func (s *Simulation) EndRecall() error {
+	if s.recallFloor == 0 {
+		return fmt.Errorf("no fire recall is active")
+	}
+	floor := s.recallFloor
+	s.recallFloor = 0
+	for i := range s.Cars {
+		c := &s.Cars[i]
+		if !s.powerOut {
+			c.Recalled = false
+		}
+		c.PhaseII = 0
+		c.restoreCalls(s)
+	}
+	s.emit(Event{Kind: RecallEnded, Car: NoCar, Floor: floor})
+	return nil
+}
+
+// restoreCalls registers a car call for every rider's destination again: an
+// emergency cancels car calls, and riders still aboard when it ends must
+// get where they were going.
+func (c *Car) restoreCalls(s *Simulation) {
+	for _, id := range c.Riders {
+		c.calls[s.passenger(id).Dest] = true
+	}
+}
+
 // StartRecall begins Phase I emergency recall (ASME A17.1 §2.27.3, EN 81-73;
 // UNVERIFIED): car calls are cancelled, hall calls are ignored, nobody else
 // boards, and every car returns nonstop to floor, where its riders leave and
@@ -329,6 +385,13 @@ func (s *Simulation) Release(id int) error {
 		return nil
 	}
 	s.emit(Event{Kind: Released, Car: id, Floor: c.Floor, Load: len(c.Riders)})
+	s.level(c)
+	return nil
+}
+
+// level sends a halted car to the nearest served floor, where it opens
+// its doors.
+func (s *Simulation) level(c *Car) {
 	nearest := 1 + int(math.Round(c.Position/s.Building.FloorHeight))
 	nearest = max(1, min(s.Building.Floors, nearest))
 	if !s.Building.Serves(nearest) {
@@ -345,7 +408,7 @@ func (s *Simulation) Release(id int) error {
 	if delta == 0 {
 		c.Floor = nearest
 		c.arrive(s)
-		return nil
+		return
 	}
 	c.trip = PlanTrip(math.Abs(delta), s.Config.Motion)
 	c.tripFrom = c.Position
@@ -354,8 +417,7 @@ func (s *Simulation) Release(id int) error {
 		c.Direction = Down
 	}
 	c.setState(Moving)
-	s.emit(Event{Kind: Departed, Car: id, Floor: c.Floor, Target: nearest, Load: len(c.Riders)})
-	return nil
+	s.emit(Event{Kind: Departed, Car: c.ID, Floor: c.Floor, Target: nearest, Load: len(c.Riders)})
 }
 
 // RecallFloor returns the recall level while Phase I recall is active, else 0.

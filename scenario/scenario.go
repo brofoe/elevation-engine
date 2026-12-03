@@ -9,6 +9,7 @@ package scenario
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"elevatorsim/compliance"
 	"elevatorsim/design"
@@ -101,6 +102,8 @@ const (
 	Release      = "release"      // clear a stuck fault
 	PowerLoss    = "powerLoss"    // normal power fails; standby power lowers Cars cars of each group at a time
 	Firefighter  = "firefighter"  // Phase II: firefighters take a recalled car to Floor
+	ResetAlarm   = "resetAlarm"   // the fire alarm is reset: recall ends, cars return to service
+	RestorePower = "restorePower" // normal power returns: cars return to service
 )
 
 // Action is one what-if, applied when the simulation is at Tick, before the
@@ -108,7 +111,7 @@ const (
 type Action struct {
 	Tick int    `json:"tick"`
 	Kind string `json:"kind"`
-	Car  int    `json:"car"` // car index; ignored for Recall and PowerLoss
+	Car  int    `json:"car"` // car index; ignored for Recall, PowerLoss, ResetAlarm and RestorePower
 	// Cars is, for PowerLoss, the cars of each group standby power runs at
 	// once (0: no standby power), and for Recall, the fire service cars
 	// firefighters take as each is recalled (ADR-0027), as the project had
@@ -187,6 +190,20 @@ type Player struct {
 	taken     []bool     // fire service cars taken so far after a recall
 	takeZone  int        // the group they come from
 	takeFloor int        // where they go
+	recall    *recallTrack
+	power     *powerTrack
+}
+
+// recallTrack and powerTrack follow a live fire recall and power failure
+// for the figures the run shows (Emergency): ticks are 0 until it happens.
+type recallTrack struct {
+	start, allBack, crewsUp int
+}
+
+type powerTrack struct {
+	start, allOut, standbyCars int
+	trapped                    int   // riders in the cars when the power failed
+	out                        []int // per car with riders then: the tick they were out, -1 if it had none
 }
 
 // NewPlayer builds the simulation for f. Actions in f.Run are replayed as
@@ -374,7 +391,7 @@ func (p *Player) WaitingAt(floor int) (up, down int) {
 
 func checkAction(a Action, cars int) error {
 	switch a.Kind {
-	case Recall:
+	case Recall, ResetAlarm, RestorePower:
 		return nil
 	case PowerLoss:
 		if a.Cars < 0 {
@@ -402,6 +419,8 @@ func (p *Player) Do(kind string, car int) error {
 		}
 	case PowerLoss:
 		a.Car, a.Cars = 0, p.standby
+	case ResetAlarm, RestorePower:
+		a.Car = 0
 	}
 	if err := checkAction(a, p.Cars()); err != nil {
 		return err
@@ -428,6 +447,33 @@ func (p *Player) apply(a Action) error {
 			p.takeZone = study.FireZone(p.results, study.Fire{Floor: a.Floor + 1})
 			p.taken = make([]bool, min(a.Cars, len(p.Groups[p.takeZone].Cars)))
 		}
+		p.recall = &recallTrack{start: p.Tick()}
+		p.applied = append(p.applied, a)
+		return nil
+	}
+	if a.Kind == ResetAlarm {
+		if p.RecallFloor() == 0 {
+			return fmt.Errorf("no fire recall is active")
+		}
+		for _, s := range p.Groups {
+			if err := s.EndRecall(); err != nil {
+				return err
+			}
+		}
+		p.taken, p.recall = nil, nil
+		p.applied = append(p.applied, a)
+		return nil
+	}
+	if a.Kind == RestorePower {
+		if out, _ := p.PowerOut(); !out {
+			return fmt.Errorf("the power is not out")
+		}
+		for _, s := range p.Groups {
+			if err := s.RestorePower(); err != nil {
+				return err
+			}
+		}
+		p.power = nil
 		p.applied = append(p.applied, a)
 		return nil
 	}
@@ -441,6 +487,17 @@ func (p *Player) apply(a Action) error {
 				return err
 			}
 		}
+		pt := &powerTrack{start: p.Tick(), standbyCars: a.Cars}
+		for i := range p.Cars() {
+			c, _, _ := p.Car(i)
+			pt.trapped += len(c.Riders)
+			out := -1 // nobody aboard
+			if len(c.Riders) > 0 {
+				out = 0
+			}
+			pt.out = append(pt.out, out)
+		}
+		p.power = pt
 		p.applied = append(p.applied, a)
 		return nil
 	}
@@ -495,6 +552,120 @@ func (p *Player) Step() {
 	if p.taken != nil {
 		_, _ = study.TakeFireCars(p.Groups[p.takeZone], p.taken, p.takeFloor) // a car the user already sent is skipped
 	}
+	p.track()
+}
+
+// track notes when a recall and a power failure reach their milestones.
+func (p *Player) track() {
+	now := p.Tick()
+	if r := p.recall; r != nil {
+		if r.allBack == 0 && p.everyCar(func(c *sim.Car) bool { return c.Recalled || c.PhaseII != 0 || c.State == sim.Halted }) {
+			r.allBack = now
+		}
+		if r.crewsUp == 0 && p.taken != nil && slices.Index(p.taken, false) < 0 {
+			g := p.Groups[p.takeZone]
+			up := true
+			for c := range p.taken {
+				car := &g.Cars[c]
+				up = up && car.PhaseII == p.takeFloor && car.Floor == p.takeFloor && car.State == sim.DoorsOpen
+			}
+			if up {
+				r.crewsUp = now
+			}
+		}
+	}
+	if pt := p.power; pt != nil && pt.allOut == 0 {
+		all := true
+		for i, t := range pt.out {
+			if t != 0 {
+				continue
+			}
+			if c, _, _ := p.Car(i); c.Recalled && len(c.Riders) == 0 {
+				pt.out[i] = now
+			} else {
+				all = false
+			}
+		}
+		if all {
+			pt.allOut = now
+		}
+	}
+}
+
+func (p *Player) everyCar(ok func(*sim.Car) bool) bool {
+	for _, g := range p.Groups {
+		for i := range g.Cars {
+			if !ok(&g.Cars[i]) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// Emergency is what the live run shows about a fire recall or a power
+// failure in progress (ADR-0032). Times are seconds from the alarm or the
+// failure; a milestone not reached yet is 0.
+type Emergency struct {
+	// Fire recall.
+	Recall       bool    `json:"recall"`
+	RecallFor    float64 `json:"recallFor,omitempty"`  // s since the alarm
+	AllBack      float64 `json:"allBack,omitempty"`    // every car that can return is recalled, or with firefighters
+	AtLandings   int     `json:"atLandings,omitempty"` // people waiting at landings now: they must use the stairs
+	CrewsUp      float64 `json:"crewsUp,omitempty"`    // every crew is at the floor below the fire
+	StagingFloor int     `json:"stagingFloor,omitempty"`
+	// Power failure.
+	Power          bool    `json:"power"`
+	PowerFor       float64 `json:"powerFor,omitempty"`       // s since the failure
+	Trapped        int     `json:"trapped,omitempty"`        // people in the cars when it failed
+	StillTrapped   int     `json:"stillTrapped,omitempty"`   // people in the cars now
+	LongestTrapped float64 `json:"longestTrapped,omitempty"` // the longest anyone was, or still is, trapped
+	AllOut         float64 `json:"allOut,omitempty"`         // everyone trapped is out
+	StandbyCars    int     `json:"standbyCars,omitempty"`    // cars of each group standby power runs at once
+}
+
+// Emergency returns the figures of the recall and the power failure in
+// progress, or nil when neither is.
+func (p *Player) Emergency() *Emergency {
+	if p.recall == nil && p.power == nil {
+		return nil
+	}
+	now := p.Tick()
+	secs := func(from, to int) float64 {
+		if to == 0 {
+			return 0
+		}
+		return float64(to-from) * sim.TickSeconds
+	}
+	e := &Emergency{}
+	if r := p.recall; r != nil {
+		e.Recall, e.RecallFor = true, secs(r.start, now)
+		e.AllBack, e.CrewsUp = secs(r.start, r.allBack), secs(r.start, r.crewsUp)
+		if p.taken != nil {
+			e.StagingFloor = p.takeFloor
+		}
+		for _, g := range p.Groups {
+			e.AtLandings += g.Waiting()
+		}
+	}
+	if pt := p.power; pt != nil {
+		e.Power, e.PowerFor = true, secs(pt.start, now)
+		e.Trapped, e.StandbyCars = pt.trapped, pt.standbyCars
+		e.AllOut = secs(pt.start, pt.allOut)
+		for i, t := range pt.out {
+			if t < 0 {
+				continue
+			}
+			end := t
+			if t == 0 {
+				end = now
+				c, _, _ := p.Car(i)
+				e.StillTrapped += len(c.Riders)
+			}
+			e.LongestTrapped = max(e.LongestTrapped, secs(pt.start, end))
+		}
+	}
+	return e
 }
 
 // Actions returns every action applied so far: what a saved file replays.

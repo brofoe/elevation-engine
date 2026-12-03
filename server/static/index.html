@@ -365,13 +365,17 @@
         <span class="grow">The design changed. This run still shows the previous design.</span>
         <button type="button" class="btn primary" id="applyBtn">Restart with new design</button>
       </div>
-      <div class="banner fire" id="recallBanner" hidden>
+      <div class="banner fire em" id="recallBanner" hidden>
         <svg class="i"><use href="#i-fire"/></svg>
         <span class="grow" id="recallText">Fire recall active: cars are returning to the lobby.</span>
+        <button type="button" class="btn small" id="resetAlarmBtn" data-help="resetAlarm">Reset fire alarm</button>
+        <div class="em-figs" id="recallFigs"></div>
       </div>
-      <div class="banner fire" id="powerBanner" hidden>
+      <div class="banner fire em" id="powerBanner" hidden>
         <svg class="i"><use href="#i-bolt"/></svg>
         <span class="grow" id="powerText">Power failure.</span>
+        <button type="button" class="btn small" id="restorePowerBtn" data-help="restorePower">Restore power</button>
+        <div class="em-figs" id="powerFigs"></div>
       </div>
 
       <div class="canvas-wrap" id="canvasWrap">

@@ -1272,6 +1272,10 @@ function onFrame(fr) {
     chipsEl.style.minHeight = `${chipsH}px`;
   }
 
+  // Emergency figures (ADR-0032) come with the live metrics.
+  if (fr.live) state.emergency = fr.emergency || null;
+  const em = state.emergency;
+
   // Fire recall banner.
   const rb = $("recallBanner");
   rb.hidden = !fr.recall;
@@ -1297,6 +1301,13 @@ function onFrame(fr) {
         + (stuck ? ` ${stuck} car${stuck === 1 ? " is" : "s are"} stuck and cannot return.` : "");
     } else if (!ff.length && recalled > 0) text += " Click a recalled car for firefighter service.";
     setText($("recallText"), text);
+    // The scenario's figures, as email 3 promised them, once each is reached.
+    const figsR = em?.recall ? [
+      ["All cars recalled", em.allBack ? durText(em.allBack) : "…"],
+      ["Left at landings", `${em.atLandings ?? 0}`],
+      ...(em.stagingFloor ? [[`Crews at floor ${em.stagingFloor}`, em.crewsUp ? durText(em.crewsUp) : "…"]] : []),
+    ] : [];
+    setHTML($("recallFigs"), emFigs(figsR));
   }
 
   // Power loss banner (ADR-0026).
@@ -1321,6 +1332,12 @@ function onFrame(fr) {
       text = `On standby power, ${per}: ${down} of ${fr.cars.length} cars lowered to the lobby, ${trapped} people still in cars.`;
     }
     setText($("powerText"), text);
+    const figsP = em?.power ? [
+      ["Trapped at the failure", `${em.trapped ?? 0}`],
+      ["Longest trapped", em.longestTrapped ? durText(em.longestTrapped) + (em.allOut ? "" : " so far") : "–"],
+      ["Everyone out", em.allOut ? durText(em.allOut) : em.trapped ? "…" : "–"],
+    ] : [];
+    setHTML($("powerFigs"), emFigs(figsP));
   }
 
   $("fireKey").hidden = !fr.fire;
@@ -1332,6 +1349,11 @@ function onFrame(fr) {
   }
   if (fr.live) renderLive(fr.live);
   if (state.menuCar >= 0) renderMenu();
+}
+
+// emFigs is the row of figures under an emergency banner: [label, value].
+function emFigs(list) {
+  return list.map(([k, v]) => `<span class="em-fig"><small>${esc(k)}</small><b>${esc(v)}</b></span>`).join("");
 }
 
 function renderLive(l) {
@@ -2608,6 +2630,8 @@ function wire() {
   });
   $("recallBtn").addEventListener("click", () => send({ type: "action", kind: "recall" }));
   $("powerBtn").addEventListener("click", () => send({ type: "action", kind: "powerLoss" }));
+  $("resetAlarmBtn").addEventListener("click", () => send({ type: "action", kind: "resetAlarm" }));
+  $("restorePowerBtn").addEventListener("click", () => send({ type: "action", kind: "restorePower" }));
 
   $("carMenu").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-kind]");

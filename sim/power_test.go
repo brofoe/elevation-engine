@@ -168,3 +168,94 @@ func TestFirefighterService(t *testing.T) {
 		t.Errorf("PhaseII events %v", ev)
 	}
 }
+
+// TestRestorePower: when normal power returns, cars stopped between floors
+// level and open, the dispatcher takes over again, and everyone who was
+// trapped still reaches the floor they were going to.
+func TestRestorePower(t *testing.T) {
+	s := runUpPeak(t, 3, 0.4, 3000)
+	trapped := riders(s)
+	if len(trapped) == 0 {
+		t.Fatal("nobody riding at the power failure; pick a busier moment")
+	}
+	if err := s.RestorePower(); err == nil {
+		t.Error("power restored before it failed")
+	}
+	if err := s.PowerFail(Standby{}); err != nil {
+		t.Fatal(err)
+	}
+	for range 600 {
+		s.Step()
+	}
+	if err := s.RestorePower(); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := s.PowerOut(); out {
+		t.Fatal("power still out after RestorePower")
+	}
+	_ = s.SetTraffic(nil)
+	for !s.Done() {
+		if s.Tick > 30000 {
+			t.Fatal("trapped riders never delivered after the power returned")
+		}
+		s.Step()
+	}
+	for _, id := range trapped {
+		p := s.Passengers[id-1]
+		if p.AlightTick == 0 {
+			t.Errorf("passenger %d never got out", id)
+		}
+	}
+	for _, e := range s.Events {
+		if e.Kind == Alighted {
+			if p := s.Passengers[e.Passenger-1]; e.Floor != p.Dest {
+				t.Errorf("passenger %d got out at floor %d, not their floor %d", p.ID, e.Floor, p.Dest)
+			}
+		}
+	}
+}
+
+// TestEndRecall: after the fire alarm is reset, recalled cars and the car
+// firefighters had go back to normal service and carry new passengers.
+func TestEndRecall(t *testing.T) {
+	s := runUpPeak(t, 5, 0.3, 3000)
+	if err := s.EndRecall(); err == nil {
+		t.Error("a recall ended before it started")
+	}
+	if err := s.StartRecall(1); err != nil {
+		t.Fatal(err)
+	}
+	for !s.Cars[0].Recalled || s.Cars[0].State != DoorsOpen {
+		if s.Tick > 9000 {
+			t.Fatal("car 1 never recalled")
+		}
+		s.Step()
+	}
+	if err := s.FirefighterService(0, 10); err != nil {
+		t.Fatal(err)
+	}
+	for range 1200 {
+		s.Step()
+	}
+	if err := s.EndRecall(); err != nil {
+		t.Fatal(err)
+	}
+	for i := range s.Cars {
+		if c := &s.Cars[i]; c.Recalled || c.PhaseII != 0 {
+			t.Errorf("car %d still recalled (%v) or with firefighters (%d)", i+1, c.Recalled, c.PhaseII)
+		}
+	}
+	reset := s.Tick
+	for range 3000 {
+		s.Step()
+	}
+	carried := 0
+	for _, p := range s.Passengers {
+		if p.BoardTick > reset {
+			carried++
+		}
+	}
+	if carried == 0 {
+		t.Error("nobody boarded in the 5 minutes after the alarm was reset")
+	}
+}

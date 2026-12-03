@@ -68,13 +68,16 @@ type frame struct {
 	// takes the fire service cars, or an evacuation fire floor first),
 	// Staging where the crews go, and FireCars the cars firefighters take
 	// or hold (ADR-0027).
-	Fire     int                `json:"fire,omitempty"`
-	Staging  int                `json:"staging,omitempty"`
-	FireCars []int              `json:"fireCars,omitempty"`
-	Cars     []carFrame         `json:"cars"`
-	Waiting  [][2]int           `json:"waiting"`           // per floor from 1: [up, down]
-	Live     *scenario.Live     `json:"live,omitempty"`    // refreshed about 5 times a second
-	Actions  *[]scenario.Action `json:"actions,omitempty"` // sent when they change
+	Fire     int            `json:"fire,omitempty"`
+	Staging  int            `json:"staging,omitempty"`
+	FireCars []int          `json:"fireCars,omitempty"`
+	Cars     []carFrame     `json:"cars"`
+	Waiting  [][2]int       `json:"waiting"`        // per floor from 1: [up, down]
+	Live     *scenario.Live `json:"live,omitempty"` // refreshed about 5 times a second
+	// Emergency is the figures of a fire recall or power failure in
+	// progress (ADR-0032), refreshed with Live.
+	Emergency *scenario.Emergency `json:"emergency,omitempty"`
+	Actions   *[]scenario.Action  `json:"actions,omitempty"` // sent when they change
 }
 
 type carFrame struct {
@@ -315,6 +318,7 @@ func (ses *session) frame(withMetrics bool) frame {
 	if withMetrics {
 		l := p.LiveMetrics()
 		f.Live = &l
+		f.Emergency = p.Emergency()
 	}
 	if acts := p.Actions(); len(acts) != ses.nActions {
 		ses.nActions = len(acts)

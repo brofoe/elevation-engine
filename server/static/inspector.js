@@ -40,12 +40,13 @@ function dur(sec) {
 }
 const floorName = (f) => (f === 1 ? "Lobby" : `Floor ${f}`);
 const RUN_MODES = { upPeak: "Up-peak", lunch: "Lunch peak", twoWay: "Two-way", evacuation: "Evacuation" };
-const ACTION_TEXT = { recall: "Fire recall", powerLoss: "Power loss", outOfService: "out of service", inService: "back in service", stick: "stuck", release: "released", firefighter: "to firefighters (Phase II)" };
+const ACTION_TEXT = { recall: "Fire recall", powerLoss: "Power loss", resetAlarm: "Fire alarm reset", restorePower: "Power restored", outOfService: "out of service", inService: "back in service", stick: "stuck", release: "released", firefighter: "to firefighters (Phase II)" };
 
-// actionLabel names a what-if: building-wide ones (recall, power loss) alone,
-// the others with their car.
+// actionLabel names a what-if: building-wide ones (recall, power loss and
+// their ends) alone, the others with their car.
+const BUILDING_WIDE = new Set(["recall", "powerLoss", "resetAlarm", "restorePower"]);
 function actionLabel(a, cars) {
-  return a.kind === "recall" || a.kind === "powerLoss" ? ACTION_TEXT[a.kind] : `Car ${cars[a.car]?.label} ${ACTION_TEXT[a.kind] || a.kind}`;
+  return BUILDING_WIDE.has(a.kind) ? ACTION_TEXT[a.kind] : `Car ${cars[a.car]?.label} ${ACTION_TEXT[a.kind] || a.kind}`;
 }
 
 async function req(path, opts) {

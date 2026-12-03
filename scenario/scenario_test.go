@@ -129,6 +129,97 @@ func TestPowerLossAndPhaseIIReplay(t *testing.T) {
 	}
 }
 
+// TestEmergencyEndsAndReplays (ADR-0032): a recall reports when every car
+// is back and the crews are up, a power failure its trapped riders and when
+// they are out; resetting the alarm and restoring the power end them, the
+// cars carry people again, and the run replays exactly.
+func TestEmergencyEndsAndReplays(t *testing.T) {
+	f := Defaults()
+	live, err := NewPlayer(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for live.Tick() < 3000 {
+		live.Step()
+	}
+	if live.Emergency() != nil {
+		t.Fatal("emergency figures before any emergency")
+	}
+	if err := live.Do(ResetAlarm, 0); err == nil {
+		t.Error("an alarm was reset with no recall")
+	}
+	if err := live.Do(Recall, 0); err != nil {
+		t.Fatal(err)
+	}
+	for e := live.Emergency(); e.AllBack == 0 || e.CrewsUp == 0; e = live.Emergency() {
+		if live.Tick() > 12000 {
+			t.Fatalf("recall never settled: %+v", e)
+		}
+		live.Step()
+	}
+	if e := live.Emergency(); !e.Recall || e.AllBack > e.RecallFor || e.CrewsUp > e.RecallFor || e.StagingFloor != 19 {
+		t.Errorf("recall figures %+v", e)
+	}
+	if err := live.Do(ResetAlarm, 0); err != nil {
+		t.Fatal(err)
+	}
+	if live.RecallFloor() != 0 || live.Emergency() != nil {
+		t.Fatal("recall still active after the alarm was reset")
+	}
+	if fire, _ := live.FireShown(); fire != 0 {
+		t.Errorf("fire on floor %d still shown after the reset", fire)
+	}
+	for range 1200 {
+		live.Step()
+	}
+	if err := live.Do(PowerLoss, 0); err != nil {
+		t.Fatal(err)
+	}
+	trapped := live.Emergency().Trapped
+	if trapped == 0 {
+		t.Fatal("nobody in the cars at the power failure; pick a busier moment")
+	}
+	for e := live.Emergency(); e.AllOut == 0; e = live.Emergency() {
+		if live.Tick() > 30000 {
+			t.Fatalf("trapped riders never out: %+v", e)
+		}
+		live.Step()
+	}
+	if e := live.Emergency(); e.StillTrapped != 0 || e.LongestTrapped == 0 || e.LongestTrapped > e.AllOut {
+		t.Errorf("power figures %+v", e)
+	}
+	if err := live.Do(RestorePower, 0); err != nil {
+		t.Fatal(err)
+	}
+	restored := live.Tick()
+	for range 3000 {
+		live.Step()
+	}
+	boarded := 0
+	for _, p := range live.Groups[0].Passengers {
+		if p.BoardTick > restored {
+			boarded++
+		}
+	}
+	if boarded == 0 {
+		t.Error("nobody boarded in the 5 minutes after the power returned")
+	}
+	f.Run.Actions = live.Actions()
+	if n := len(f.Run.Actions); n != 4 {
+		t.Fatalf("recorded %d actions, want 4", n)
+	}
+	replay, err := NewPlayer(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for replay.Tick() < live.Tick() {
+		replay.Step()
+	}
+	if !reflect.DeepEqual(live.Groups[0].Events, replay.Groups[0].Events) {
+		t.Error("replayed event log differs from the live run")
+	}
+}
+
 // TestEvacuationRunFinishes: a live evacuation, fire floor first with the
 // fire service cars held (ADR-0027), gets everyone out with the other cars
 // in the time the safety check gives; the held cars carry nobody.

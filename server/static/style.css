@@ -536,6 +536,13 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 }
 .banner.fire { background: var(--serious-soft); }
 .banner .grow { flex: 1; min-width: 180px; }
+/* An emergency banner: what is happening, the end button, then the figures. */
+.banner.em .btn { background: var(--surface); }
+.em-figs { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.em-figs:empty { display: none; }
+.em-fig { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 9px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); }
+.em-fig small { font-size: 11.5px; color: var(--ink-2); }
+.em-fig b { font-family: var(--font-display); font-size: 13.5px; font-variant-numeric: tabular-nums; }
 
 .cars { display: flex; flex-wrap: wrap; gap: 6px; }
 .car-chip {
