@@ -2201,6 +2201,8 @@ function wireView() {
   for (const b of document.querySelectorAll("[data-view]")) b.addEventListener("click", () => setView(b.dataset.view));
   $("tourBtn").addEventListener("click", () => state.view3d?.setTour(!state.view3d.touring));
   $("fitBtn").addEventListener("click", () => { state.view3d?.setTour(false); state.view3d?.fit(); });
+  $("zoomInBtn").addEventListener("click", () => state.view3d?.zoom(0.7));
+  $("zoomOutBtn").addEventListener("click", () => state.view3d?.zoom(1 / 0.7));
   if (matchMedia("(pointer: coarse)").matches) $("view3dHint").textContent = "Swipe sideways to orbit · pinch to zoom · tap a car";
   // The controls hint goes after the first drag or zoom.
   const gone = () => $("view3dHint").classList.add("gone");

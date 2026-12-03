@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-03: The 3D view went blank when zoomed in
+- Symptom: scrolling in on the tower turned the 3D view into an empty teal wash; the building only came back with the fit button.
+- Cause: two things. The fog was measured from the orbit centre (near = 1.05 x the camera's distance to it), so close up everything a few metres past the centre was fogged out. And zoom-to-cursor carried the camera through the glass hoistways, where nothing faces it.
+- Fix: the fog is measured from the building's bounding sphere, so the building is never fogged; the orbit centre stays on the tower's axis and the camera outside its footprint (`minDistance`); zooming in moves the view toward the height under the pointer instead of into it; + and − buttons beside Fit (`server/static/view3d.js`, `index.html`, `app.js`).
+- Guard: checked in Chrome with 30 wheel notches in, toward the top and the lobby, in both themes. Fog and limits come from `this.box`, never from the orbit distance.
+
 ## 2026-12-03: The tour told the ASME story on an EN 81 project
 - Symptom: with EN 81 chosen before pressing Tour, the tour said "ASME A17.1 and IBC by default" while the project stayed on EN 81; its verdict read "No problems found", and the one-click fire service car fix it goes on to show doesn't exist under EN 81.
 - Cause: the first step chose the preset, which sets the building and targets but keeps the visitor's code answers (code, declarations, separate fire service cars).

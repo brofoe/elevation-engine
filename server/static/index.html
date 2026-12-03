@@ -349,9 +349,11 @@
       <div class="canvas-wrap view3d" id="view3d" hidden role="img" aria-label="3D view of the building, its elevators and passengers">
         <div class="view3d-tools">
           <button type="button" class="btn" id="tourBtn" aria-pressed="false" data-help="camTour"><svg class="i"><use href="#i-play"/></svg><span>Camera tour</span></button>
-          <button type="button" class="btn icon" id="fitBtn" aria-label="Fit the building in view" data-help="camFit"><svg class="i"><use href="#i-restart"/></svg></button>
+          <button type="button" class="btn icon" id="zoomInBtn" aria-label="Zoom in" title="Zoom in"><svg class="i"><use href="#i-plus"/></svg></button>
+          <button type="button" class="btn icon" id="zoomOutBtn" aria-label="Zoom out" title="Zoom out"><svg class="i"><use href="#i-minus"/></svg></button>
+          <button type="button" class="btn icon" id="fitBtn" aria-label="Fit the building in view" data-help="camFit"><svg class="i"><use href="#i-fit"/></svg></button>
         </div>
-        <div class="view3d-hint" id="view3dHint">Drag to orbit · scroll or pinch to zoom where you point · right-drag to pan · click a car</div>
+        <div class="view3d-hint" id="view3dHint">Drag to orbit · scroll to zoom where you point · right-drag to move up or down · click a car</div>
         <div class="view3d-loading" id="view3dLoading">Loading 3D…</div>
       </div>
       <div class="legend" aria-label="Legend">

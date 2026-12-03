@@ -60,11 +60,14 @@ export class View3D {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.maxPolarAngle = Math.PI * 0.495; // stay above the ground
-    // Zoom toward the point under the pointer (or between the fingers), not
-    // the middle of the view, so any part of the tower can be looked at
-    // close up; the orbit centre follows. The fit button brings it back.
-    this.controls.zoomToCursor = true;
-    this.controls.zoomSpeed = 2; // about 10% a wheel notch: a 60-floor tower to one car in ~30 notches
+    // The camera orbits the tower's vertical axis and stays outside it
+    // (keepInBounds, fit). Zooming toward the pointer flew the camera
+    // through the glass hoistways, where the view showed nothing
+    // (docs/FIXES.md). Zooming in also moves the view up or down toward
+    // the height under the pointer (onWheel), and a right-drag moves up and
+    // down the tower.
+    this.controls.zoomSpeed = 1.6;
+    this.controls.screenSpacePanning = true;
     this.controls.addEventListener("change", () => { this.dirty = true; if (this.scene.fog) this.fog(); });
     this.controls.addEventListener("start", () => this.setTour(false));
     // On touch screens a vertical swipe must still scroll the page (the
@@ -87,6 +90,7 @@ export class View3D {
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 600) return;
       this.pick(e);
     });
+    r.domElement.addEventListener("wheel", (e) => this.onWheel(e), { passive: true });
 
     new ResizeObserver(() => this.resize()).observe(wrap);
     // Render only while shown and on screen (another tab hides the panel).
@@ -119,6 +123,7 @@ export class View3D {
     this.last = now;
     if (this.touring) { this.tourT += dt; this.tourStep(); }
     const moved = this.controls.update();
+    if (moved) this.keepInBounds();
     const animating = (this.prev && now - this.tCurr < 150) || this.leaving.length || this.boarding(now) ||
       (!this.reduced.matches && this.curr && (this.curr.recall || this.curr.fire || this.curr.cars.some((c) => c.stuck)));
     if (this.dirty || moved || animating || this.touring) {
@@ -413,11 +418,67 @@ export class View3D {
     this.dirty = true;
   }
 
-  // fog keeps the building clear and fades the ground beyond it.
+  // fog keeps the building clear and fades the ground beyond it. It is
+  // measured from the building's bounds, not from the orbit target: zoomed
+  // in, the target is a few metres away, and fog from there hid the rest of
+  // the tower (docs/FIXES.md).
   fog() {
-    const d = this.camera.position.distanceTo(this.controls.target);
-    this.scene.fog.near = d * 1.05;
-    this.scene.fog.far = d * 2.3;
+    if (!this.box) return;
+    const { left, right, back, front } = this.box;
+    const c = new THREE.Vector3((left + right) / 2, this.H / 2, (back + front) / 2);
+    const R = 0.5 * Math.hypot(right - left, this.H, front - back);
+    const near = this.camera.position.distanceTo(c) + R * 1.05;
+    this.scene.fog.near = near;
+    this.scene.fog.far = near + Math.max(R * 2.5, this.fitDist || 0);
+  }
+
+  // keepInBounds keeps the orbit centre on the tower's axis between the
+  // lobby and the roof, and the camera above the ground: panning or a
+  // zoom can't leave the view looking at nothing.
+  keepInBounds() {
+    if (!this.box) return;
+    const t = this.controls.target, cam = this.camera.position;
+    const clamped = new THREE.Vector3(0, Math.min(this.H, Math.max(1, t.y)), 0);
+    if (!clamped.equals(t)) {
+      cam.add(clamped.clone().sub(t));
+      t.copy(clamped);
+    }
+    if (cam.y < 0.6) cam.y = 0.6;
+  }
+
+  // onWheel: zooming in moves the view part of the way toward the height
+  // under the pointer, read where the pointer's ray meets the vertical
+  // plane through the tower's axis that faces the camera (no geometry in
+  // the way); the controls do the zoom itself.
+  onWheel(e) {
+    if (!this.info || e.deltaY >= 0) return;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), this.camera);
+    const n = this.camera.position.clone().setY(0).normalize();
+    if (!n.lengthSq()) return;
+    const p = ray.ray.intersectPlane(new THREE.Plane(n, 0), new THREE.Vector3());
+    if (!p) return;
+    const t = this.controls.target;
+    // A quarter of the way per wheel notch (about 100 in deltaY); browsers
+    // batch fast scrolling into one larger event.
+    const share = 1 - Math.pow(0.75, Math.min(10, -e.deltaY / 100));
+    const dy = (Math.min(this.H, Math.max(1, p.y)) - t.y) * share;
+    t.y += dy;
+    this.camera.position.y += dy;
+    this.dirty = true;
+  }
+
+  // zoom moves the camera toward (factor < 1) or away from the orbit
+  // centre, within the controls' limits: the + and − buttons.
+  zoom(factor) {
+    this.setTour(false);
+    const off = this.camera.position.clone().sub(this.controls.target);
+    const len = Math.min(this.controls.maxDistance, Math.max(this.controls.minDistance, off.length() * factor));
+    this.camera.position.copy(this.controls.target).addScaledVector(off.normalize(), len);
+    this.controls.update();
+    this.fog();
+    this.dirty = true;
   }
 
   makeCar(cx, i) {
@@ -481,7 +542,10 @@ export class View3D {
     this.controls.target.copy(target);
     const dir = new THREE.Vector3(0.42, 0.26, 1).normalize();
     this.camera.position.copy(target).addScaledVector(dir, dist + front);
-    this.controls.minDistance = 4; // close enough to see riders in a car
+    // Outside the building's footprint from any side, near enough to see
+    // riders in the cars at the front.
+    const { back } = this.box;
+    this.controls.minDistance = Math.hypot(Math.max(-left, right), Math.max(-back, front)) + 1.5;
     this.controls.maxDistance = dist * 3;
     this.camera.far = dist * 8;
     this.camera.updateProjectionMatrix();
@@ -516,7 +580,7 @@ export class View3D {
     const level = 0.5 - 0.42 * Math.cos(t * 0.055); // lobby first
     const dist = d * (0.45 - 0.3 * Math.cos(t * 0.09));
     const target = new THREE.Vector3(0, H * level, 0).lerp(this.tour0.target, 1 - ease);
-    const r = dist * ease + this.tour0.dist * (1 - ease);
+    const r = Math.max(this.controls.minDistance, dist * ease + this.tour0.dist * (1 - ease)); // stay outside the building
     const elev = 0.18 + 0.1 * Math.sin(t * 0.07);
     this.controls.target.copy(target);
     this.camera.position.set(target.x + r * Math.sin(angle), target.y + r * elev, target.z + r * Math.cos(angle));
