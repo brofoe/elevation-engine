@@ -44,6 +44,10 @@
   <symbol id="i-slide" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="1.5"/><path d="M6.5 6v12"/><path d="M9.5 14.5l3-4 2.5 2.5 3-4"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
   <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-side-l" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M9.5 5v14"/></symbol>
+  <symbol id="i-side-r" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M14.5 5v14"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
   <symbol id="i-lift" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 3v18M8.5 9l1.5-2 1.5 2M12.5 15l1.5 2 1.5-2"/></symbol>
 </svg>
 
@@ -78,6 +82,15 @@
     <button type="button" role="tab" id="tab-report" data-tab="report" aria-controls="panel-report" aria-selected="false" tabindex="-1">Report</button>
     <button type="button" role="tab" id="tab-inspector" data-tab="inspector" aria-controls="panel-inspector" aria-selected="false" tabindex="-1">Inspector <span class="tab-count" id="slideCount" hidden></span></button>
   </div>
+  <div class="checkbar" id="checkBar" role="group" aria-label="Checks">
+    <button type="button" class="cb-item" id="cbDesign" title="Show the design check">
+      <span class="cb-k">Design</span><span class="pill st-na" id="cbVerdict">…</span><span class="cb-v" id="cbNums"></span>
+    </button>
+    <button type="button" class="cb-item" id="cbSafety" title="Show the safety check">
+      <span class="cb-k">Safety</span><span class="pill st-na" id="cbSafetyPill">Not run</span>
+    </button>
+    <button type="button" class="btn primary small" id="cbAssess"><svg class="i"><use href="#i-shield"/></svg><span>Run safety check</span></button>
+  </div>
   <div class="workspaces" role="group" aria-label="Workspaces">
     <span class="ws-label">Workspace</span>
     <div class="ws-seg" id="wsSeg">
@@ -91,16 +104,15 @@
 <main class="layout panel-simulate" id="panel-simulate" role="tabpanel" aria-labelledby="tab-simulate">
   <!-- ============ left: building and design ============ -->
   <div class="col inputs">
-    <section class="card" aria-labelledby="buildingTitle">
+    <section class="card" aria-labelledby="buildingTitle" id="buildingCard">
       <div class="card-head"><h2 id="buildingTitle">Building</h2></div>
+      <p class="card-sum" id="buildingSum"></p>
       <div class="stack">
-        <label class="field"><span>Project name</span>
-          <div class="input"><input id="projectName" type="text" maxlength="80" placeholder="Untitled project"></div>
-        </label>
-        <label class="field"><span>Start from a preset</span>
+        <label class="field"><span>Building</span>
           <div class="input select-wrap"><select id="preset"></select></div>
-          <small id="presetDesc"></small>
         </label>
+        <small class="hint preset-hint"><span id="presetDesc"></span> <button type="button" class="link" id="customizeBtn">Change floors or population</button></small>
+        <div class="stack" id="customBuilding" hidden>
         <div class="grid2">
           <label class="field"><span>Floors <button class="help" data-help="floors"></button></span>
             <div class="input"><input id="floors" type="number" min="2" max="150" step="1" inputmode="numeric"><span class="unit">incl. lobby</span></div>
@@ -112,39 +124,48 @@
         <label class="field"><span>Population above the lobby <button class="help" data-help="population"></button></span>
           <div class="input"><input id="population" type="number" min="1" max="100000" step="10" inputmode="numeric"><span class="unit">people</span></div>
         </label>
-      </div>
-      <h3>Targets</h3>
-      <div class="grid2">
+        </div>
+        <details class="disclose" id="targetsBox">
+          <summary><span>Name and targets</span><small id="targetsSummary"></small></summary>
+          <label class="field"><span>Project name</span>
+            <div class="input"><input id="projectName" type="text" maxlength="80" placeholder="Untitled project"></div>
+          </label>
+          <div class="grid2">
         <label class="field"><span>Max interval <button class="help" data-help="maxInterval"></button></span>
           <div class="input"><input id="maxInterval" type="number" min="5" max="300" step="1" inputmode="decimal"><span class="unit">s</span></div>
         </label>
         <label class="field"><span>Min capacity <button class="help" data-help="minHC5"></button></span>
           <div class="input"><input id="minHC5" type="number" min="1" max="50" step="0.5" inputmode="decimal"><span class="unit">% / 5 min</span></div>
         </label>
+          </div>
+        </details>
       </div>
     </section>
 
-    <section class="card" aria-labelledby="groupTitle">
+    <section class="card" aria-labelledby="groupTitle" id="elevatorsCard">
       <div class="card-head"><h2 id="groupTitle">Elevators</h2><span class="pill st-na" id="carsTotal" hidden></span></div>
+      <p class="card-sum" id="elevatorsSum"></p>
       <div class="stack">
-        <div class="field"><span>Zones <button class="help" data-help="zones"></button></span>
-          <div class="seg block" role="group" aria-label="Number of zones" id="zoneSeg">
-            <button type="button" data-zones="1" aria-pressed="true">1</button>
-            <button type="button" data-zones="2" aria-pressed="false">2</button>
-            <button type="button" data-zones="3" aria-pressed="false">3</button>
-            <button type="button" data-zones="4" aria-pressed="false">4</button>
+        <div class="grid2">
+          <div class="field"><span>Zones <button class="help" data-help="zones"></button></span>
+            <div class="seg block" role="group" aria-label="Number of zones" id="zoneSeg">
+              <button type="button" data-zones="1" aria-pressed="true">1</button>
+              <button type="button" data-zones="2" aria-pressed="false">2</button>
+              <button type="button" data-zones="3" aria-pressed="false">3</button>
+              <button type="button" data-zones="4" aria-pressed="false">4</button>
+            </div>
           </div>
+          <label class="field"><span>Cars <button class="help" data-help="cars"></button></span>
+            <div class="input stepper">
+              <button type="button" data-step="-1" aria-label="One car fewer">−</button>
+              <input id="cars" type="number" min="1" max="8" step="1" inputmode="numeric">
+              <button type="button" data-step="1" aria-label="One car more">+</button>
+            </div>
+          </label>
         </div>
         <div class="zone-list" id="zoneList" role="group" aria-label="Zone to edit" hidden></div>
         <label class="field" id="zoneTopBox" hidden><span>Highest floor served <button class="help" data-help="zoneTop"></button></span>
           <div class="input"><input id="zoneTop" type="number" step="1" inputmode="numeric"><span class="unit" id="zoneTopUnit"></span></div>
-        </label>
-        <label class="field"><span>Cars <button class="help" data-help="cars"></button></span>
-          <div class="input stepper">
-            <button type="button" data-step="-1" aria-label="One car fewer">−</button>
-            <input id="cars" type="number" min="1" max="8" step="1" inputmode="numeric">
-            <button type="button" data-step="1" aria-label="One car more">+</button>
-          </div>
         </label>
         <div class="grid2">
           <label class="field"><span>Rated load <button class="help" data-help="ratedLoad"></button></span>
@@ -158,7 +179,7 @@
         <datalist id="speeds"></datalist>
         <button type="button" class="btn primary block" id="recommendBtn" data-help="recommend"><svg class="i"><use href="#i-spark"/></svg>Recommend a design</button>
         <p class="rec-note"><span id="recNote">Finds the smallest group that meets the targets: fewest cars, then smallest cars, then slowest speed.</span></p>
-        <div class="fire-ways" id="fireWays" hidden></div>
+        <details class="fire-ways" id="fireWays" hidden></details>
         <details class="tradeoff" id="tradeoff" hidden>
           <summary id="tradeoffTitle">Compare car counts</summary>
           <table id="zoningTable" hidden>
@@ -177,9 +198,10 @@
 
     <section class="card" aria-labelledby="codeTitle" id="codeCard">
       <div class="card-head">
-        <h2 id="codeTitle">Code &amp; fire strategy <button class="help" data-help="codeCard"></button></h2>
+        <h2 id="codeTitle">Code &amp; fire <button class="help" data-help="codeCard"></button></h2>
         <span class="pill st-na" id="declCount"></span>
       </div>
+      <p class="card-sum" id="codeSum"></p>
       <div class="stack">
         <div class="field"><span>Code family <button class="help" data-help="code"></button></span>
           <div class="seg block" role="group" aria-label="Code family" id="codeSeg"></div>
@@ -237,11 +259,10 @@
 
     <section class="card" aria-labelledby="energyTitle" id="energyCard">
       <div class="card-head"><h2 id="energyTitle">Energy &amp; cost <button class="help" data-help="energyCard"></button></h2></div>
+      <p class="card-sum" id="energySum"></p>
       <div class="stack">
         <label class="field"><span>Electricity price <button class="help" data-help="tariff"></button></span>
           <div class="input"><input id="enPrice" type="number" min="0" max="10" step="0.01" inputmode="decimal"><span class="unit" id="enPriceUnit">per kWh</span></div></label>
-        <label class="field"><span>Maintenance <button class="help" data-help="maintenance"></button></span>
-          <div class="input"><input id="enMaint" type="number" min="0" step="100" inputmode="decimal"><span class="unit" id="enMaintUnit">per car a year</span></div></label>
         <div class="field"><span>Drives <button class="help" data-help="regen"></button></span>
           <div class="seg block" role="group" aria-label="Drives" id="regenSeg">
             <button type="button" data-regen="0" aria-pressed="true">Standard</button>
@@ -249,7 +270,9 @@
           </div>
         </div>
         <details class="disclose" id="usageBox">
-          <summary><span>Usage and currency</span><small id="usageSummary"></small></summary>
+          <summary><span>Maintenance and usage</span><small id="usageSummary"></small></summary>
+          <label class="field"><span>Maintenance <button class="help" data-help="maintenance"></button></span>
+            <div class="input"><input id="enMaint" type="number" min="0" step="100" inputmode="decimal"><span class="unit" id="enMaintUnit">per car a year</span></div></label>
           <div class="grid2">
             <label class="field"><span>Trips a day <button class="help" data-help="trips"></button></span>
               <div class="input"><input id="enTrips" type="number" min="0.5" max="50" step="0.5" inputmode="decimal"><span class="unit">/ person</span></div></label>
@@ -268,6 +291,7 @@
   <div class="col stage-col">
     <section class="card stage" aria-labelledby="liveTitle">
       <div class="stage-bar">
+        <button type="button" class="btn icon ghost panel-toggle" id="leftToggle" aria-pressed="true" aria-label="Hide the settings panel" title="Hide or show the settings panel"><svg class="i"><use href="#i-side-l"/></svg></button>
         <h2 id="liveTitle">Live run</h2>
         <span class="pill" id="runPill" role="status">Connecting…</span>
         <span class="spacer"></span>
@@ -293,36 +317,48 @@
           <button type="button" data-dispatch="collective" aria-pressed="false">Collective</button>
         </div>
         <button class="help" data-help="dispatch" id="dispatchHelp" hidden></button>
+        <button type="button" class="btn icon ghost panel-toggle" id="rightToggle" aria-pressed="true" aria-label="Hide the results panel" title="Hide or show the results panel"><svg class="i"><use href="#i-side-r"/></svg></button>
       </div>
 
       <div class="stage-bar">
-        <button type="button" class="btn icon primary" id="playBtn" aria-label="Play" data-help="play"><svg class="i"><use href="#i-play"/></svg></button>
-        <button type="button" class="btn icon" id="stepBtn" aria-label="Step 0.1 s" data-help="step"><svg class="i"><use href="#i-step"/></svg></button>
-        <div class="seg" role="group" aria-label="Speed" data-help="speedx">
-          <button type="button" data-speed="1" aria-pressed="true">1×</button>
-          <button type="button" data-speed="10" aria-pressed="false">10×</button>
-          <button type="button" data-speed="100" aria-pressed="false">100×</button>
-        </div>
-        <span class="clock" id="clock" aria-label="Simulated time">0:00:00</span>
-        <button type="button" class="btn" id="captureBtn" data-help="capture"><svg class="i"><use href="#i-slide"/></svg><span class="label">Capture slide</span></button>
-        <span class="spacer"></span>
-        <div class="demand" id="demandBox">
-          <label for="demand">Demand</label> <button class="help" data-help="demand"></button>
-          <input id="demand" type="range" min="25" max="200" step="5" value="100" aria-describedby="demandOut">
-          <output id="demandOut">100%</output>
-        </div>
+        <span class="bar-group">
+          <button type="button" class="btn icon primary" id="playBtn" aria-label="Play" data-help="play"><svg class="i"><use href="#i-play"/></svg></button>
+          <button type="button" class="btn icon" id="stepBtn" aria-label="Step 0.1 s" data-help="step"><svg class="i"><use href="#i-step"/></svg></button>
+          <div class="seg" role="group" aria-label="Speed" data-help="speedx">
+            <button type="button" data-speed="1" aria-pressed="true">1×</button>
+            <button type="button" data-speed="10" aria-pressed="false">10×</button>
+            <button type="button" data-speed="100" aria-pressed="false">100×</button>
+          </div>
+          <span class="clock" id="clock" aria-label="Simulated time">0:00:00</span>
+          <button type="button" class="btn icon" id="restartBtn" aria-label="Restart" data-help="restart"><svg class="i"><use href="#i-restart"/></svg></button>
+        </span>
+        <span class="bar-group end">
+          <span class="emergencies"><span class="with-help"><button type="button" class="btn danger" id="powerBtn" data-help="powerLoss"><svg class="i"><use href="#i-bolt"/></svg>Power loss</button></span>
+          <span class="with-help"><button type="button" class="btn danger" id="recallBtn" data-help="recall"><svg class="i"><use href="#i-fire"/></svg>Fire recall</button></span></span>
+          <button type="button" class="btn" id="captureBtn" data-help="capture"><svg class="i"><use href="#i-slide"/></svg><span class="label">Capture slide</span></button>
+          <button type="button" class="btn icon" id="runSettingsBtn" aria-expanded="false" aria-controls="runDrawer" aria-label="Run settings: seed, demand, cars" title="Run settings: seed, demand, cars"><svg class="i"><use href="#i-sliders"/></svg></button>
+        </span>
       </div>
 
-      <div class="stage-bar">
-        <label class="seed field"><span class="sr-only">Seed</span>
-          <div class="input"><span class="unit" style="padding:0 0 0 10px">Seed</span><input id="seed" type="number" min="1" step="1" inputmode="numeric"></div>
-        </label>
-        <button class="help" data-help="seed"></button>
-        <button type="button" class="btn icon" id="diceBtn" aria-label="New random seed" data-help="dice"><svg class="i"><use href="#i-dice"/></svg></button>
-        <button type="button" class="btn" id="restartBtn" data-help="restart"><svg class="i"><use href="#i-restart"/></svg>Restart</button>
-        <button type="button" class="btn" id="replayBtn" data-help="replay"><svg class="i"><use href="#i-replay"/></svg>Replay</button>
-        <span class="emergencies"><span class="with-help"><button type="button" class="btn danger" id="powerBtn" data-help="powerLoss"><svg class="i"><use href="#i-bolt"/></svg>Power loss</button><button class="help" data-help="powerLoss"></button></span>
-        <span class="with-help"><button type="button" class="btn danger" id="recallBtn" data-help="recall"><svg class="i"><use href="#i-fire"/></svg>Fire recall</button><button class="help" data-help="recall"></button></span></span>
+      <div class="run-drawer" id="runDrawer" hidden>
+        <div class="stage-bar">
+          <label class="seed field"><span class="sr-only">Seed</span>
+            <div class="input"><span class="unit" style="padding:0 0 0 10px">Seed</span><input id="seed" type="number" min="1" step="1" inputmode="numeric"></div>
+          </label>
+          <button class="help" data-help="seed"></button>
+          <button type="button" class="btn icon" id="diceBtn" aria-label="New random seed" data-help="dice"><svg class="i"><use href="#i-dice"/></svg></button>
+          <button type="button" class="btn" id="replayBtn" data-help="replay"><svg class="i"><use href="#i-replay"/></svg>Replay</button>
+          <span class="spacer"></span>
+          <div class="demand" id="demandBox">
+            <label for="demand">Demand</label> <button class="help" data-help="demand"></button>
+            <input id="demand" type="range" min="25" max="200" step="5" value="100" aria-describedby="demandOut">
+            <output id="demandOut">100%</output>
+          </div>
+        </div>
+        <div>
+          <div class="sub" style="margin-bottom:6px">Cars: click one (or a car in the view) to take it out of service or make it stuck. <button class="help" data-help="faults"></button></div>
+          <div class="cars" id="carChips"></div>
+        </div>
       </div>
 
       <div class="banner" id="staleBanner" hidden>
@@ -336,11 +372,6 @@
       <div class="banner fire" id="powerBanner" hidden>
         <svg class="i"><use href="#i-bolt"/></svg>
         <span class="grow" id="powerText">Power failure.</span>
-      </div>
-
-      <div>
-        <div class="sub" style="margin-bottom:6px">Click a car (or its chip) to take it out of service or make it stuck between floors. <button class="help" data-help="faults"></button></div>
-        <div class="cars" id="carChips"></div>
       </div>
 
       <div class="canvas-wrap" id="canvasWrap">
@@ -363,17 +394,19 @@
         <span><i class="recalled"></i>Recalled</span>
         <span><i class="wait"></i>Waiting (▲ up, ▼ down)</span>
         <span id="fireKey" hidden><i class="fire"></i>Fire floor<span id="crewKey"> · <i class="crews"></i>Crews below it</span></span>
+        <span class="legend-tip">Click a car for what-ifs</span>
       </div>
     </section>
   </div>
 
   <!-- ============ right: results ============ -->
   <div class="col results">
-    <section class="card" aria-labelledby="checkTitle">
+    <section class="card" aria-labelledby="checkTitle" id="checkCard">
       <div class="card-head">
         <h2 id="checkTitle">Design check <button class="help" data-help="designCheck"></button></h2>
         <span class="pill" id="verdict">…</span>
       </div>
+      <p class="card-sum" id="checkSum"></p>
       <p class="design-line" id="designLine"></p>
       <p class="sub">Morning up-peak, analytical (CIBSE Guide D method). Updates as you type.</p>
       <table class="zone-check" id="zoneCheck" hidden>
@@ -401,11 +434,12 @@
       <ul class="fixes" id="fixes" hidden></ul>
     </section>
 
-    <section class="card" aria-labelledby="liveMetricsTitle">
+    <section class="card" aria-labelledby="liveMetricsTitle" id="metricsCard">
       <div class="card-head">
         <h2 id="liveMetricsTitle">Live metrics</h2>
         <span class="sub" id="liveWindow">last 5 min</span>
       </div>
+      <p class="card-sum" id="metricsSum"></p>
       <div class="kpis">
         <div class="tile"><span>Arrived <button class="help" data-help="arrived"></button></span><strong id="lArrived">0</strong></div>
         <div class="tile"><span>Delivered <button class="help" data-help="delivered"></button></span><strong id="lDelivered">0</strong></div>
@@ -423,11 +457,12 @@
       </div>
     </section>
 
-    <section class="card" aria-labelledby="safetyTitle">
+    <section class="card" aria-labelledby="safetyTitle" id="safetyCard">
       <div class="card-head">
         <h2 id="safetyTitle">Safety &amp; compliance <button class="help" data-help="safety"></button></h2>
         <span class="pill" id="safetyPill" hidden>Out of date</span>
       </div>
+      <p class="card-sum" id="safetySum"></p>
       <button type="button" class="btn primary block" id="assessBtn"><svg class="i"><use href="#i-shield"/></svg>Run safety check</button>
       <p class="rec-note">Simulates the morning rush, lunch traffic, one car out of service, a fire recall with firefighters, a full evacuation and a power loss (a few seconds), then checks the code rules and gives a verdict.</p>
       <div id="safetyOut"></div>

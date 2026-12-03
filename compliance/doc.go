@@ -31,7 +31,7 @@ func RulesMarkdown(w io.Writer) error {
 		counts[i] = fmt.Sprintf("%d %s", len(set.Rules), name)
 	}
 	fmt.Fprintf(&b, "%s rules. Every clause is **unverified** until checked against the adopted edition; %s\n",
-		strings.Join(counts, ", "), "*declared* marks a fact the architect answers in the Code & fire strategy card; the rest are measured from the design or the simulations.")
+		strings.Join(counts, ", "), "*declared* marks a fact the architect answers in the Code & fire card; the rest are measured from the design or the simulations.")
 	for _, set := range sets {
 		fmt.Fprintf(&b, "\n### %s (`%s`)\n\n", setTitle(set), set.Code)
 		if set.Code != guidanceFile {

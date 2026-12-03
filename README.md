@@ -5,7 +5,7 @@ Size, simulate and safety-check the elevators of a high-rise building. It is bui
 > **Screening aid only, not a compliance certification.** Code clauses and limits are UNVERIFIED until checked against the adopted code editions. The authority having jurisdiction and a qualified elevator consultant decide compliance.
 
 - **Design doc:** [docs/DESIGN.md](docs/DESIGN.md) (requirements, architecture, tool choices, testing).
-- **Decisions:** [docs/adr](docs/adr), 30 records.
+- **Decisions:** [docs/adr](docs/adr), 31 records.
 - **Assumptions and the code rules modelled:** [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), also in the app's Report tab as a printable page.
 - **Demo script:** [docs/DEMO.md](docs/DEMO.md).
 
@@ -40,8 +40,8 @@ The tabs are **Simulate**, **Compare A·B**, **Report** and **Inspector**. The h
      - **Power loss** and **Fire recall**: after a recall, firefighters take the fire service cars to the floor below the fire, marked on the shafts.
      - Click a car to take it out of service or make it stuck.
      - Click another recalled car to hand it to firefighters too (Phase II).
-4. **Answer the code questions** (Code & fire strategy, left): ASME A17.1/IBC or EN 81, the fire floor, the declarations (such as the evacuation target), car size and a separate fire service car.
-5. **Run safety check** (right). It simulates the morning rush, lunch and two-way traffic, one car out of service, fire recall with Phase II, evacuation and a power loss, then checks the code rules. The result is one verdict with the actions to take, often a one-click fix. Each safety scenario leads with its figures: evacuation has a chart of 50%, 90% and 100% out against the target, and the power loss a table of every standby supply in kW, to size the standby power in one click.
+4. **Answer the code questions** (Code & fire, left; it unfolds from its title): ASME A17.1/IBC or EN 81, the fire floor, the declarations (such as the evacuation target), car size and a separate fire service car.
+5. **Run safety check** (in the bar at the top, or along the bottom on a phone; it is always on screen). It simulates the morning rush, lunch and two-way traffic, one car out of service, fire recall with Phase II, evacuation and a power loss, then checks the code rules. The result is one verdict with the actions to take, often a one-click fix. Each safety scenario leads with its figures: evacuation has a chart of 50%, 90% and 100% out against the target, and the power loss a table of every standby supply in kW, to size the standby power in one click.
 6. **Compare A·B.** For example, "B is A with 8 cars" puts 6 cars against 8 side by side, with the better value marked only when it is beyond simulation noise.
 7. **Report.**
    - The printable report becomes a PDF via the browser's print dialog.

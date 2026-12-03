@@ -283,6 +283,9 @@ function renderPresetSelect() {
   sel.value = state.presets.some((p) => p.id === id) ? id : "custom";
   const p = state.presets.find((x) => x.id === sel.value);
   $("presetDesc").textContent = p ? p.description : "Your own building. Pick a preset to start over.";
+  $("customBuilding").hidden = !!p;
+  $("customizeBtn").hidden = !p;
+  renderSummaries();
 }
 
 function onFieldInput(fd, el) {
@@ -334,6 +337,7 @@ async function evaluate() {
     v.className = "pill st-input";
     v.innerHTML = `${icon("alert")}Check inputs`;
     $("designLine").textContent = e.message;
+    renderSummaries();
   }
 }
 
@@ -391,6 +395,7 @@ function renderCheck() {
   }
   fixes.innerHTML = items.join("");
   fixes.hidden = items.length === 0;
+  renderSummaries();
 }
 function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 
@@ -402,6 +407,12 @@ function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 // choosePreset loads a preset building and its targets, then recommends a
 // design for it.
 async function choosePreset(id) {
+  if (id === "custom") {
+    state.file.presetId = "";
+    renderPresetSelect();
+    $("customBuilding").querySelector("input")?.focus();
+    return;
+  }
   const p = state.presets.find((x) => x.id === id);
   if (!p) return;
   const prevPreset = state.presets.find((x) => x.name === state.file.name);
@@ -450,24 +461,24 @@ function renderRecNote(plan) {
   // project's: the note stays true after a code switch.
   const madeFor = JSON.parse(state.recKey || "[]")[2];
   const code = (state.catalog?.codes.find((x) => x.id === madeFor) || codeInfo())?.short || "the code";
-  const access = ` Only car sizes that meet ${esc(code)} accessibility minimums are considered.`;
+  $("recNote").title = `Only car sizes that meet ${code} accessibility minimums are considered.`;
   const best = rec.pass && rec.design.zones.length === plan.zones.length;
   let html;
   const k = plan.zones.length;
   if (!plan.pass && rec.pass) {
     const need = rec.design.zones.length;
-    html = `<b>${esc(describePlan(plan))}</b> is the closest ${k === 1 ? "single group" : `${k}-zone plan`}, and it misses the targets. ${need === 1 ? "One group" : `${need} zones`} can meet them.`;
+    html = `${icon("alert")} The closest ${k === 1 ? "single group" : `${k}-zone plan`} misses the targets; ${need === 1 ? "one group" : `${need} zones`} can meet them.`;
   } else if (!plan.pass) {
-    html = `<b>No plan of up to 4 zones meets the targets.</b> Filled in the closest. Very tall buildings use sky lobbies, which this tool does not model; or revisit the population or targets.`;
+    html = `${icon("alert")} <b>No plan of up to 4 zones meets the targets.</b> The closest is filled in; revisit the population or the targets (sky lobbies are not modelled).`;
   } else if (plan.zones.length === 1) {
-    html = `${icon("check")} <b>${esc(describePlan(plan))}</b> is the smallest group that meets both targets.${access}`;
+    html = `${icon("check")} The smallest group that meets both targets.`;
   } else if (best) {
-    html = `${icon("check")} <b>${esc(describePlan(plan))}</b>: one group of up to 8 cars can't serve this building, so it is split into zones, each a group serving the lobby and its own floors. This is the plan with the fewest cars.${access}`;
+    html = `${icon("check")} One group of up to 8 cars can't serve this building: ${k} zones, each serving the lobby and its own floors, with the fewest cars.`;
   } else {
     const more = plan.cars - rec.design.cars;
     const than = rec.design.zones.length === 1 ? "one group" : `${rec.design.zones.length} zones`;
-    html = `${icon("check")} <b>${esc(describePlan(plan))}</b> is the best ${k === 1 ? "single group" : `${k}-zone plan`}`
-      + (more > 0 ? `; it needs ${more} more car${more === 1 ? "" : "s"} than ${than} (${rec.design.cars}).` : ".") + access;
+    html = `${icon("check")} The best ${k === 1 ? "single group" : `${k}-zone plan`}`
+      + (more > 0 ? `: ${more} more car${more === 1 ? "" : "s"} than ${than} (${rec.design.cars}).` : ".");
   }
   $("recNote").innerHTML = html;
 }
@@ -489,8 +500,9 @@ function renderFireWays() {
       ${inUse === way ? `<span class="fw-in">In use</span>` : `<button type="button" class="btn small" data-fireway="${way}">Use</button>`}
     </div>`;
   const hoist = (h) => `<strong>${h}&nbsp;hoistways</strong>`;
-  let html = `<h4>Fire service cars <button class="help" data-help="fireWays"></button></h4>
-    <p>${esc(code)} asks for ${n === 1 ? "a fire service car" : `${n} fire service cars`} of at least ${U.fmt("mass", fc.ratedLoadKg)} that take${n === 1 ? "s" : ""} a stretcher, and these cars can't be ${n === 1 ? "it" : "them"}. ${grp ? "Two ways:" : "Each zone's cars serve only their own floors:"}</p>`;
+  const status = inUse ? `<small class="fw-state ok">${icon("check")}${inUse === "separate" ? "separate cars" : "stretcher cars"}</small>` : `<small class="fw-state">${grp ? "choose 1 of 2" : "add cars"}</small>`;
+  let html = `<summary><span>Fire service cars</span> <button class="help" data-help="fireWays"></button>${status}</summary>
+    <p>${esc(code)} needs ${n === 1 ? "a fire service car" : `${n} fire service cars`} of at least ${U.fmt("mass", fc.ratedLoadKg)} that take${n === 1 ? "s" : ""} a stretcher; these cars are too small.${grp ? "" : " Each zone's cars serve only their own floors."}</p>`;
   html += opt("separate", `Add ${n} separate fire service car${n === 1 ? "" : "s"}`,
     `${sep.design.cars} + ${n} cars, ${hoist(sep.hoistways)}`);
   if (grp) {
@@ -687,7 +699,8 @@ function renderEnergyLabels() {
   const e = energyIn();
   setText($("enPriceUnit"), `${e.currency} per kWh`);
   setText($("enMaintUnit"), `${e.currency} per car a year`);
-  setText($("usageSummary"), `${e.tripsPerPerson} trips a day, ${e.daysPerYear} days, ${e.currency}`);
+  setText($("usageSummary"), `${e.maintenancePerCar.toLocaleString()} ${e.currency} a car, ${e.tripsPerPerson} trips a day`);
+  renderSummaries();
 }
 
 function wireEnergy() {
@@ -935,6 +948,7 @@ function renderComplianceSummary() {
   pill.className = `pill ${answered === total ? "st-pass" : "st-input"}`;
   setText(pill, `${answered}/${total} declared`);
   setText($("declSummary"), `${answered} of ${total} answered`);
+  renderSummaries();
 
   const mm = (v) => U.fmt("mm", v);
   const car = c.car;
@@ -1330,6 +1344,7 @@ function renderLive(l) {
   $("lMaxWait").innerHTML = secs(l.maxWait);
   $("lInterval").innerHTML = secs(l.interval);
   $("lHC5").textContent = l.hc5 > 0 ? Math.round(l.hc5).toLocaleString() : "–";
+  setText($("metricsSum"), `${l.waiting.toLocaleString()} waiting, ${l.riding.toLocaleString()} riding${l.avgWait > 0 ? `, average wait ${Math.round(l.avgWait)} s` : ""}`);
   if (state.started && state.started.mode === "evacuation") {
     $("lEvac").textContent = `${Math.floor(l.evacuated)}%`;
     $("lEvacBar").querySelector("i").style.width = `${l.evacuated}%`;
@@ -1342,6 +1357,7 @@ function renderStale() {
   $("safetyPill").hidden = !stale;
   $("safetyPill").className = "pill st-input";
   $("safetyOut").classList.toggle("stale", !!stale);
+  renderCheckBar();
 }
 
 // ------------------------------------------------------------- car menu
@@ -1402,11 +1418,13 @@ function renderMenu() {
 let assessSeq = 0;
 async function assess({ quiet = false } = {}) {
   const seq = ++assessSeq;
-  const btn = $("assessBtn");
+  const btns = [$("assessBtn"), $("cbAssess")];
   $("safetyOut").classList.toggle("busy", quiet);
   if (!quiet) {
-    btn.disabled = true;
-    btn.innerHTML = `<span class="spinner"></span>Simulating…`;
+    for (const b of btns) {
+      b.disabled = true;
+      b.innerHTML = `<span class="spinner"></span><span>Simulating…</span>`;
+    }
   }
   try {
     const key = designKey();
@@ -1421,8 +1439,10 @@ async function assess({ quiet = false } = {}) {
   } finally {
     if (seq === assessSeq) $("safetyOut").classList.remove("busy");
     if (!quiet) {
-      btn.disabled = false;
-      btn.innerHTML = `${icon("shield")}Run safety check`;
+      for (const b of btns) {
+        b.disabled = false;
+        b.innerHTML = `${icon("shield")}<span>Run safety check</span>`;
+      }
     }
   }
 }
@@ -1784,7 +1804,7 @@ function renderVerdict(v) {
     return `<li><b>${esc(x.area)}:</b> <span>${esc(x.do)}</span>${btns ? `<div class="remedies">${btns}</div>` : same}</li>`;
   }).join("");
   if (fixes.length > shown.length) list += `<li><span>${fixes.length - shown.length} more in the checklist below.</span></li>`;
-  if (v.open) list += `<li><span>Answer ${v.open} question${v.open === 1 ? "" : "s"} in <b>Code &amp; fire strategy</b>.</span></li>`;
+  if (v.open) list += `<li><span>Answer ${v.open} question${v.open === 1 ? "" : "s"} in <b>Code &amp; fire</b>.</span></li>`;
   if (v.advisories) list += `<li><span>${v.advisories} advisory warning${v.advisories === 1 ? "" : "s"} (good practice, not code): fix, or have the owner accept ${v.advisories === 1 ? "it" : "them"}.</span></li>`;
   return `<div class="overall ${esc(v.status)}">
     <div class="head"><span class="pill ${STATUS[st][0]}" title="${label}">${icon(STATUS[st][1])}</span><b>${esc(v.headline)}</b></div>
@@ -1850,7 +1870,7 @@ function fixOrAnswer(it) {
   const decl = new Set(codeInfo()?.declarable.map((d) => d.name));
   const names = (it.needs || []).filter((n) => decl.has(n));
   if (!names.length) return it.fix ? `<div class="fix">${esc(it.fix)}</div>` : "";
-  return `<div class="fix answer"><span>Answer in <b>Code &amp; fire strategy</b>:</span>${names.map((n) => {
+  return `<div class="fix answer"><span>Answer in <b>Code &amp; fire</b>:</span>${names.map((n) => {
     const d = codeInfo().declarable.find((x) => x.name === n);
     return `<button type="button" class="btn small" data-answer="${esc(n)}">${esc(d.short)}</button>`;
   }).join("")}</div>`;
@@ -2656,6 +2676,141 @@ function wire() {
 
 // -------------------------------------------------------------------- start
 
+// ----------------------------------------------------------------- layout
+//
+// The side cards fold to a title and a one-line summary, the side panels
+// slide away on wide screens, and the check bar keeps the design check and
+// the safety check in reach from anywhere. Folds and panels are remembered.
+
+const FOLDED_FIRST = ["codeCard", "energyCard", "metricsCard"]; // a first visit sees every section
+
+function foldCards() { return [...document.querySelectorAll(".col.inputs > .card, .col.results > .card")]; }
+
+function setFold(card, folded, { save = true } = {}) {
+  card.classList.toggle("folded", folded);
+  card.querySelector(".card-head .fold")?.setAttribute("aria-expanded", String(!folded));
+  if (save) pref.set("es-folded", JSON.stringify(foldCards().filter((c) => c.classList.contains("folded")).map((c) => c.id)));
+}
+
+function setPanel(side, open, { save = true } = {}) {
+  $("panel-simulate").classList.toggle(side === "left" ? "no-left" : "no-right", !open);
+  const b = $(side === "left" ? "leftToggle" : "rightToggle");
+  b.setAttribute("aria-pressed", String(open));
+  b.setAttribute("aria-label", `${open ? "Hide" : "Show"} the ${side === "left" ? "settings" : "results"} panel`);
+  if (save) pref.set(`es-${side}`, open ? "" : "hidden");
+}
+
+// reveal makes el visible: its panel shown, its card unfolded, the details
+// around it open. The tour and the check bar use it.
+function reveal(el) {
+  if (!el) return;
+  if (el.closest(".col.inputs")) setPanel("left", true);
+  if (el.closest(".col.results")) setPanel("right", true);
+  const card = el.closest(".card.foldable");
+  if (card?.classList.contains("folded")) setFold(card, false);
+  for (let d = el.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+  if (el.closest("#runDrawer")) setDrawer(true);
+}
+
+function setDrawer(open) {
+  $("runDrawer").hidden = !open;
+  $("runSettingsBtn").setAttribute("aria-expanded", String(open));
+}
+
+// showCard brings a results card into view from the check bar.
+function showCard(id) {
+  if (state.tab !== "simulate") setTab("simulate");
+  const el = $(id);
+  reveal(el);
+  requestAnimationFrame(() => el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+}
+
+function wireLayout() {
+  let saved = null;
+  try { saved = JSON.parse(pref.get("es-folded")); } catch { /* first visit */ }
+  const folded = new Set(Array.isArray(saved) ? saved : FOLDED_FIRST);
+  for (const card of foldCards()) {
+    card.classList.add("foldable");
+    const head = card.querySelector(".card-head");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "fold";
+    b.setAttribute("aria-label", `Fold or unfold ${head.querySelector("h2").firstChild.textContent.trim()}`);
+    b.innerHTML = icon("chev");
+    head.append(b);
+    head.addEventListener("click", (e) => {
+      if (e.target.closest(".help")) return;
+      setFold(card, !card.classList.contains("folded"));
+    });
+    setFold(card, folded.has(card.id), { save: false });
+  }
+  setPanel("left", pref.get("es-left") !== "hidden", { save: false });
+  setPanel("right", pref.get("es-right") !== "hidden", { save: false });
+  $("leftToggle").addEventListener("click", () => setPanel("left", $("panel-simulate").classList.contains("no-left")));
+  $("rightToggle").addEventListener("click", () => setPanel("right", $("panel-simulate").classList.contains("no-right")));
+  $("runSettingsBtn").addEventListener("click", () => setDrawer($("runDrawer").hidden));
+  $("customizeBtn").addEventListener("click", () => { $("preset").value = "custom"; choosePreset("custom"); });
+  $("cbDesign").addEventListener("click", () => showCard("checkCard"));
+  $("cbSafety").addEventListener("click", () => showCard("safetyCard"));
+  $("cbAssess").addEventListener("click", () => {
+    if (matchMedia("(min-width: 1181px)").matches) showCard("safetyCard");
+    assess();
+  });
+}
+
+// renderSummaries writes each folded card's one-line summary and the
+// design half of the check bar, from what the cards already show.
+function renderSummaries() {
+  const f = state.file;
+  if (!f) return;
+  const b = f.building, c = f.criteria;
+  const preset = state.presets.find((x) => x.id === f.presetId);
+  setText($("buildingSum"), `${preset ? `${preset.name}: ` : ""}${b.floors} floors, ${U.fmt("length", b.floorHeight)} each, ${b.population.toLocaleString()} people`);
+  setText($("targetsSummary"), `≤ ${c.maxInterval} s · ≥ ${c.minHC5Percent}%`);
+  const plan = state.evaluation;
+  setText($("elevatorsSum"), plan ? describePlan(plan) : "");
+  if (state.catalog) {
+    const code = state.catalog.codes?.find((x) => x.id === comp().code);
+    const ff = comp().fireFloor > 1 && comp().fireFloor <= b.floors ? comp().fireFloor : b.floors;
+    setText($("codeSum"), `${code?.short || comp().code}, fire on floor ${ff}${comp().fireServiceCar ? ", separate fire service cars" : ""}`);
+  }
+  const e = f.energy || state.defaults?.energy;
+  if (e) setText($("energySum"), `${e.pricePerKWh} ${e.currency} per kWh, ${e.regenerative ? "regenerative" : "standard"} drives`);
+  setText($("checkSum"), plan ? $("designLine").textContent : "");
+  renderCheckBar();
+}
+
+function renderCheckBar() {
+  const plan = state.evaluation;
+  const v = $("cbVerdict");
+  if (plan) {
+    v.className = `pill ${plan.pass ? "st-pass" : "st-fail"}`;
+    setHTML(v, plan.pass ? `${icon("check")}<span class="t">Meets targets</span>` : `${icon("x")}<span class="t">Misses targets</span>`);
+    const z = plan.zones;
+    setText($("cbNums"), z.length === 1
+      ? `${z[0].interval.toFixed(1)} s · ${z[0].hc5Percent.toFixed(1)}%`
+      : `${z.length} zones, ${plan.cars} cars`);
+  } else {
+    v.className = "pill st-input";
+    setHTML(v, `${icon("alert")}<span class="t">Check inputs</span>`);
+    setText($("cbNums"), "");
+  }
+  const sp = $("cbSafetyPill");
+  const a = state.assessment;
+  let cls = "st-na", html = `${icon("minus")}<span class="t">Not run</span>`, sum = "Not run yet: press Run safety check.";
+  if (a?.verdict) {
+    const [st, label] = VERDICT[a.verdict.status] || VERDICT.incomplete;
+    const stale = state.assessKey !== designKey();
+    cls = stale ? "st-input" : STATUS[st][0];
+    html = stale ? `${icon("restart")}<span class="t">Out of date</span>` : `${icon(STATUS[st][1])}<span class="t">${label}</span>`;
+    sum = stale ? `Out of date: the design changed since the check (${label.toLowerCase()}).` : a.verdict.headline;
+  }
+  sp.className = `pill ${cls}`;
+  setHTML(sp, html);
+  $("cbSafety").title = sum;
+  setText($("safetySum"), sum);
+}
+
 async function init() {
   U.setSystem(pref.get("es-units") || "metric");
   for (const b of document.querySelectorAll("[data-units]")) b.setAttribute("aria-pressed", String(b.dataset.units === U.getSystem()));
@@ -2666,6 +2821,7 @@ async function init() {
   wireWorkspaces();
   wireTabs();
   wireView();
+  wireLayout();
   try {
     const [presets, defaults, catalog] = await Promise.all([api("/api/presets"), api("/api/defaults"), api("/api/catalog")]);
     state.presets = presets;
@@ -2692,7 +2848,7 @@ async function init() {
   // buttons use; it is offered once, on the first visit.
   const tour = createTour({
     $, state, pref, toast, carLabel, choosePreset, recommend, assess, setTab, setView, compareWithCars,
-    openDeclaration, snapshot, restore, showProject, renderWorkspaces, switchWorkspace, showDoc, renderCompliance,
+    openDeclaration, snapshot, restore, showProject, renderWorkspaces, switchWorkspace, showDoc, renderCompliance, reveal,
   });
   $("guideBtn").addEventListener("click", () => tour.start());
   if (state.tab === "simulate") tour.offer();

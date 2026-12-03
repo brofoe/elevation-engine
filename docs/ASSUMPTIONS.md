@@ -44,7 +44,7 @@ This page lists what the numbers rest on. The code rules at the end are generate
 ## Safety scenarios
 
 - **One car out of service:** the design is simulated at the target demand with one fewer car. This is advisory good practice, not a code requirement, so a shortfall warns but never fails the design.
-- **The fire** (ADR-0027): one fire, on the fire floor entered in Code & fire strategy (the top floor if blank). It does not spread. Firefighters' crews stage on the floor below it.
+- **The fire** (ADR-0027): one fire, on the fire floor entered in Code & fire (the top floor if blank). It does not spread. Firefighters' crews stage on the floor below it.
 - **Phase I fire recall:** the alarm sounds after 10 minutes of up-peak. Every car cancels its calls, returns to the lobby and opens its doors; nobody else boards, so people still at landings must use the stairs. The results are the time until the last car is recalled (30-minute limit) and the people left at landings.
 - **Phase II firefighter service:**
   - Firefighters are at the lobby when the alarm sounds. They take each fire service car as soon as it is recalled and open, and ride it nonstop to the floor below the fire. The fire service cars are two of the group's cars under IBC and one under EN 81 (cars 1 and 2 of the group serving that floor), or the separate fire service cars, simulated on their own at their own speed.
@@ -92,7 +92,7 @@ An estimate for comparing designs and budgeting, not a guaranteed consumption (A
 ## Code rules modelled
 
 <!-- rules:begin: generated from compliance/rules by `go test ./compliance -update`; do not edit by hand -->
-18 ASME A17.1 / IBC, 17 EN 81 / ISO 8100, 5 design guidance rules. Every clause is **unverified** until checked against the adopted edition; *declared* marks a fact the architect answers in the Code & fire strategy card; the rest are measured from the design or the simulations.
+18 ASME A17.1 / IBC, 17 EN 81 / ISO 8100, 5 design guidance rules. Every clause is **unverified** until checked against the adopted edition; *declared* marks a fact the architect answers in the Code & fire card; the rest are measured from the design or the simulations.
 
 ### ASME A17.1 / IBC (`asme-ibc`)
 

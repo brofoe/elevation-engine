@@ -92,7 +92,7 @@ Only `main`, `server` and `store` do I/O; `report` and `slide` write to a passed
 ## 6. How it was built (SDLC)
 
 - **Thin end to end first** (ADR-0001). Each step left the product usable and demoable: engine → sizing → simulation validation → safety and compliance → report → UI → zoning → compare → customer requirements R1–R5.
-- **A decision record for every real choice.** 30 ADRs, each with the options considered and the one chosen. Recent ones compare at least three genuinely different approaches.
+- **A decision record for every real choice.** 31 ADRs, each with the options considered and the one chosen. Recent ones compare at least three genuinely different approaches.
 - **A fix log** ([FIXES.md](FIXES.md)). Each entry gives the symptom, cause, fix and the guard that stops a repeat. Its lessons are condensed into the project instructions, for example: never rewrite a clickable element every frame; a nil slice encodes as `null`; a needs-input fix must only ask for declarable facts.
 - **Tests sized to the risk** (99 test functions):
   - **unit tests** on each package's main path and its safety-critical edges;
@@ -166,3 +166,4 @@ The known limits are listed per area in [ASSUMPTIONS.md](ASSUMPTIONS.md) and in 
 | [0028](adr/0028-guided-tour.md) | A guided tour that drives the app, offered on the first visit |
 | [0029](adr/0029-two-ways-to-get-fire-service-cars.md) | Two ways to get fire service cars, offered with the recommendation |
 | [0030](adr/0030-the-assumptions-in-the-app.md) | The assumptions document in the app, as a printed page |
+| [0031](adr/0031-a-compact-workspace.md) | A compact workspace: folding cards, sliding panels and a check bar |

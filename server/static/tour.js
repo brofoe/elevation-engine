@@ -354,6 +354,7 @@ export function createTour(app) {
   function show(target) {
     el = target || null;
     if (!el) return;
+    app.reveal?.(el); // unfold its card, show its panel
     const phone = innerWidth <= 760;
     const tall = el.getBoundingClientRect().height > innerHeight * 0.55;
     el.style.scrollMarginTop = `${(document.querySelector(".tabbar")?.offsetHeight ?? 0) + 12}px`; // clear the sticky tab bar
