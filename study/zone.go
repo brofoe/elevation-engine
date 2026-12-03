@@ -69,7 +69,11 @@ func PlanSafety(zones []design.Result, c design.Criteria, o Options, fire Fire) 
 			k = fire.Cars
 		}
 		recalls = append(recalls, recallRuns(cfg, float64(r.Population)*c.MinHC5Percent/100, o, fire.Staging(), k))
-		collective = append(collective, runEvacuation(cfg, r.Population, sim.Collective{}, 0))
+		cs, err := EvacuationSim(cfg, r.Population)
+		if err != nil {
+			return Safety{}, err
+		}
+		collective = append(collective, runEvacuation(cs, cfg, 0, 0)) // collective control is the dispatcher by default
 	}
 	sf.FireRecall = summarizeRecall(mergeRecall(recalls, fz), o, fire.Staging(), min(fire.Cars, zones[fz].Cars))
 	runs := planRuns(zones, fire, fire.Cars, 0)

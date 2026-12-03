@@ -226,14 +226,14 @@ func recallRuns(cfg sim.Config, per5m float64, o Options, staging, fireCars int)
 			}
 			for c := range k {
 				car := &s.Cars[c]
-				if !taken[c] && car.Recalled && car.State == sim.DoorsOpen {
-					taken[c], ready = true, s.Tick
-					if err := s.FirefighterService(c, staging); err != nil {
-						panic(err)
-					}
-				} else if taken[c] && !arrived[c] && car.PhaseII == staging && car.Floor == staging && car.State == sim.DoorsOpen {
+				if taken[c] && !arrived[c] && car.PhaseII == staging && car.Floor == staging && car.State == sim.DoorsOpen {
 					arrived[c], crews, up = true, crews+1, s.Tick
 				}
+			}
+			if n, err := TakeFireCars(s, taken, staging); err != nil {
+				panic(err)
+			} else if n > 0 {
+				ready = s.Tick
 			}
 			if count == len(s.Cars) && crews == k {
 				break
@@ -358,7 +358,49 @@ func Evacuate(cfg sim.Config, population int, d sim.Dispatcher) Evacuation {
 	if e, ok := d.(sim.Evacuation); ok {
 		fire = e.FireFloor
 	}
-	return summarizeEvacuation(d.Name(), []evacRun{runEvacuation(cfg, population, d, fire)}, fire)
+	s, err := EvacuationSim(cfg, population)
+	if err != nil {
+		panic(err) // validated by the caller
+	}
+	s.Dispatcher = d
+	return summarizeEvacuation(d.Name(), []evacRun{runEvacuation(s, cfg, fire, 0)}, fire)
+}
+
+// FireEvacuationSim returns a group's evacuation (EvacuationSim) with the
+// fire floor and the floors nearest it first, and its first held cars, the
+// fire service cars, held for firefighters: out of service at the lobby,
+// carrying nobody (ADR-0027). The live evacuation runs the same one.
+func FireEvacuationSim(cfg sim.Config, population, fireFloor, held int) (*sim.Simulation, error) {
+	s, err := EvacuationSim(cfg, population)
+	if err != nil {
+		return nil, err
+	}
+	s.Dispatcher = sim.Evacuation{FireFloor: fireFloor}
+	for c := range min(held, len(s.Cars)) {
+		if err := s.SetOutOfService(c, true); err != nil {
+			return nil, err
+		}
+	}
+	return s, nil
+}
+
+// TakeFireCars puts firefighters in each of the first len(taken) cars of s
+// once it is recalled and open at the recall level, and sends it nonstop
+// to floor under Phase II (ADR-0027). taken marks the cars already taken;
+// it returns how many it took now. The live fire recall uses it too.
+func TakeFireCars(s *sim.Simulation, taken []bool, floor int) (int, error) {
+	n := 0
+	for c := range taken {
+		car := &s.Cars[c]
+		if !taken[c] && car.Recalled && car.PhaseII == 0 && car.State == sim.DoorsOpen {
+			if err := s.FirefighterService(c, floor); err != nil {
+				return n, err
+			}
+			taken[c] = true
+			n++
+		}
+	}
+	return n, nil
 }
 
 // evacRun is one group's evacuation: when each person reached the lobby.
@@ -372,17 +414,14 @@ type evacRun struct {
 	complete                   bool
 }
 
-func runEvacuation(cfg sim.Config, population int, d sim.Dispatcher, fireFloor int) evacRun {
-	s, err := EvacuationSim(cfg, population)
-	if err != nil {
-		panic(err) // validated by the caller
-	}
-	s.Dispatcher = d
+// runEvacuation runs evacuation s of a group with configuration cfg, held
+// of its cars held for firefighters, until everyone is out or the limit.
+func runEvacuation(s *sim.Simulation, cfg sim.Config, fireFloor, held int) evacRun {
 	limit := evacLimitMinutes * int(60/sim.TickSeconds)
 	for !s.Done() && s.Tick < limit {
 		s.Step()
 	}
-	run := evacRun{floors: cfg.Floors, people: len(s.Passengers), cars: cfg.Cars, complete: s.Done(),
+	run := evacRun{floors: cfg.Floors, people: len(s.Passengers), cars: cfg.Cars - held, held: held, complete: s.Done(),
 		hasFire: fireFloor > 1 && serves(cfg, fireFloor)}
 	if run.hasFire && !run.complete {
 		run.fireOut = evacLimitMinutes
@@ -504,9 +543,12 @@ func planRuns(zones []design.Result, fire Fire, held, cars int) []evacRun {
 			runs[i] = strandedRun(cfg, r.Population, h, fire.Floor)
 			continue
 		}
-		cfg.Cars = n - h
-		runs[i] = runEvacuation(cfg, r.Population, sim.Evacuation{FireFloor: fire.Floor}, fire.Floor)
-		runs[i].held = h
+		cfg.Cars = n
+		s, err := FireEvacuationSim(cfg, r.Population, fire.Floor, h)
+		if err != nil {
+			panic(err) // validated by the caller
+		}
+		runs[i] = runEvacuation(s, cfg, fire.Floor, h)
 	}
 	return runs
 }
