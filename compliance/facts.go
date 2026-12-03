@@ -215,12 +215,14 @@ func Simulate(p Project, plan design.Plan, c design.Criteria, o study.Options) (
 }
 
 // FireFloor returns the project's fire floor: the one entered, else the top
-// floor, the worst case for the firefighters' ride.
+// floor, the worst case for the firefighters' ride. A floor above the top
+// (the building was made lower) is the top floor.
 func FireFloor(p Project, plan design.Plan) int {
-	if p.FireFloor > 0 {
+	top := plan.Zones[len(plan.Zones)-1].Floors
+	if p.FireFloor > 1 && p.FireFloor < top {
 		return p.FireFloor
 	}
-	return plan.Zones[len(plan.Zones)-1].Floors
+	return top
 }
 
 // FireFor returns the fire the safety scenarios assume (ADR-0027): the
@@ -431,6 +433,9 @@ func (p Project) Validate() error {
 	}
 	if fc := p.FireServiceCar; fc != nil && (fc.RatedLoadKg <= 0 || fc.Speed < 0 || fc.Count < 0 || fc.Count > 8) {
 		return fmt.Errorf("fire service car needs a positive rated load, a non-negative speed and 1 to 8 cars")
+	}
+	if p.FireFloor < 0 || p.FireFloor == 1 {
+		return fmt.Errorf("the fire floor must be above the lobby, got %d", p.FireFloor)
 	}
 	return nil
 }

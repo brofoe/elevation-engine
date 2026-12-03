@@ -511,7 +511,10 @@ func TestFireFloor(t *testing.T) {
 	if ev, fr := s.Evacuation, s.FireRecall; ev.Held != 0 || ev.Cars != 6 || !fr.SeparateFireCar || fr.FireCars != 2 || fr.CrewsUp.Mean <= fr.FireCarsReady.Mean {
 		t.Errorf("separate fire service cars: evacuation %+v, recall %+v", ev, fr)
 	}
-	if _, err := Simulate(Project{Code: ASME, FireFloor: 21}, plan, design.OfficeCriteria(), o); err == nil {
-		t.Error("a fire above the top floor was accepted")
+	if f := FireFor(Project{Code: ASME, FireFloor: 25}, plan); f.Floor != 20 {
+		t.Errorf("a fire above the top floor (the building was made lower): %+v", f)
+	}
+	if err := (Project{Code: ASME, FireFloor: 1}).Validate(); err == nil {
+		t.Error("a fire on the lobby floor was accepted")
 	}
 }
