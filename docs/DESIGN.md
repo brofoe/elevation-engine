@@ -92,9 +92,9 @@ Only `main`, `server` and `store` do I/O; `report` and `slide` write to a passed
 ## 6. How it was built (SDLC)
 
 - **Thin end to end first** (ADR-0001). Each step left the product usable and demoable: engine → sizing → simulation validation → safety and compliance → report → UI → zoning → compare → customer requirements R1–R5.
-- **A decision record for every real choice.** 28 ADRs, each with the options considered and the one chosen. Recent ones compare at least three genuinely different approaches.
+- **A decision record for every real choice.** 29 ADRs, each with the options considered and the one chosen. Recent ones compare at least three genuinely different approaches.
 - **A fix log** ([FIXES.md](FIXES.md)). Each entry gives the symptom, cause, fix and the guard that stops a repeat. Its lessons are condensed into the project instructions, for example: never rewrite a clickable element every frame; a nil slice encodes as `null`; a needs-input fix must only ask for declarable facts.
-- **Tests sized to the risk** (96 test functions):
+- **Tests sized to the risk** (97 test functions):
   - **unit tests** on each package's main path and its safety-critical edges;
   - **determinism tests**: the same seed replays identically, a saved run with what-ifs replays exactly, and a captured slide hashes the same twice;
   - **golden files** lock the architect-facing output: `size`, `validate` and `check` text, and the report's HTML, CSV, workbook and verdict;
@@ -164,3 +164,4 @@ The known limits are listed per area in [ASSUMPTIONS.md](ASSUMPTIONS.md) and in 
 | [0026](adr/0026-phase-ii-and-power-loss.md) | Phase II firefighter service and power loss on standby power |
 | [0027](adr/0027-the-safety-scenarios-as-promised.md) | The safety scenarios as our email promised: fire floor, fire cars held, standby power sized in kW |
 | [0028](adr/0028-guided-tour.md) | A guided tour that drives the app, offered on the first visit |
+| [0029](adr/0029-two-ways-to-get-fire-service-cars.md) | Two ways to get fire service cars, offered with the recommendation |
