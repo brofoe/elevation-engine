@@ -33,13 +33,13 @@ The tabs are **Simulate**, **Compare A·B**, **Report** and **Inspector**. The h
 2. **Press Recommend a design** (Elevators). It fills cars, rated load and speed with the smallest group that meets the targets, or a zoning plan. Any value can then be overridden. The **Design check** (right) updates as you type.
 3. **Watch it run** (center).
    - Controls: play/pause (Space), step (`.`), 1×/10×/100×, and a 2D or 3D view.
-   - Traffic: up-peak, lunch, two-way or evacuation.
+   - Traffic: up-peak, lunch, two-way or evacuation (fire floor first, with the fire service cars held for firefighters, as the safety check runs it).
    - What-ifs, all in one click:
-     - **Power loss** and **Fire recall**.
+     - **Power loss** and **Fire recall**: after a recall, firefighters take the fire service cars to the floor below the fire, marked on the shafts.
      - Click a car to take it out of service or make it stuck.
-     - Click a recalled car to hand it to firefighters (Phase II).
-4. **Answer the code questions** (Code & fire strategy, left): ASME A17.1/IBC or EN 81, the declarations, car size and a separate fire service car.
-5. **Run safety check** (right). It simulates the morning rush, lunch and two-way traffic, one car out of service, fire recall with Phase II, evacuation and a power loss, then checks the code rules. The result is one verdict with the actions to take, often a one-click fix.
+     - Click another recalled car to hand it to firefighters too (Phase II).
+4. **Answer the code questions** (Code & fire strategy, left): ASME A17.1/IBC or EN 81, the fire floor, the declarations (such as the evacuation target), car size and a separate fire service car.
+5. **Run safety check** (right). It simulates the morning rush, lunch and two-way traffic, one car out of service, fire recall with Phase II, evacuation and a power loss, then checks the code rules. The result is one verdict with the actions to take, often a one-click fix. Each safety scenario leads with its figures: evacuation has a chart of 50%, 90% and 100% out against the target, and the power loss a table of every standby supply in kW, to size the standby power in one click.
 6. **Compare A·B.** For example, "B is A with 8 cars" puts 6 cars against 8 side by side, with the better value marked only when it is beyond simulation noise.
 7. **Report.**
    - The printable report becomes a PDF via the browser's print dialog.

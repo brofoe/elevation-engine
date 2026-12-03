@@ -14,6 +14,24 @@ Format:
 
 ---
 
+## 2026-12-03: A live recall ignored the fire floor just entered
+- Symptom: with the fire floor set to 14 while the run played, Fire recall sent the crews to floor 19, below the top floor.
+- Cause: a live session builds its `scenario.Player` from the project once, at start; changes in Code & fire strategy never reached it (the standby cars of a power loss had the same gap).
+- Fix: the UI sends a `project` message on every compliance change; `Player.SetCompliance` updates the fire and standby cars for later what-ifs, and the session's file, which a capture saves (`server/live.go`, `scenario/scenario.go`, `server/static/app.js`). An evacuation fire floor first restarts instead, as its fire is built in.
+- Guard: `TestPowerLossAndPhaseIIReplay` sets the fire floor mid-run, then replays from a file without it: the recorded actions carry the floor. State a live session reads from the project must be updated, or recorded in the action.
+
+## 2026-12-03: The report said everyone was out in 360 minutes
+- Symptom: with the assumed standby power (the two fire service cars, both held for firefighters), the report's evacuation on standby power read "0 cars: … everyone in 360.0 min".
+- Cause: an evacuation that never finishes reports the time limit for every milestone not reached, and the template printed them as results.
+- Fix: the report says "no car is left for occupants" (no car) or "not everyone out within N min"; the CSV keeps the numbers and explains them in the note (`report/report.html.tmpl`, `report/csv.go`). The UI shows "no car" and "not finished", and its chart stops a run at the last share it reached.
+- Guard: the report goldens (`office20_asme_*`).
+
+## 2026-12-03: The standby table ran off the card on phones
+- Symptom: at 390 px the standby power table was wider than its card; the Use buttons were cut off.
+- Cause: `.standby-table thead th { text-transform: none }` lost to `.cmp-table thead th`, declared later in `style.css` with the same specificity, so the headers stayed uppercase and wide.
+- Fix: compound selectors (`.cmp-table.standby-table …`), shorter headers and units in the headers (`server/static/style.css`, `app.js`).
+- Guard: a rule that refines a shared class must out-rank it, not rely on order; check new tables at 390 px for horizontal overflow (`scrollWidth` equals the viewport).
+
 ## 2026-12-02: A needs-input item asked the architect to declare a simulated result
 - Symptom: with standby cars not declared, the new evacuation-on-standby item's fix said "Declare: Cars on standby power at once; simulated time to evacuate everyone by elevator on standby power…". The second part is not something the architect can declare; the same trap was waiting for the evacuation time in the evacuation items.
 - Cause: `needsInput` listed every missing fact of the rule in its fix, declared or simulated.

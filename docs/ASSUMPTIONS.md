@@ -43,25 +43,26 @@ This page lists what the numbers rest on. The code rules at the end are generate
 ## Safety scenarios
 
 - **One car out of service:** the design is simulated at the target demand with one fewer car. This is advisory good practice, not a code requirement, so a shortfall warns but never fails the design.
-- **Phase I fire recall:** the alarm sounds after 10 minutes of up-peak. Every car cancels its calls, returns to the lobby and opens its doors. The result is the time until the last car is recalled, with a 30-minute limit.
-- **Evacuation by elevator:**
-  - Everyone is on their floor and ready at once.
-  - The cars clear the upper floors first and take everyone to the lobby.
-  - No pre-movement time, no stair use, and unlimited lobby discharge.
-  - A second run assumes firefighters take cars for the whole evacuation: two under IBC and one under EN 81, or none when separate fire service cars are provided. Its target is the evacuation time the architect declares.
-  - A third run has only the cars standby power can run (below).
+- **The fire** (ADR-0027): one fire, on the fire floor entered in Code & fire strategy (the top floor if blank). It does not spread. Firefighters' crews stage on the floor below it.
+- **Phase I fire recall:** the alarm sounds after 10 minutes of up-peak. Every car cancels its calls, returns to the lobby and opens its doors; nobody else boards, so people still at landings must use the stairs. The results are the time until the last car is recalled (30-minute limit) and the people left at landings.
 - **Phase II firefighter service:**
-  - Firefighters are at the lobby when the alarm sounds. They take the fire service car (car 1 of the group, or of the top zone) as soon as it is recalled, and ride nonstop to the top floor.
-  - The result is the time from the alarm until they are at the top. Their own time to reach the building comes on top.
-  - A separate fire service car is simulated on its own, at its own speed.
-- **Power loss on standby power** (ADR-0026):
+  - Firefighters are at the lobby when the alarm sounds. They take each fire service car as soon as it is recalled and open, and ride it nonstop to the floor below the fire. The fire service cars are two of the group's cars under IBC and one under EN 81 (cars 1 and 2 of the group serving that floor), or the separate fire service cars, simulated on their own at their own speed.
+  - The result is the time from the alarm until every crew is below the fire. Their own time to reach the building comes on top. Codes set no time limit, so it is measured, not judged.
+- **Evacuation by elevator:**
+  - Everyone is on their floor and ready at once. No pre-movement time, no stair use, and unlimited lobby discharge.
+  - The cars empty the fire floor first, then the floors above it nearest first (smoke rises), then the floors below from the top down.
+  - The fire service cars are held at the lobby for firefighters from the start, the conservative case. This run is judged against the evacuation time the architect declares; codes set no limit.
+  - Every car and ordinary collective control are simulated for comparison. Results: 50%, 90% and 100% of occupants out, the fire floor and the top floor clear.
+  - A further run has only the cars standby power can run (below).
+- **Power loss on standby power** (ADR-0026, ADR-0027):
   - The power fails across the building after 10 minutes of up-peak. Every car stops where it is, with its riders. A car already recalled stays parked with its doors open.
   - Standby power starts 60 s later, the most IBC Type 60 standby power allows.
-  - It runs the declared number of cars of each group at once. Without a declaration, it is assumed to run the group's fire service cars, at least one, and the report says it is assumed.
-  - A firefighters' car gets standby power first, then the car with the most riders. Each car goes to the lobby, where everyone gets out, and stays there.
-  - Riders in a car stopped at a landing count as trapped until it is lowered.
-  - There is no generator kW budget, load shedding or fuel limit, and lowered cars don't return to normal service. Evacuation on standby power is simulated separately, with only those cars from the start.
-- Not modelled yet: firefighters' response time, a fire floor in the UI, door and sensor faults, and stair evacuation.
+  - It is simulated for every supply, from one car of each group at once to every car. The project's is the declared number; without a declaration, it is assumed to run the group's fire service cars, at least one, and the report says it is assumed.
+  - A firefighters' car gets standby power first, then the car with the most riders. Each car goes to the lobby, where everyone gets out. Riders in a car stopped at a landing count as trapped until it is lowered.
+  - Then those cars run a limited service, estimated with the up-peak formulas for that many cars: its interval and the share of the morning demand it carries. This is information, not part of the verdict.
+  - The power of a supply is the number of cars it runs times one car's peak electrical demand going up full (from the energy model's typical values). Motor starting current, other loads, generator derating and margins are left to the electrical engineer. There is no load shedding or fuel limit.
+  - Evacuation on standby power alone is simulated like the judged evacuation, with the fire service cars held among the standby cars. If it misses the target, the design fails, and the smallest supply that meets the target is offered as the fix.
+- Not modelled yet: firefighters' response time, smoke spread, door and sensor faults, and stair evacuation.
 
 ## Energy use and operating cost
 

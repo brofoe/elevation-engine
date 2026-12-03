@@ -24,7 +24,7 @@ The verdict and the printed report are for the architect and the code official. 
 | **R2 Traffic.** Size for morning up-peak, but model lunch and two-way; wait, travel time and peak throughput. | Sizing uses up-peak (CIBSE Guide D / Barney round trip with S-curve flight times), validated by Monte Carlo simulation. Every design is also simulated under the lunch peak and mid-day two-way traffic, reporting average and 95th-percentile wait, average travel (arrival to alighting) and people carried per 5 minutes. These are also live run modes. | ADR-0004, 0005, 0024; `TestTrafficProfiles`, `TestTwoWayTrips`, the report goldens |
 | **R3 Deliverables.** A PDF report for the code official and a spreadsheet with the underlying numbers; energy use and operating cost. | The printable report (PDF via the browser) has a drawing-sheet title block, the verdict, capacity, traffic, safety, energy and the checklist. The Excel workbook (standard library, no dependency) has a sheet per part and every simulated run; CSV and JSON too. Units are metric or imperial. Energy comes from each simulated trip's physics, scaled to a year and priced with a tariff and maintenance. | ADR-0009, 0022, 0025; `TestReportGolden`, `TestWorkbook`, `TestHopConservesEnergy` |
 | **R4 Done means.** A working, configurable simulator that compares at least two configurations (6 cars vs 8); a short doc of assumptions and modelled code rules. | Workspaces A and B, and "B is A with N cars" in one click. The comparison marks the better design only beyond simulation noise and lists the checklist items that differ. It is also a printable and CSV document. [ASSUMPTIONS.md](ASSUMPTIONS.md) lists every assumption; its rules table is generated from the rule files and locked by a test. | ADR-0013, 0018, 0021; `TestCompareGolden`, `TestAssumptionsDocListsTheRules` |
-| **R5 Safety.** Fire recall with Phase II, power loss on standby power, evacuation by elevator; all three matter equally. | Each is simulated after up-peak, measured in the report and Compare, checked by a cited rule, and available as a one-click live what-if. **Fire recall:** Phase I, then firefighters take the fire service car to the top floor. **Power loss:** every car stops; standby power lowers N cars of each group at a time, then the building is evacuated with only those cars. **Evacuation:** upper floors first, with firefighters' cars taken, and on standby power. | ADR-0007, 0009, 0010, 0026; `TestFireRecall`, `TestFirefighterService`, `TestPowerFailStandby`, `TestPowerLoss`, `TestEvacuationDeliversEveryone`, `TestPowerLossAndPhaseIIReplay` |
+| **R5 Safety.** Fire recall with Phase II, power loss on standby power, evacuation by elevator; all three matter equally. | Each shows what our scenario email promised: simulated after up-peak, measured in the report and Compare, checked by a cited rule, and run live in one click with the same setup. **Fire recall:** every car recalled, people left at landings, then firefighters take the fire service cars (two under IBC) to the floor below the fire. **Power loss:** standby power lowers the cars in turn, then runs limited service; every supply is simulated, with its kW, the longest time trapped and the service it gives, which sizes the standby power. **Evacuation:** the fire floor and the floors near it first, two cars held for firefighters, 50%, 90% and 100% out against the target, on a chart. A missed target fails the design, also on standby power. | ADR-0007, 0009, 0026, 0027; `TestFireRecallCompletes`, `TestFirefighterService`, `TestFireFloorFirst`, `TestPowerLoss`, `TestStandbyPowerRules`, `TestPowerLossAndPhaseIIReplay`, `TestEvacuationRunFinishes` |
 
 The brief's other items and their state are tracked in [IDEAS.md](IDEAS.md). Dispatch comparison and physics beyond S-curve motion and energy are below the cut line, as the brief allows.
 
@@ -84,7 +84,7 @@ Only `main`, `server` and `store` do I/O; `report` and `slide` write to a passed
 ## 5. Modelling choices that matter for a verdict
 
 - **The verdict uses the simulation, not the formula.** Simulated round trips run about 13% above the formula, mainly from minimum door dwell (ADR-0005). The formula recommends; the simulation decides.
-- **Advisories never fail a design.** Redundancy (one car out) and evacuation with firefighters' cars taken are good practice, not code. They warn, and the owner can accept them (ADR-0010).
+- **Advisories never fail a design.** Redundancy (one car out) is good practice, not code: it warns, and the owner can accept it (ADR-0010). Evacuation is judged with the fire service cars held for firefighters, with full power and on standby power, against the target the fire engineer agrees: all three scenarios matter equally (ADR-0027).
 - **Assumed values are labelled.** A car size not entered is assumed from ISO 4190-1 typical sizes. Standby cars not declared are assumed to be the fire service cars of the group. Each is marked "assumed" in the UI and the report.
 - **The energy estimate is information for the owner,** never part of the verdict (ADR-0025).
 - Everything numeric that isn't measured is a typical value written down in [ASSUMPTIONS.md](ASSUMPTIONS.md) and marked UNVERIFIED.
@@ -92,9 +92,9 @@ Only `main`, `server` and `store` do I/O; `report` and `slide` write to a passed
 ## 6. How it was built (SDLC)
 
 - **Thin end to end first** (ADR-0001). Each step left the product usable and demoable: engine → sizing → simulation validation → safety and compliance → report → UI → zoning → compare → customer requirements R1–R5.
-- **A decision record for every real choice.** 26 ADRs, each with the options considered and the one chosen. Recent ones compare at least three genuinely different approaches.
+- **A decision record for every real choice.** 27 ADRs, each with the options considered and the one chosen. Recent ones compare at least three genuinely different approaches.
 - **A fix log** ([FIXES.md](FIXES.md)). Each entry gives the symptom, cause, fix and the guard that stops a repeat. Its lessons are condensed into the project instructions, for example: never rewrite a clickable element every frame; a nil slice encodes as `null`; a needs-input fix must only ask for declarable facts.
-- **Tests sized to the risk** (94 test functions):
+- **Tests sized to the risk** (96 test functions):
   - **unit tests** on each package's main path and its safety-critical edges;
   - **determinism tests**: the same seed replays identically, a saved run with what-ifs replays exactly, and a captured slide hashes the same twice;
   - **golden files** lock the architect-facing output: `size`, `validate` and `check` text, and the report's HTML, CSV, workbook and verdict;
@@ -112,6 +112,7 @@ Only `main`, `server` and `store` do I/O; `report` and `slide` write to a passed
   - "Lunch and two-way" became simulated traffic profiles (ADR-0024).
   - "Energy and operating cost" became a per-trip physics estimate (ADR-0025).
   - "All three safety scenarios matter equally" brought Phase II and power loss up to the level of recall and evacuation (ADR-0026).
+  - Our own description of the scenarios (email 3) became the acceptance test: a fire floor, two cars to the floor below it, two cars held in the evacuation, 50/90/100% against the target, limited service and the standby power in kW (ADR-0027). The gaps were listed against the email first, then closed.
 - **Risks and their mitigations:**
   - **Code text not verified:** every clause is marked UNVERIFIED, and every document is stamped.
   - **Formula optimism:** the simulation decides the verdict.
@@ -124,8 +125,8 @@ The known limits are listed per area in [ASSUMPTIONS.md](ASSUMPTIONS.md) and in 
 
 - no down-peak;
 - collective control only (no destination dispatch or comparison);
-- no firefighters' response time or fire floor in the UI;
-- no generator power budget;
+- no firefighters' response time or smoke spread;
+- standby power is the cars' peak demand only (no starting current, other loads or load shedding);
 - no door, sensor or overload faults;
 - no stair evacuation.
 
@@ -161,3 +162,4 @@ The known limits are listed per area in [ASSUMPTIONS.md](ASSUMPTIONS.md) and in 
 | [0024](adr/0024-lunch-and-two-way-traffic.md) | Lunch and two-way traffic |
 | [0025](adr/0025-energy-and-operating-cost.md) | Energy use and operating cost |
 | [0026](adr/0026-phase-ii-and-power-loss.md) | Phase II firefighter service and power loss on standby power |
+| [0027](adr/0027-the-safety-scenarios-as-promised.md) | The safety scenarios as our email promised: fire floor, fire cars held, standby power sized in kW |
