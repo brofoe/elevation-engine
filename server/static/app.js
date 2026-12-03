@@ -2526,7 +2526,7 @@ async function init() {
   // The guided tour (ADR-0028) drives the app through the functions the
   // buttons use; it is offered once, on the first visit.
   const tour = createTour({
-    $, state, pref, toast, carLabel, choosePreset, recommend, assess, setTab, compareWithCars,
+    $, state, pref, toast, carLabel, choosePreset, recommend, assess, setTab, setView, compareWithCars,
     openDeclaration, snapshot, restore, showProject, renderWorkspaces, switchWorkspace,
   });
   $("guideBtn").addEventListener("click", () => tour.start());

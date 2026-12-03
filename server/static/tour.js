@@ -114,6 +114,12 @@ export function createTour(app) {
       busy: "Fire recall: the cars return to the lobby, then firefighters take theirs…",
       busyTarget: () => card($("liveTitle")),
       before: async () => {
+        // On a desktop the fire is shown in 3D: the burning floor, and the
+        // firefighters' cars rising to the floor below it.
+        if (innerWidth > 760 && state.view !== "3d") {
+          await app.setView("3d", { remember: false });
+          if (state.view === "3d") view = "2d";
+        }
         if (!$("recallBtn").disabled) $("recallBtn").click();
         await until(() => /every crew is there/.test($("recallText").textContent), 25000);
         await sleep(800);
@@ -122,7 +128,8 @@ export function createTour(app) {
       text: () => {
         const cars = (state.frame?.fireCars || []).map((i) => app.carLabel(i));
         const [fire, staging] = [state.file.compliance.fireFloor, S()?.fireRecall.stagingFloor];
-        return `Every scenario is also a one-click what-if on the live run. The fire on floor ${fire} is marked on the shafts${cars.length ? `; firefighters ride ${list(cars)} to floor ${staging}` : ""}, and the other cars wait at the lobby.`;
+        const where = state.view === "3d" ? "glows in 3D (drag to orbit)" : "is marked on the shafts";
+        return `Every scenario is also a one-click what-if on the live run. The fire on floor ${fire} ${where}${cars.length ? `; firefighters ride ${list(cars)} to floor ${staging}${state.view === "3d" ? ", the blue band below it" : ", just below it"}` : ""}, and the other cars wait at the lobby.`;
       },
     },
     {
@@ -224,6 +231,7 @@ export function createTour(app) {
   let i = -1, auto = false, paused = false, busy = false, token = 0;
   let el = null, left = 0, dwell = 0, last = 0, raf = 0, saved = null, ran = false;
   let cur = null; // the hole in the dim layer as drawn, easing toward the target
+  let view = ""; // the view to go back to, if the tour switched to 3D
 
   function mount() {
     if (root) return;
@@ -401,6 +409,7 @@ export function createTour(app) {
     app.pref.set("es-guided", "1");
     if (state.active !== "a") await app.switchWorkspace("a");
     saved = { a: app.snapshot(), b: state.workspaces.b ? structuredClone(state.workspaces.b) : null, tab: state.tab };
+    view = "";
     go(0);
   }
 
@@ -429,6 +438,7 @@ export function createTour(app) {
     state.comparison = null;
     state.compareKey = "";
     app.setTab("simulate");
+    if (view) await app.setView(view, { remember: false });
     await app.showProject();
     app.renderWorkspaces();
     app.toast("Back to your design.");
