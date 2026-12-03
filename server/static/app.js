@@ -469,7 +469,119 @@ function renderRecNote(plan) {
   $("recNote").innerHTML = html;
 }
 
+// renderFireWays offers the two ways to get the fire service cars the code
+// asks for when the recommended cars can't be them (ADR-0029): separate
+// fire service cars, or the group's cars as stretcher cars that serve as
+// fire service cars, with the hoistways each takes and a one-click
+// comparison. Every number comes from /api/recommend.
+function renderFireWays() {
+  const box = $("fireWays");
+  const fs = state.recommendation?.fireService;
+  if (!fs || state.recKey !== recKey()) { box.hidden = true; return; }
+  const sep = fs.separate, grp = fs.group, fc = sep.fireCar, n = fc.count || 1;
+  const code = codeInfo()?.short || "The code";
+  const inUse = fireWayInUse();
+  const opt = (way, title, line) => `<div class="fw-opt${inUse === way ? " current" : ""}">
+      <b>${title}</b><span>${line}</span>
+      ${inUse === way ? `<span class="fw-in">In use</span>` : `<button type="button" class="btn small" data-fireway="${way}">Use</button>`}
+    </div>`;
+  const hoist = (h) => `<strong>${h}&nbsp;hoistways</strong>`;
+  let html = `<h4>Fire service cars <button class="help" data-help="fireWays"></button></h4>
+    <p>${esc(code)} asks for ${n === 1 ? "a fire service car" : `${n} fire service cars`} of at least ${U.fmt("mass", fc.ratedLoadKg)} that take${n === 1 ? "s" : ""} a stretcher, and these cars can't be ${n === 1 ? "it" : "them"}. ${grp ? "Two ways:" : "Each zone's cars serve only their own floors:"}</p>`;
+  html += opt("separate", `Add ${n} separate fire service car${n === 1 ? "" : "s"}`,
+    `${sep.design.cars} + ${n} cars, ${hoist(sep.hoistways)}`);
+  if (grp) {
+    const z = grp.design.zones[0];
+    html += opt("group", `Make the group's cars stretcher cars`,
+      `${z.cars} × ${U.fmt("mass", z.ratedLoadKg)} at ${U.fmt("speed", z.speed)}, ${hoist(grp.hoistways)}; firefighters take ${n} of them in a fire`);
+    html += `<button type="button" class="btn block" data-fireway="compare">${icon("compare")}Compare both in A·B</button>`;
+  }
+  setHTML(box, html);
+  box.hidden = false;
+}
+
+// fireWayInUse names the way the project follows now, if either.
+function fireWayInUse() {
+  const fs = state.recommendation?.fireService;
+  const c = state.file.compliance || {};
+  const same = (plan) => JSON.stringify(planToDesign(plan)) === JSON.stringify(planToDesign(designPlan(state.file.design)));
+  if (fs && same(fs.separate.design) && sameFireCar(c.fireServiceCar, fs.separate.fireCar)) return "separate";
+  if (fs?.group && same(fs.group.design) && !c.fireServiceCar && sameSize(c.car, fs.group.car)) return "group";
+  return "";
+}
+
+// designPlan turns the file's design into the plan shape planToDesign reads.
+function designPlan(d) {
+  const zs = d.zones && d.zones.length ? d.zones : [d];
+  return { zones: zs.map((z, i) => ({ floors: z.top, cars: z.cars, ratedLoadKg: z.ratedLoadKg, speed: z.speed, last: i === zs.length - 1 })) };
+}
+
+// withFireWay returns a copy of a project file that follows one way.
+function withFireWay(file, way) {
+  const fs = state.recommendation.fireService;
+  const f = structuredClone(file);
+  const c = f.compliance ||= {};
+  const w = fs[way];
+  f.design = planToDesign(w.design);
+  if (way === "separate") {
+    c.fireServiceCar = structuredClone(w.fireCar);
+    c.car = { widthMm: 0, depthMm: 0, doorMm: 0 };
+  } else {
+    c.fireServiceCar = undefined;
+    c.car = { ...w.car };
+  }
+  return f;
+}
+
+async function useFireWay(way) {
+  const fs = state.recommendation?.fireService;
+  if (!fs?.[way]) return;
+  const before = JSON.stringify(state.file.design);
+  const f = withFireWay(state.file, way);
+  state.file.design = f.design;
+  state.file.compliance = f.compliance;
+  state.customCar = false;
+  renderInputs();
+  renderCompliance();
+  renderTradeoff();
+  toast(way === "separate"
+    ? `Separate fire service cars: ${fireCarText(fs.separate.fireCar)}.`
+    : `The group's cars are stretcher cars, ${sizeText(fs.group.car)}, and serve as fire service cars.`);
+  if (JSON.stringify(state.file.design) !== before) {
+    await evaluate();
+    startRun({ replay: false });
+  }
+  onComplianceChanged();
+}
+
+// compareFireWays puts one way in each workspace, A separate fire service
+// cars and B the group's stretcher cars, and opens the comparison.
+async function compareFireWays() {
+  if (!state.recommendation?.fireService?.group) return;
+  const w = snapshot();
+  const name = w.file.name || "Untitled";
+  const make = (way, label) => {
+    const x = structuredClone(w);
+    x.file = withFireWay(w.file, way);
+    x.file.name = `${name}, ${label}`;
+    x.file.run.actions = [];
+    x.actions = [];
+    x.assessment = null;
+    x.assessKey = "";
+    x.customCar = false;
+    return x;
+  };
+  state.workspaces.a = make("separate", "separate fire service cars");
+  state.workspaces.b = make("group", "stretcher cars as fire service");
+  restore(state.workspaces[state.active]);
+  await showProject();
+  renderWorkspaces();
+  toast("A has separate fire service cars, B the group's stretcher cars. Checking both…");
+  setTab("compare");
+}
+
 function renderTradeoff() {
+  renderFireWays();
   const rec = state.recommendation;
   const box = $("tradeoff");
   if (!rec) { box.hidden = true; return; }
@@ -2346,6 +2458,12 @@ function wire() {
   $("projectName").addEventListener("input", (e) => { state.file.name = e.target.value; });
   $("preset").addEventListener("change", (e) => choosePreset(e.target.value));
   $("recommendBtn").addEventListener("click", () => recommend());
+  $("fireWays").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-fireway]");
+    if (!b) return;
+    if (b.dataset.fireway === "compare") compareFireWays();
+    else useFireWay(b.dataset.fireway);
+  });
   $("tradeoffBody").addEventListener("click", (e) => {
     const row = e.target.closest("tr[data-i]");
     if (!row) return;
