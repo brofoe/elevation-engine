@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-03: The assumptions page's rules table ran off the page
+- Symptom: in the Report tab at 958 px, the code rules table of the assumptions page was 1,024 px wide in an 886 px frame; it would also overflow the printed A4 page (about 673 px inside the margins) and a phone.
+- Cause: the page's style kept the Clause column on one line (`white-space: nowrap`), so a clause such as "Design guidance: CIBSE Guide D (not a code requirement)" held the column at 324 px.
+- Fix: clauses wrap with a minimum width; under 520 px long words may break and the table is smaller (`report/assumptions.html.tmpl`). The page is also a third shorter.
+- Guard: comment at the rule. Check every printed document for `scrollWidth` > `clientWidth` at 673 px and 390 px, not only at desktop width.
+
 ## 2026-12-03: The tour's dim layer vanished around big targets
 - Symptom: while building the guided tour, the page was dimmed around small targets but not around the live run card (725 × 761 px).
 - Cause: the dim was the spotlight's `box-shadow` with a 100vmax spread; Chrome doesn't paint a shadow that large around a large element.

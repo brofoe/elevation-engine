@@ -16,7 +16,16 @@
   .doc table.md { margin: 8px 0 14px; font-size: 11.5px; }
   .doc table.md th { border-bottom: 1.5px solid var(--ink); }
   .doc table.md tr { break-inside: avoid; }
-  .doc table.md td:nth-child(3) { white-space: nowrap; }
+  /* The clauses wrap: a nowrap column held the table at 1,030 px, wider
+     than the printed page and the Report tab (docs/FIXES.md). */
+  .doc table.md { width: 100%; }
+  .doc table.md th, .doc table.md td { overflow-wrap: break-word; }
+  .doc table.md td:nth-child(3) { min-width: 8em; }
+  @media (max-width: 520px) {
+    .doc table.md { font-size: 10.5px; }
+    .doc table.md th, .doc table.md td { overflow-wrap: anywhere; }
+    .doc table.md td:nth-child(3) { min-width: 0; }
+  }
 </style>
 </head>
 <body>
