@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"strings"
 
 	"elevatorsim/compliance"
 	"elevatorsim/design"
@@ -57,6 +58,11 @@ type CompareRow struct {
 	// neither is better, e.g. the number of zones).
 	Better string `json:"better"`
 	Note   string `json:"note,omitempty"` // e.g. "worst zone"
+	// TextA and TextB, when set, are shown instead of the value: an
+	// evacuation that never finished has the time limit as its value
+	// ("no car", "not finished in 360 min").
+	TextA string `json:"textA,omitempty"`
+	TextB string `json:"textB,omitempty"`
 }
 
 // ItemDiff is a checklist item with a different result in A and B.
@@ -172,8 +178,27 @@ func Compare(a, b Report) Comparison {
 	row("Safety", "Demand carried, one car out", "pct", sa.OneCarOut.DeliveredPercent, sb.OneCarOut.DeliveredPercent, higher, 1, worst)
 	row("Safety", "Fire recall, all cars at the lobby", "s", sa.FireRecall.AllRecalled.Mean, sb.FireRecall.AllRecalled.Mean, lower,
 		sa.FireRecall.AllRecalled.CI95+sb.FireRecall.AllRecalled.CI95, "average")
-	row("Safety", "Evacuation, everyone out", "min", sa.Evacuation.Minutes100, sb.Evacuation.Minutes100, lower, 0.1, "fire floor first, fire service cars held for firefighters")
-	row("Safety", "Evacuation with every car", "min", sa.EvacuationAllCars.Minutes100, sb.EvacuationAllCars.Minutes100, lower, 0.1, "")
+	// An evacuation that never finished shows why, not the time limit;
+	// a finished one is better than an unfinished one.
+	evacRow := func(label string, ea, eb study.Evacuation, note string) {
+		row("Safety", label, "min", ea.Minutes100, eb.Minutes100, lower, 0.1, note)
+		r := &c.Rows[len(c.Rows)-1]
+		r.TextA, r.TextB = unfinished(ea), unfinished(eb)
+		if r.TextA == "" && r.TextB == "" {
+			return
+		}
+		if r.TextA == "no car" || r.TextB == "no car" {
+			r.Note = strings.TrimPrefix(r.Note+"; no car: firefighters hold every car that runs", "; ")
+		}
+		r.Better = ""
+		if c.SameBuilding && r.TextA == "" {
+			r.Better = "a"
+		} else if c.SameBuilding && r.TextB == "" {
+			r.Better = "b"
+		}
+	}
+	evacRow("Evacuation, everyone out", sa.Evacuation, sb.Evacuation, "fire floor first, fire service cars held for firefighters")
+	evacRow("Evacuation with every car", sa.EvacuationAllCars, sb.EvacuationAllCars, "")
 	if sa.FireRecall.FireCars > 0 && sb.FireRecall.FireCars > 0 {
 		row("Safety", "Phase II, crews below the fire", "s", sa.FireRecall.CrewsUp.Mean, sb.FireRecall.CrewsUp.Mean, lower,
 			sa.FireRecall.CrewsUp.CI95+sb.FireRecall.CrewsUp.CI95, "after the alarm, average")
@@ -186,7 +211,7 @@ func Compare(a, b Report) Comparison {
 		}
 		row("Safety", "Standby power for the elevators", "kw", pa.PowerKW, pb.PowerKW, lower, 1, note)
 		row("Safety", "Power loss, everyone out of the cars", "s", pa.AllReleased.Mean, pb.AllReleased.Mean, lower, pa.AllReleased.CI95+pb.AllReleased.CI95, note)
-		row("Safety", "Evacuation on standby power", "min", pa.Evacuation.Minutes100, pb.Evacuation.Minutes100, lower, 0.1, "")
+		evacRow("Evacuation on standby power", pa.Evacuation, pb.Evacuation, "")
 	}
 
 	// Energy and operating cost (ADR-0025): estimates; the simulations'
@@ -433,4 +458,17 @@ func itemDiffs(a, b compliance.Checklist) []ItemDiff {
 		}
 	}
 	return out
+}
+
+// unfinished says why an evacuation has no finishing time, or "" if it
+// finished.
+func unfinished(e study.Evacuation) string {
+	switch {
+	case e.Complete:
+		return ""
+	case e.Cars == 0:
+		return "no car"
+	default:
+		return fmt.Sprintf("not finished in %.0f min", e.Minutes100)
+	}
 }

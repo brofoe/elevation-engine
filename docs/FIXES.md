@@ -23,8 +23,8 @@ Format:
 ## 2026-12-03: The report said everyone was out in 360 minutes
 - Symptom: with the assumed standby power (the two fire service cars, both held for firefighters), the report's evacuation on standby power read "0 cars: … everyone in 360.0 min".
 - Cause: an evacuation that never finishes reports the time limit for every milestone not reached, and the template printed them as results.
-- Fix: the report says "no car is left for occupants" (no car) or "not everyone out within N min"; the CSV keeps the numbers and explains them in the note (`report/report.html.tmpl`, `report/csv.go`). The UI shows "no car" and "not finished", and its chart stops a run at the last share it reached.
-- Guard: the report goldens (`office20_asme_*`).
+- Fix: the report says "no car is left for occupants" (no car) or "not everyone out within N min"; the CSV keeps the numbers and explains them in the note (`report/report.html.tmpl`, `report/csv.go`). The UI shows "no car" and "not finished", and its chart stops a run at the last share it reached. Compare had the same trap ("360.0 min" against "360.0 min"): its rows carry the reason (`CompareRow.TextA`/`TextB`), and a finished evacuation is better than an unfinished one (`report/compare.go`).
+- Guard: the report and comparison goldens (`office20_asme_*`, `office20_6v8_*`) and `TestCompare`. A value that is a time limit must never be shown as a result.
 
 ## 2026-12-03: The standby table ran off the card on phones
 - Symptom: at 390 px the standby power table was wider than its card; the Use buttons were cut off.

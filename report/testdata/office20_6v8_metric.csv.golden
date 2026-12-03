@@ -35,7 +35,7 @@ Safety,Evacuation with every car,17.0,12.9,min,B,
 Safety,"Phase II, crews below the fire",54.7,55.9,s,,"after the alarm, average"
 Safety,Standby power for the elevators,99,99,kW,,standby power runs 2 cars of each group
 Safety,"Power loss, everyone out of the cars",126.8,137.6,s,,standby power runs 2 cars of each group
-Safety,Evacuation on standby power,360.0,360.0,min,,
+Safety,Evacuation on standby power,360.0,360.0,min,,"no car: firefighters hold every car that runs; A: no car, the value is the time limit; B: no car, the value is the time limit"
 Energy and cost,Energy per year,18655,28833,kWh,A,
 Energy and cost,Energy per car per year,3109,3604,kWh,A,
 Energy and cost,Energy cost per year,2798,4325,USD,A,

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"elevatorsim/compliance"
+	"elevatorsim/study"
 )
 
 // TestCompare checks the side-by-side comparison: a design compared with
@@ -73,6 +74,16 @@ func TestCompare(t *testing.T) {
 	for _, r := range Compare(a, tall).Rows {
 		if r.Better != "" {
 			t.Errorf("different buildings: %s marked %q", r.Label, r.Better)
+		}
+	}
+	// An evacuation that never finished shows why, not its time limit, and
+	// one that finished is better whatever the numbers.
+	slow, quick := a, a
+	slow.Safety.PowerLoss.Evacuation = study.Evacuation{Cars: 1, Minutes100: 360}
+	quick.Safety.PowerLoss.Evacuation = study.Evacuation{Cars: 4, Minutes100: 400, Complete: true}
+	for _, r := range Compare(slow, quick).Rows {
+		if r.Label == "Evacuation on standby power" && (r.TextA != "not finished in 360 min" || r.TextB != "" || r.Better != "b") {
+			t.Errorf("unfinished against finished: A %q, B %q, better %q", r.TextA, r.TextB, r.Better)
 		}
 	}
 	fixed := false

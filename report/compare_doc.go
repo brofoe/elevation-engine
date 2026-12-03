@@ -129,7 +129,14 @@ func CompareCSV(w io.Writer, c Comparison, system string) error {
 	for _, r := range c.Rows {
 		a, u := cmpNum(r, r.A, system)
 		b, _ := cmpNum(r, r.B, system)
-		row(r.Group, r.Label, a, b, u, strings.ToUpper(r.Better), r.Note)
+		note := r.Note
+		// The numbers stay numbers; the note says which is a time limit.
+		for _, t := range [][2]string{{"A", r.TextA}, {"B", r.TextB}} {
+			if t[1] != "" {
+				note = strings.TrimPrefix(note+"; "+t[0]+": "+t[1]+", the value is the time limit", "; ")
+			}
+		}
+		row(r.Group, r.Label, a, b, u, strings.ToUpper(r.Better), note)
 	}
 	for _, d := range c.Items {
 		row("Checklist item that differs", d.Topic+": "+d.Requirement, orDash(d.A), orDash(d.B), "", strings.ToUpper(d.Better), d.ID)
@@ -202,7 +209,14 @@ func CompareHTML(w io.Writer, c Comparison, system string) error {
 			p.Groups = append(p.Groups, cmpGroup{Name: r.Group})
 		}
 		g := &p.Groups[len(p.Groups)-1]
-		g.Rows = append(g.Rows, cmpCell{Label: r.Label, Note: r.Note, A: cmpText(r, r.A, system), B: cmpText(r, r.B, system), Better: r.Better})
+		a, b := cmpText(r, r.A, system), cmpText(r, r.B, system)
+		if r.TextA != "" {
+			a = r.TextA
+		}
+		if r.TextB != "" {
+			b = r.TextB
+		}
+		g.Rows = append(g.Rows, cmpCell{Label: r.Label, Note: r.Note, A: a, B: b, Better: r.Better})
 	}
 	return templates.ExecuteTemplate(w, "compare.html.tmpl", p)
 }

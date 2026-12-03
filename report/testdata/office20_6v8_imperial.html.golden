@@ -144,7 +144,7 @@
     <tr><td>Phase II, crews below the fire<small>after the alarm, average</small></td><td class="n">54.7 s</td><td class="n">55.9 s</td></tr>
     <tr><td>Standby power for the elevators<small>standby power runs 2 cars of each group</small></td><td class="n">99 kW</td><td class="n">99 kW</td></tr>
     <tr><td>Power loss, everyone out of the cars<small>standby power runs 2 cars of each group</small></td><td class="n">126.8 s</td><td class="n">137.6 s</td></tr>
-    <tr><td>Evacuation on standby power</td><td class="n">360.0 min</td><td class="n">360.0 min</td></tr>
+    <tr><td>Evacuation on standby power<small>no car: firefighters hold every car that runs</small></td><td class="n">no car</td><td class="n">no car</td></tr>
     <tr class="group"><th colspan="3">Energy and cost</th></tr>
     <tr><td>Energy per year</td><td class="n better">18,655 kWh</td><td class="n">28,833 kWh</td></tr>
     <tr><td>Energy per car per year</td><td class="n better">3,109 kWh</td><td class="n">3,604 kWh</td></tr>
