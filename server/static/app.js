@@ -4,6 +4,7 @@
 import { Shafts } from "./shafts.js";
 import * as U from "./units.js";
 import { initHelp, helpButton as hb, HELP } from "./help.js";
+import { createTour } from "./tour.js";
 
 const $ = (id) => document.getElementById(id);
 const LOADS = [630, 800, 1000, 1250, 1600];
@@ -398,6 +399,23 @@ function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 // recommend asks for the recommended design and, unless apply is false,
 // fills it in: one group when that meets the targets, otherwise the fewest
 // zones that do.
+// choosePreset loads a preset building and its targets, then recommends a
+// design for it.
+async function choosePreset(id) {
+  const p = state.presets.find((x) => x.id === id);
+  if (!p) return;
+  const prevPreset = state.presets.find((x) => x.name === state.file.name);
+  state.file.presetId = p.id;
+  state.file.building = { floors: p.floors, floorHeight: p.floorHeight, population: p.population };
+  state.file.criteria = { ...p.criteria };
+  if (p.usage) Object.assign(energyIn(), p.usage);
+  renderEnergy();
+  if (!state.file.name || prevPreset) state.file.name = p.name;
+  state.zoneSel = 0;
+  renderInputs();
+  await recommend();
+}
+
 async function recommend({ restart = true, apply = true } = {}) {
   const btn = $("recommendBtn");
   btn.disabled = true;
@@ -2326,20 +2344,7 @@ function wire() {
   }
   wireEnergy();
   $("projectName").addEventListener("input", (e) => { state.file.name = e.target.value; });
-  $("preset").addEventListener("change", (e) => {
-    const p = state.presets.find((x) => x.id === e.target.value);
-    if (!p) return;
-    const prevPreset = state.presets.find((x) => x.name === state.file.name);
-    state.file.presetId = p.id;
-    state.file.building = { floors: p.floors, floorHeight: p.floorHeight, population: p.population };
-    state.file.criteria = { ...p.criteria };
-    if (p.usage) Object.assign(energyIn(), p.usage);
-    renderEnergy();
-    if (!state.file.name || prevPreset) state.file.name = p.name;
-    state.zoneSel = 0;
-    renderInputs();
-    recommend();
-  });
+  $("preset").addEventListener("change", (e) => choosePreset(e.target.value));
   $("recommendBtn").addEventListener("click", () => recommend());
   $("tradeoffBody").addEventListener("click", (e) => {
     const row = e.target.closest("tr[data-i]");
@@ -2518,6 +2523,14 @@ async function init() {
   // Phones start in 2D; otherwise reopen the view used last.
   const phone = matchMedia("(max-width: 760px)").matches;
   if (pref.get("es-view") === "3d" && !phone) setView("3d", { remember: false });
+  // The guided tour (ADR-0028) drives the app through the functions the
+  // buttons use; it is offered once, on the first visit.
+  const tour = createTour({
+    $, state, pref, toast, carLabel, choosePreset, recommend, assess, setTab, compareWithCars,
+    openDeclaration, snapshot, restore, showProject, renderWorkspaces, switchWorkspace,
+  });
+  $("guideBtn").addEventListener("click", () => tour.start());
+  if (state.tab === "simulate") tour.offer();
 }
 
 init();

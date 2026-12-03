@@ -634,6 +634,42 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   background: var(--ink); color: var(--page); font-size: 13px; font-weight: 550; box-shadow: var(--shadow-pop);
 }
 
+/* ---------- guided tour (ADR-0028) ---------- */
+/* A transparent layer takes the clicks; an SVG dims the page around a
+   hole over the target, ringed by the spotlight; the card sits beside the
+   target, or along the bottom when there is no room (phones). */
+.tour-block { position: fixed; inset: 0; z-index: 900; }
+.tour-dim { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 901; pointer-events: none; }
+.tour-dim path { fill: rgba(6, 14, 30, 0.58); }
+.tour-spot {
+  position: fixed; z-index: 901; pointer-events: none; border-radius: 12px;
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.tour-card {
+  position: fixed; z-index: 902; width: min(380px, calc(100vw - 24px));
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong);
+  border-radius: 14px; box-shadow: var(--shadow-pop); padding: 14px 18px 16px;
+}
+.tour-card.center { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 24px)); }
+.tour-card .k {
+  display: flex; justify-content: space-between; align-items: center;
+  font: 600 11px/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3);
+}
+.tour-card h3 { font: 600 20px/1.25 var(--font-display); margin: 8px 0 6px; color: var(--ink); }
+.tour-card.center h3 { font-size: 24px; }
+.tour-card p { margin: 0 0 4px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.tour-card p.sub { font-size: 12.5px; color: var(--ink-3); margin-top: 8px; }
+.tour-card p.busy { display: flex; gap: 8px; align-items: center; color: var(--ink-3); font-size: 13px; }
+.tour-card .bar { height: 3px; background: var(--line); border-radius: 2px; margin: 12px 0 2px; overflow: hidden; }
+.tour-card .bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.tour-card .row { display: flex; gap: 8px; justify-content: space-between; align-items: center; margin-top: 12px; }
+.tour-x {
+  border: 0; background: none; color: var(--ink-3); font-size: 20px; line-height: 1;
+  padding: 2px 6px; margin: -4px -8px 0 0; border-radius: 6px; cursor: pointer;
+}
+.tour-x:hover { color: var(--ink); background: var(--neutral-soft); }
+body.touring .toast { top: 16px; bottom: auto; z-index: 905; }
+
 /* ---------- responsive ---------- */
 @media (min-width: 1181px) {
   /* The page is the window: header and tab bar on top, the active panel

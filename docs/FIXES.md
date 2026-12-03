@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-03: The tour's dim layer vanished around big targets
+- Symptom: while building the guided tour, the page was dimmed around small targets but not around the live run card (725 × 761 px).
+- Cause: the dim was the spotlight's `box-shadow` with a 100vmax spread; Chrome doesn't paint a shadow that large around a large element.
+- Fix: an SVG covering the screen with an even-odd hole over the target, eased toward it each frame (`server/static/tour.js`).
+- Guard: comment at the dim layer. Never dim the page with a huge box-shadow or outline.
+
 ## 2026-12-03: Primary buttons unreadable on hover in the dark theme
 - Symptom: in the dark theme, hovering Recommend, Compare, Print or any primary button showed white text on pale blue.
 - Cause: `.btn.primary:hover` used `--accent-strong`, which the dark theme sets to a light blue because it is a text color there.
