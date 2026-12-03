@@ -79,6 +79,25 @@ func (m Model) Hop(p sim.Profile, up bool, ratedKg float64, persons int) (drawn,
 	return drawn / 3600, returned / 3600
 }
 
+// PeakKW returns the most electrical power (kW) one car draws on trip p:
+// its rated load going up, at the moment speed and acceleration together
+// demand the most (ADR-0027). It is what standby power must supply for
+// each car it runs. Motor starting current, regenerated power, other
+// loads and margins are left to the electrical engineer. Status:
+// UNVERIFIED, from the typical values of the model.
+func (m Model) PeakKW(p sim.Profile, ratedKg float64) float64 {
+	car := m.CarMassFactor * ratedKg
+	cwt := car + m.Balance*ratedKg
+	moving := car + ratedKg + cwt
+	force := (car+ratedKg-cwt)*gravity + m.Friction*moving*gravity // N, steady, going up full
+	peak := 0.0
+	for t := 0.0; t < p.Duration; t += 0.02 {
+		_, v, a := p.At(t)
+		peak = math.Max(peak, (force+moving*a)*v)
+	}
+	return peak / m.Efficiency / 1000
+}
+
 // Use is the energy of the trips in part of a run.
 type Use struct {
 	Trips    int     `json:"trips"`    // car trips (departures), loaded or empty
