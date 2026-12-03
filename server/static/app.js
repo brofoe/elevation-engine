@@ -2231,7 +2231,8 @@ function renderCompare() {
       group = r.group;
       rows += `<tr class="group"><th colspan="3">${esc(group)}</th></tr>`;
     }
-    const cell = (k, v) => `<td class="v${r.better === k ? " better" : ""}">${r.better === k ? icon("check") : ""}${esc(cmpValue(r.kind, v, r.unit))}</td>`;
+    // textA/textB replace a value that is only a time limit ("no car").
+    const cell = (k, v) => `<td class="v${r.better === k ? " better" : ""}">${r.better === k ? icon("check") : ""}${esc((k === "a" ? r.textA : r.textB) || cmpValue(r.kind, v, r.unit))}</td>`;
     rows += `<tr><td>${esc(r.label)}${r.note ? `<small>${esc(r.note)}</small>` : ""}</td>${cell("a", r.a)}${cell("b", r.b)}</tr>`;
   }
   const pill = (st) => (st ? statusPill(st) : `<span class="pill st-na">–</span>`);
