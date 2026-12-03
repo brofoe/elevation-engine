@@ -33,6 +33,18 @@
   .clause { color: var(--ink2); font-size: 11.5px; }
   .uv { font-size: 10px; font-weight: 700; color: var(--input); }
   .note { color: var(--ink2); font-size: 12px; }
+  .chart { margin: 6px 0 4px; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .chart ul { list-style: none; display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0 0 4px; padding: 0; font-size: 12px; }
+  .chart li i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .chart svg { display: block; width: 100%; height: auto; }
+  .chart text { font-size: 11px; fill: var(--ink2); font-variant-numeric: tabular-nums; }
+  .chart .gl { stroke: #e8e8e8; } .chart .ax { stroke: #9a9a9a; }
+  .chart .tg { stroke: var(--ink); stroke-dasharray: 4 3; } .chart text.tl { fill: var(--ink); font-weight: 600; }
+  .chart polyline { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .chart circle { stroke: #fff; stroke-width: 2; }
+  .chart .s1 polyline { stroke: #2357c6; } .chart .s1 circle, .chart li i.s1 { fill: #2357c6; background: #2357c6; }
+  .chart .s2 polyline { stroke: #0e9f8a; } .chart .s2 circle, .chart li i.s2 { fill: #0e9f8a; background: #0e9f8a; }
+  .chart .s3 polyline { stroke: #e8590c; } .chart .s3 circle, .chart li i.s3 { fill: #e8590c; background: #e8590c; }
   .print { position: fixed; top: 12px; right: 12px; padding: 8px 14px; border: 0; border-radius: 6px; background: #257de0; color: #fff; font-weight: 600; cursor: pointer; }
   .tb { border: 1.5px solid var(--ink); break-inside: avoid; }
   .tb-head { display: flex; justify-content: space-between; align-items: stretch; border-bottom: 1px solid var(--ink); }

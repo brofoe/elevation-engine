@@ -25,6 +25,7 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"s":          func(v float64) string { return strconv.FormatFloat(v, 'f', 1, 64) },
 	"add":        func(a, b float64) float64 { return a + b },
 	"n0":         thousands,
+	"evacChart":  evacChart,
 	"pct0":       func(v float64) string { return strconv.FormatFloat(v*100, 'f', 0, 64) },
 	"itemStatus": itemStatus,
 	"upper":      strings.ToUpper,

@@ -80,6 +80,10 @@
     <tr><td>Evacuation: {{.Name}} zone alone</td><td>{{with .Evac}}{{.People}} people, {{.Cars}} cars: everyone out in {{min .Minutes100}} min{{end}}</td><td class="n">{{if .Evac.Complete}}Measured{{else}}<span class="st fail">Fail</span>{{end}}</td></tr>
     {{- end}}
   </table>
+  {{- with evacChart .Safety (index .Project.Compliance.Declared "evacuationTargetMin")}}
+  <h3>Evacuation by elevator: share of occupants out</h3>
+  {{.}}
+  {{- end}}
   {{- with .Safety.PowerLoss}}{{if gt (len .Options) 1}}
   <h3>How big the standby power must be</h3>
   <table>
