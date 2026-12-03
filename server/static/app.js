@@ -1462,7 +1462,7 @@ function standbyTable(pl, target) {
     <table class="cmp-table standby-table">
     <thead><tr><th>Cars</th><th class="v">Power<small>kW</small></th><th class="v">Trapped<small>min</small></th><th class="v">Service<small>demand</small></th><th class="v">Evac.<small>min</small></th><th></th></tr></thead>
     <tbody>${rows}</tbody></table>
-    <p class="sub">Cars of each group running at once on standby power. Power is their peak demand (${Math.round(pl.peakKWPerCar)} kW a car, UNVERIFIED), before starting current, other loads and margins; trapped is the longest anyone waits in a car (worst run); service is the share of the morning demand they carry; "no car" means firefighters hold every car that runs.</p>`;
+    <p class="sub">Cars of each group running at once on standby power. Power is their peak demand (${Math.round(pl.peakKWPerCar)} kW a car, UNVERIFIED${pl.fireCarKW ? `, plus ${Math.round(pl.fireCarKW)} kW for the separate fire service cars` : ""}), before starting current, other loads and margins; trapped is the longest anyone waits in a car (worst run); service is the share of the morning demand they carry; "no car" means firefighters hold every car that runs.</p>`;
 }
 
 // declareStandby declares how many cars of each group standby power runs.
