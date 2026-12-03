@@ -2,6 +2,10 @@
 
 About 7 minutes. It follows an architect from opening the tool to a defensible design, covers each customer requirement (R1–R5) once, and ends with how it was built.
 
+## The quick way
+
+Press **Tour**, then **Play the tour** (ADR-0028): a captioned, self-playing run through shots 2–11 and the report, about three minutes. Record it, then add shots 12–15 (assumptions, slides, replay and tests) by hand. The script below is the narrated version.
+
 ## Before recording
 
 - Run `go run . serve` and open http://localhost:8080 in a window about 1500 px wide, in the light theme.

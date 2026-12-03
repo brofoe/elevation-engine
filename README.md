@@ -27,7 +27,9 @@ The UI opens at http://localhost:8080.
 
 ## Using the UI
 
-The tabs are **Simulate**, **Compare A·B**, **Report** and **Inspector**. The header has metric/imperial, light/dark, **Save**, **Load** and **Export**.
+The tabs are **Simulate**, **Compare A·B**, **Report** and **Inspector**. The header has metric/imperial, light/dark, **Tour**, **Save**, **Load** and **Export**.
+
+**New here? Take the tour.** It is offered on the first visit and from the **Tour** button: about three minutes, it drives the app through every step below, the three safety scenarios included, and gives your design back at the end.
 
 1. **Pick a preset** (Building, left). There are six, from a 12-floor office to a 60-floor supertall that needs zoning. Edit floors, population and targets as needed.
 2. **Press Recommend a design** (Elevators). It fills cars, rated load and speed with the smallest group that meets the targets, or a zoning plan. Any value can then be overridden. The **Design check** (right) updates as you type.
