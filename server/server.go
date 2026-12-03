@@ -22,6 +22,7 @@ import (
 
 	"elevatorsim/compliance"
 	"elevatorsim/design"
+	"elevatorsim/docs"
 	"elevatorsim/energy"
 	"elevatorsim/report"
 	"elevatorsim/scenario"
@@ -61,6 +62,7 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("POST /api/assess", s.assess)
 	mux.HandleFunc("POST /api/report", s.report)
 	mux.HandleFunc("POST /api/compare", s.compare)
+	mux.HandleFunc("GET /api/assumptions", assumptions)
 	mux.HandleFunc("GET /api/live", s.live)
 	s.routeSlides(mux)
 	return mux
@@ -242,6 +244,18 @@ type Evaluation struct {
 	TypicalCar compliance.CarSize    `json:"typicalCar"`
 	Relevant   []string              `json:"relevant"`
 	Options    compliance.CarOptions `json:"options"`
+}
+
+// assumptions serves the assumptions document as a printable page
+// (ADR-0030); it changes only with the binary.
+func assumptions(w http.ResponseWriter, r *http.Request) {
+	var b bytes.Buffer
+	if err := report.AssumptionsHTML(&b, docs.Assumptions); err != nil {
+		writeError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Write(b.Bytes())
 }
 
 // Recommendation is what /api/recommend returns: the recommended design
