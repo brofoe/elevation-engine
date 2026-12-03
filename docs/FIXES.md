@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-03: The tour told the ASME story on an EN 81 project
+- Symptom: with EN 81 chosen before pressing Tour, the tour said "ASME A17.1 and IBC by default" while the project stayed on EN 81; its verdict read "No problems found", and the one-click fire service car fix it goes on to show doesn't exist under EN 81.
+- Cause: the first step chose the preset, which sets the building and targets but keeps the visitor's code answers (code, declarations, separate fire service cars).
+- Fix: the first step starts from the default code answers, then chooses the preset (`server/static/tour.js`); "Back to my design" still gives the visitor's back.
+- Guard: comment at the step. A scripted walkthrough must set every input its captions depend on, not only the ones it changes; run it from a non-default project.
+
 ## 2026-12-03: The fire service ways stayed up after a switch to EN 81
 - Symptom: after Recommend under ASME/IBC and a switch to EN 81, the panel under Recommend still said "ASME A17.1 / IBC asks for 2 fire service cars of at least 1,600 kg" and offered them, while the verdict, now under EN 81, asked for one 1,000 kg firefighters lift.
 - Cause: the panel hides itself when the recommendation was made for another building or code (`recKey`), but the code switch never redrew it. The recommendation note took its code name from the project, so a later redraw (units) would name a code the recommendation wasn't made for.

@@ -2690,7 +2690,7 @@ async function init() {
   // buttons use; it is offered once, on the first visit.
   const tour = createTour({
     $, state, pref, toast, carLabel, choosePreset, recommend, assess, setTab, setView, compareWithCars,
-    openDeclaration, snapshot, restore, showProject, renderWorkspaces, switchWorkspace, showDoc,
+    openDeclaration, snapshot, restore, showProject, renderWorkspaces, switchWorkspace, showDoc, renderCompliance,
   });
   $("guideBtn").addEventListener("click", () => tour.start());
   if (state.tab === "simulate") tour.offer();

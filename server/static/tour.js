@@ -44,7 +44,14 @@ export function createTour(app) {
       key: "preset",
       title: "Start from a preset",
       busy: "Loading the 20-floor office…",
-      before: () => app.choosePreset(state.defaults.presetId),
+      before: async () => {
+        // The story (ASME/IBC, then a fix that adds separate fire service
+        // cars) starts from the default code answers, whatever the visitor
+        // set before; "Back to my design" gives theirs back.
+        state.file.compliance = structuredClone(state.defaults.compliance);
+        app.renderCompliance();
+        await app.choosePreset(state.defaults.presetId);
+      },
       target: () => card($("preset")),
       text: () => {
         const b = state.file.building, c = state.file.criteria;
