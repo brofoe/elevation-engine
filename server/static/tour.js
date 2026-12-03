@@ -57,8 +57,13 @@ export function createTour(app) {
       busy: "Sweeping every car count, size and speed…",
       busyTarget: () => $("recommendBtn"),
       before: () => app.recommend(),
-      target: () => card($("checkTitle")),
-      text: () => `Recommend sweeps every car count, size and speed with the up-peak formulas and picks the smallest group that meets the targets: ${$("designLine").textContent.trim()}. Change anything and every number updates as you type.`,
+      // The fire service ways when shown, else the instant design check.
+      target: () => ($("fireWays").hidden ? card($("checkTitle")) : $("fireWays")),
+      text: () => {
+        const fs = !$("fireWays").hidden && state.recommendation?.fireService;
+        const ways = fs?.group ? ` Those cars are too small to be the code's fire service cars, so it offers both ways to get them: ${fs.separate.hoistways} hoistways with separate fire service cars, or ${fs.group.hoistways} with stretcher cars that serve as them.` : "";
+        return `Recommend sweeps every car count, size and speed with the up-peak formulas and picks the smallest group that meets the targets: ${$("designLine").textContent.trim()}.${ways} Every number updates as you type.`;
+      },
     },
     {
       key: "live",
