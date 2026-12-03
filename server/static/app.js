@@ -1576,7 +1576,7 @@ function renderSafety() {
     ["Standby power", [Math.round(pl.powerKW).toLocaleString(), "kW"], `${carsText(pl.standbyCars)} of each group at once`],
   ]);
   const plText = `The power fails ${pl.failMinute} minutes into the morning rush. Standby power starts within ${pl.startSeconds.toFixed(0)} s and lowers ${carsText(pl.standbyCars)} of each group at a time to the lobby, fullest first: everyone is out of the cars in ${durText(pl.allReleased.mean)} on average. Then those cars run a limited service.`
-    + (pl.assumed ? ` ${cap(carsText(pl.standbyCars))} is assumed (the fire service cars); choose your standby power below.` : "");
+    + (pl.assumed ? ` ${cap(carsText(pl.standbyCars))} ${pl.standbyCars === 1 ? "is" : "are"} assumed (the fire service cars); choose your standby power below.` : "");
 
   const cl = a.checklist;
   const order = ["fail", "warn", "needs-input", "pass", "not-applicable"];
