@@ -483,33 +483,33 @@ A52	Safety
 B52	Evacuation, on standby power, 2 cars of each group: fire floor (20) out
 C52	360
 E52	min
-I52	1200 people, 0 cars, everyone ready at once
+I52	1200 people, 0 cars, everyone ready at once; not finished within 360 min, so the times not reached show that limit; no car is left for occupants, as firefighters hold every car that runs
 A53	Safety
 B53	Evacuation, on standby power, 2 cars of each group: top floor out
 C53	360
 E53	min
-I53	1200 people, 0 cars, everyone ready at once
+I53	1200 people, 0 cars, everyone ready at once; not finished within 360 min, so the times not reached show that limit; no car is left for occupants, as firefighters hold every car that runs
 A54	Safety
 B54	Evacuation, on standby power, 2 cars of each group: 50% out
 C54	360
 E54	min
-I54	1200 people, 0 cars, everyone ready at once
+I54	1200 people, 0 cars, everyone ready at once; not finished within 360 min, so the times not reached show that limit; no car is left for occupants, as firefighters hold every car that runs
 A55	Safety
 B55	Evacuation, on standby power, 2 cars of each group: 90% out
 C55	360
 E55	min
-I55	1200 people, 0 cars, everyone ready at once
+I55	1200 people, 0 cars, everyone ready at once; not finished within 360 min, so the times not reached show that limit; no car is left for occupants, as firefighters hold every car that runs
 A56	Safety
 B56	Evacuation, on standby power, 2 cars of each group: everyone out
 C56	360
 E56	min
 G56	fail
-I56	1200 people, 0 cars, everyone ready at once
+I56	1200 people, 0 cars, everyone ready at once; not finished within 360 min, so the times not reached show that limit; no car is left for occupants, as firefighters hold every car that runs
 A57	Safety
 B57	Evacuation, on standby power, 2 cars of each group: longest wait
 C57	0
 E57	min
-I57	1200 people, 0 cars, everyone ready at once
+I57	1200 people, 0 cars, everyone ready at once; not finished within 360 min, so the times not reached show that limit; no car is left for occupants, as firefighters hold every car that runs
 == Energy and cost
 A1	20-floor office: energy and cost
 A2	Screening aid, not a compliance certification. Clause references and limits are unverified until checked against the adopted code editions.

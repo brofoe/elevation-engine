@@ -282,6 +282,10 @@ func rows(r Report, system string) []row {
 		status := "measured"
 		if !ev.Complete {
 			status = "fail"
+			note += fmt.Sprintf("; not finished within %.0f min, so the times not reached show that limit", ev.Minutes100)
+			if ev.Cars == 0 {
+				note += "; no car is left for occupants, as firefighters hold every car that runs"
+			}
 		}
 		if ev.FireFloor > 0 {
 			q("Safety", fmt.Sprintf("%s: fire floor (%d) out", name, ev.FireFloor), ev.FireFloorOut, "min", 1, "", "", "", note)
