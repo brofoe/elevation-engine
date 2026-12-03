@@ -75,15 +75,19 @@ type Run struct {
 	// DemandPercent scales the mode's arrivals: up-peak's are this % of
 	// the target demand, a two-way profile's this % of its own demand.
 	DemandPercent float64 `json:"demandPercent"`
-	// Dispatch is the evacuation dispatcher: EvacuationDispatch (upper
-	// floors first) or CollectiveDispatch. Empty means collective, as in
-	// files saved before it existed, so they replay unchanged.
+	// Dispatch is the evacuation dispatcher: FireDispatch (the fire floor
+	// and the floors nearest it first, with the fire service cars held for
+	// firefighters, as the safety check judges it), EvacuationDispatch
+	// (upper floors first, every car) or CollectiveDispatch. Empty means
+	// collective, as in files saved before it existed, so they replay
+	// unchanged.
 	Dispatch string   `json:"dispatch,omitempty"`
 	Actions  []Action `json:"actions,omitempty"`
 }
 
 // Evacuation dispatchers (Run.Dispatch).
 const (
+	FireDispatch       = "fire"
 	EvacuationDispatch = "evacuation"
 	CollectiveDispatch = "collective"
 )
@@ -96,7 +100,7 @@ const (
 	Stick        = "stick"        // stuck-car fault
 	Release      = "release"      // clear a stuck fault
 	PowerLoss    = "powerLoss"    // normal power fails; standby power lowers Cars cars of each group at a time
-	Firefighter  = "firefighter"  // Phase II: firefighters take a recalled car to its group's top floor
+	Firefighter  = "firefighter"  // Phase II: firefighters take a recalled car to Floor
 )
 
 // Action is one what-if, applied when the simulation is at Tick, before the
@@ -106,8 +110,14 @@ type Action struct {
 	Kind string `json:"kind"`
 	Car  int    `json:"car"` // car index; ignored for Recall and PowerLoss
 	// Cars is, for PowerLoss, the cars of each group standby power runs at
-	// once (0: no standby power), as the project had it when recorded.
+	// once (0: no standby power), and for Recall, the fire service cars
+	// firefighters take as each is recalled (ADR-0027), as the project had
+	// them when recorded. Recalls saved before then have none.
 	Cars int `json:"cars,omitempty"`
+	// Floor is where firefighters ride under Phase II: the floor below the
+	// fire, for Recall and Firefighter. 0 (files saved before ADR-0027)
+	// means the car's top floor.
+	Floor int `json:"floor,omitempty"`
 }
 
 // Defaults returns a file for the 20-floor office preset with the
@@ -120,7 +130,7 @@ func Defaults() File {
 		Design:     CarDesign{Cars: 6, RatedLoadKg: 1250, Speed: 3.5},
 		Compliance: compliance.Project{Code: compliance.DefaultCode},
 		Energy:     ptr(energy.DefaultInputs()),
-		Run:        Run{Mode: UpPeak, Seed: 1, DemandPercent: 100, Dispatch: EvacuationDispatch},
+		Run:        Run{Mode: UpPeak, Seed: 1, DemandPercent: 100, Dispatch: FireDispatch},
 	}
 }
 
@@ -167,6 +177,16 @@ type Player struct {
 	pending []Action // from the file, not yet applied, by tick
 	applied []Action // applied so far, in order
 	standby int      // cars of each group on standby power, for a live PowerLoss
+	plan    design.Plan
+	results []design.Result
+	// Fire is the project's fire (ADR-0027): its floor and the fire service
+	// cars firefighters take from the group serving the floor below it.
+	Fire      study.Fire
+	evacFire  bool       // the evacuation runs fire floor first with the fire cars held
+	evac      study.Fire // the fire it started with
+	taken     []bool     // fire service cars taken so far after a recall
+	takeZone  int        // the group they come from
+	takeFloor int        // where they go
 }
 
 // NewPlayer builds the simulation for f. Actions in f.Run are replayed as
@@ -176,8 +196,10 @@ func NewPlayer(f File) (*Player, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &Player{Mode: f.Run.Mode}
+	p := &Player{Mode: f.Run.Mode, plan: plan, results: plan.Results()}
 	p.standby, _ = compliance.StandbyCars(f.Compliance, plan)
+	p.Fire = compliance.FireFor(f.Compliance, plan)
+	fireZone := study.FireZone(p.results, p.Fire)
 	if p.Mode == "" {
 		p.Mode = UpPeak
 	}
@@ -186,6 +208,8 @@ func NewPlayer(f File) (*Player, error) {
 	}
 	var d sim.Dispatcher
 	switch f.Run.Dispatch {
+	case FireDispatch:
+		p.evacFire, p.evac = true, p.Fire
 	case EvacuationDispatch:
 		d = sim.Evacuation{}
 	case CollectiveDispatch, "":
@@ -218,6 +242,14 @@ func NewPlayer(f File) (*Player, error) {
 				if err := s.SetTraffic(sim.UpPeak{PerSecond: per5m / 300}); err != nil {
 					return nil, err
 				}
+			}
+		case p.Mode == Evacuation && p.evacFire:
+			held := 0
+			if i == fireZone {
+				held = p.Fire.Cars
+			}
+			if s, err = study.FireEvacuationSim(cfg, z.Population, p.Fire.Floor, held); err != nil {
+				return nil, err
 			}
 		case p.Mode == Evacuation:
 			if s, err = study.EvacuationSim(cfg, z.Population); err != nil {
@@ -282,6 +314,52 @@ func (p *Player) PowerOut() (out, onStandby bool) { return p.Groups[0].PowerOut(
 // in a live power loss: the project's declared number, or the assumed one.
 func (p *Player) StandbyCars() int { return p.standby }
 
+// FireShown returns the fire floor while the run shows a fire: a recall
+// that takes the fire service cars, or an evacuation fire floor first;
+// else 0. staging is where the crews go (0 without a recall).
+func (p *Player) FireShown() (fire, staging int) {
+	if p.taken != nil {
+		return p.Fire.Floor, p.takeFloor
+	}
+	if p.Mode == Evacuation && p.evacFire {
+		return p.evac.Floor, 0
+	}
+	return 0, 0
+}
+
+// SetCompliance updates what later what-ifs read from the project: the
+// fire floor and fire service cars of a recall, and the standby cars of a
+// power loss. Actions already applied keep what they recorded, and an
+// evacuation keeps the fire it started with, so replays stay exact.
+func (p *Player) SetCompliance(c compliance.Project) error {
+	if err := c.Validate(); err != nil {
+		return err
+	}
+	p.standby, _ = compliance.StandbyCars(c, p.plan)
+	p.Fire = compliance.FireFor(c, p.plan)
+	return nil
+}
+
+// FireCars returns the cars (numbered across the zones) firefighters take
+// after a recall, or hold in an evacuation fire floor first.
+func (p *Player) FireCars() []int {
+	zone, n := study.FireZone(p.results, p.evac), p.evac.Cars
+	if p.taken != nil {
+		zone, n = p.takeZone, len(p.taken)
+	} else if !(p.Mode == Evacuation && p.evacFire) {
+		return nil
+	}
+	first := 0
+	for _, g := range p.Groups[:zone] {
+		first += len(g.Cars)
+	}
+	var ids []int
+	for c := range min(n, len(p.Groups[zone].Cars)) {
+		ids = append(ids, first+c)
+	}
+	return ids
+}
+
 // WaitingAt returns how many passengers wait at floor to go up and down,
 // in all zones (at the lobby, each zone has its own queue).
 func (p *Player) WaitingAt(floor int) (up, down int) {
@@ -317,7 +395,11 @@ func (p *Player) Do(kind string, car int) error {
 	a := Action{Tick: p.Tick(), Kind: kind, Car: car}
 	switch kind {
 	case Recall:
-		a.Car = 0
+		a.Car, a.Cars, a.Floor = 0, p.Fire.Cars, p.Fire.Staging()
+	case Firefighter:
+		if _, z, s := p.Car(car); s != nil && p.servesStaging(z) {
+			a.Floor = p.Fire.Staging()
+		}
 	case PowerLoss:
 		a.Car, a.Cars = 0, p.standby
 	}
@@ -340,6 +422,11 @@ func (p *Player) apply(a Action) error {
 			if err := s.StartRecall(1); err != nil {
 				return err
 			}
+		}
+		if a.Cars > 0 && a.Floor > 0 { // firefighters take the fire service cars as each is back
+			p.takeFloor = a.Floor
+			p.takeZone = study.FireZone(p.results, study.Fire{Floor: a.Floor + 1})
+			p.taken = make([]bool, min(a.Cars, len(p.Groups[p.takeZone].Cars)))
 		}
 		p.applied = append(p.applied, a)
 		return nil
@@ -371,7 +458,11 @@ func (p *Player) apply(a Action) error {
 	case Release:
 		err = s.Release(car.ID)
 	case Firefighter:
-		err = s.FirefighterService(car.ID, s.Building.Floors)
+		floor := a.Floor
+		if floor == 0 {
+			floor = s.Building.Floors
+		}
+		err = s.FirefighterService(car.ID, floor)
 	}
 	if err == nil {
 		p.applied = append(p.applied, a)
@@ -387,12 +478,23 @@ func (p *Player) applyDue() {
 	}
 }
 
-// Step advances one tick, then applies any replayed actions now due.
+// servesStaging reports whether zone z serves the floor below the fire.
+func (p *Player) servesStaging(z int) bool {
+	cfg := p.Groups[z].Config
+	f := p.Fire.Staging()
+	return f == 1 || f >= max(2, cfg.LowestServed) && f <= cfg.Floors
+}
+
+// Step advances one tick, then applies any replayed actions now due and
+// puts firefighters in the fire service cars that are back (ADR-0027).
 func (p *Player) Step() {
 	for _, s := range p.Groups {
 		s.Step()
 	}
 	p.applyDue()
+	if p.taken != nil {
+		_, _ = study.TakeFireCars(p.Groups[p.takeZone], p.taken, p.takeFloor) // a car the user already sent is skipped
+	}
 }
 
 // Actions returns every action applied so far: what a saved file replays.

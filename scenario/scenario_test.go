@@ -1,10 +1,14 @@
 package scenario
 
 import (
+	"math"
 	"reflect"
+	"slices"
 	"testing"
 
 	"elevatorsim/design"
+	"elevatorsim/sim"
+	"elevatorsim/study"
 )
 
 // TestReplayIsExact: what-ifs applied live, saved and loaded again give the
@@ -52,14 +56,23 @@ func TestReplayIsExact(t *testing.T) {
 	}
 }
 
-// TestPowerLossAndPhaseIIReplay: a live power loss records the project's
-// standby cars, and a run with a power loss, a recall and firefighters
-// taking a car replays exactly.
+// TestPowerLossAndPhaseIIReplay: a live recall records the fire service
+// cars and the floor below the fire, and firefighters take those cars to it
+// as each is back (ADR-0027); a live power loss records the project's
+// standby cars; and a run with a power loss, a recall and firefighters
+// taking another car replays exactly.
 func TestPowerLossAndPhaseIIReplay(t *testing.T) {
 	f := Defaults()
 	f.Compliance.Declared = map[string]float64{"standbyCars": 3}
 	live, err := NewPlayer(f)
 	if err != nil {
+		t.Fatal(err)
+	}
+	// The fire floor is set while the run plays; the replay's file has
+	// none, yet the recorded actions carry it.
+	c := f.Compliance
+	c.FireFloor = 12
+	if err := live.SetCompliance(c); err != nil {
 		t.Fatal(err)
 	}
 	for live.Tick() < 3000 {
@@ -68,14 +81,24 @@ func TestPowerLossAndPhaseIIReplay(t *testing.T) {
 	if err := live.Do(Recall, 0); err != nil {
 		t.Fatal(err)
 	}
-	for !live.Groups[0].Cars[1].Recalled {
+	if a := live.Actions()[0]; a.Cars != 2 || a.Floor != 11 {
+		t.Fatalf("recall recorded %+v; want the 2 fire service cars to floor 11", a)
+	}
+	cars := live.Groups[0].Cars
+	for !cars[2].Recalled || cars[0].PhaseII == 0 || cars[1].PhaseII == 0 {
 		if live.Tick() > 9000 {
-			t.Fatal("car 2 never recalled")
+			t.Fatal("car 3 never recalled, or firefighters never took cars 1 and 2")
 		}
 		live.Step()
 	}
-	if err := live.Do(Firefighter, 1); err != nil {
+	if cars[0].PhaseII != 11 || cars[1].PhaseII != 11 {
+		t.Errorf("fire service cars go to floors %d and %d; want 11", cars[0].PhaseII, cars[1].PhaseII)
+	}
+	if err := live.Do(Firefighter, 2); err != nil {
 		t.Fatal(err)
+	}
+	if a := live.Actions()[1]; a.Floor != 11 {
+		t.Errorf("firefighter action %+v; want floor 11", a)
 	}
 	for range 300 {
 		live.Step()
@@ -106,11 +129,15 @@ func TestPowerLossAndPhaseIIReplay(t *testing.T) {
 	}
 }
 
+// TestEvacuationRunFinishes: a live evacuation, fire floor first with the
+// fire service cars held (ADR-0027), gets everyone out with the other cars
+// in the time the safety check gives; the held cars carry nobody.
 func TestEvacuationRunFinishes(t *testing.T) {
 	f := Defaults()
 	f.Building = Building{Floors: 8, FloorHeight: 3.5, Population: 120}
-	f.Design.Cars = 2
+	f.Design.Cars = 4
 	f.Run.Mode = Evacuation
+	f.Compliance.FireFloor = 5
 	p, err := NewPlayer(f)
 	if err != nil {
 		t.Fatal(err)
@@ -120,6 +147,26 @@ func TestEvacuationRunFinishes(t *testing.T) {
 	}
 	if l := p.LiveMetrics(); l.Evacuated != 100 || l.Delivered != 120 || l.AvgWait <= 0 {
 		t.Errorf("live metrics at the end: %+v", l)
+	}
+	if fire, _ := p.FireShown(); fire != 5 || !slices.Equal(p.FireCars(), []int{0, 1}) {
+		t.Errorf("fire floor %d, held cars %v; want 5 and cars 1 and 2", fire, p.FireCars())
+	}
+	for _, e := range p.Groups[0].Events {
+		if e.Car < 2 && e.Load > 0 {
+			t.Fatalf("held car %d carried people: %+v", e.Car+1, e)
+		}
+	}
+	plan, err := f.Evaluate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := study.EvacuatePlan(plan.Results(), study.Fire{Floor: 5, Cars: 2}, 2, 0)
+	last := 0
+	for _, ps := range p.Groups[0].Passengers {
+		last = max(last, ps.AlightTick)
+	}
+	if live := float64(last) * sim.TickSeconds / 60; math.Abs(live-ev.Minutes100) > 1e-9 {
+		t.Errorf("live evacuation took %.2f min; the safety check says %.2f", live, ev.Minutes100)
 	}
 }
 

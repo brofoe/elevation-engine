@@ -175,7 +175,7 @@ func TestLiveSession(t *testing.T) {
 
 	f := scenario.Defaults()
 	f.Building = scenario.Building{Floors: 8, FloorHeight: 3.5, Population: 120}
-	f.Design.Cars = 2
+	f.Design.Cars = 4 // two of them held for firefighters
 	f.Run.Mode = scenario.Evacuation
 	send := func(m clientMsg) {
 		if err := wsjson.Write(ctx, conn, m); err != nil {

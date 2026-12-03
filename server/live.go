@@ -19,6 +19,7 @@ import (
 //	{"type":"speed","value":10}       simulated seconds per real second
 //	{"type":"step"}                   one 100 ms tick, while paused
 //	{"type":"action","kind":"stick","car":2}
+//	{"type":"project","project":{...}}  the project's answers changed (fire floor, standby cars)
 type clientMsg struct {
 	Type    string         `json:"type"`
 	Project *scenario.File `json:"project,omitempty"`
@@ -61,12 +62,19 @@ type frame struct {
 	// Power is "" with normal power, "out" after a power failure until
 	// standby power starts, then "standby" (ADR-0026). StandbyCars is how
 	// many cars of each group a power loss would put on standby power.
-	Power       string             `json:"power,omitempty"`
-	StandbyCars int                `json:"standbyCars"`
-	Cars        []carFrame         `json:"cars"`
-	Waiting     [][2]int           `json:"waiting"`           // per floor from 1: [up, down]
-	Live        *scenario.Live     `json:"live,omitempty"`    // refreshed about 5 times a second
-	Actions     *[]scenario.Action `json:"actions,omitempty"` // sent when they change
+	Power       string `json:"power,omitempty"`
+	StandbyCars int    `json:"standbyCars"`
+	// Fire is the fire floor while the run shows a fire (a recall that
+	// takes the fire service cars, or an evacuation fire floor first),
+	// Staging where the crews go, and FireCars the cars firefighters take
+	// or hold (ADR-0027).
+	Fire     int                `json:"fire,omitempty"`
+	Staging  int                `json:"staging,omitempty"`
+	FireCars []int              `json:"fireCars,omitempty"`
+	Cars     []carFrame         `json:"cars"`
+	Waiting  [][2]int           `json:"waiting"`           // per floor from 1: [up, down]
+	Live     *scenario.Live     `json:"live,omitempty"`    // refreshed about 5 times a second
+	Actions  *[]scenario.Action `json:"actions,omitempty"` // sent when they change
 }
 
 type carFrame struct {
@@ -224,6 +232,14 @@ func (ses *session) handle(m clientMsg) (out []any, errText string) {
 		if err := ses.player.Do(m.Kind, m.Car); err != nil {
 			return nil, err.Error()
 		}
+	case "project":
+		if ses.player == nil || m.Project == nil {
+			return nil, ""
+		}
+		if err := ses.player.SetCompliance(m.Project.Compliance); err != nil {
+			return nil, err.Error()
+		}
+		ses.file.Compliance = m.Project.Compliance // what a capture saves
 	case "capture":
 		if ses.player == nil {
 			return nil, "start a run first"
@@ -271,6 +287,9 @@ func (ses *session) frame(withMetrics bool) frame {
 		Type: "frame", Tick: tick, Seconds: float64(tick) * sim.TickSeconds,
 		Playing: ses.playing, Speed: ses.speed, Finished: p.Finished(), Recall: p.RecallFloor(),
 		StandbyCars: p.StandbyCars(),
+	}
+	if f.Fire, f.Staging = p.FireShown(); f.Fire > 0 {
+		f.FireCars = p.FireCars()
 	}
 	if out, standby := p.PowerOut(); standby {
 		f.Power = "standby"
