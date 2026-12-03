@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-03: The fire service ways stayed up after a switch to EN 81
+- Symptom: after Recommend under ASME/IBC and a switch to EN 81, the panel under Recommend still said "ASME A17.1 / IBC asks for 2 fire service cars of at least 1,600 kg" and offered them, while the verdict, now under EN 81, asked for one 1,000 kg firefighters lift.
+- Cause: the panel hides itself when the recommendation was made for another building or code (`recKey`), but the code switch never redrew it. The recommendation note took its code name from the project, so a later redraw (units) would name a code the recommendation wasn't made for.
+- Fix: the code switch redraws the panel, which hides it until Recommend is pressed again; the note names the code the recommendation was made for (`server/static/app.js`).
+- Guard: comments at both. Anything drawn from the recommendation must be redrawn on every change to `recKey`'s inputs: building, criteria and code.
+
 ## 2026-12-03: Opening the Report tab on a phone raised ResizeObserver errors
 - Symptom: at 390 px, the first visit to the Report tab (and to the assumptions) fired "ResizeObserver loop completed with undelivered notifications" on the window. The printed documents also pushed the phone page sideways: the report's 7-column traffic table was 16 px wider than the screen.
 - Cause: the observer that fits a document frame to its content set the frame's height inside its own callback; the taller page gained a scrollbar, which changed the observed width in the same frame. The tables had no way to be narrower than their content.

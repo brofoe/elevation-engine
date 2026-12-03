@@ -446,7 +446,10 @@ async function recommend({ restart = true, apply = true } = {}) {
 function renderRecNote(plan) {
   const rec = state.recommendation;
   if (!rec) return;
-  const code = codeInfo()?.short || "the code";
+  // The code the recommendation was made for, which may no longer be the
+  // project's: the note stays true after a code switch.
+  const madeFor = JSON.parse(state.recKey || "[]")[2];
+  const code = (state.catalog?.codes.find((x) => x.id === madeFor) || codeInfo())?.short || "the code";
   const access = ` Only car sizes that meet ${esc(code)} accessibility minimums are considered.`;
   const best = rec.pass && rec.design.zones.length === plan.zones.length;
   let html;
@@ -996,6 +999,7 @@ function wireCompliance() {
     if (!b || b.dataset.code === comp().code) return;
     comp().code = b.dataset.code;
     renderCompliance();
+    renderTradeoff(); // the fire service ways were for the old code: hide them
     onComplianceChanged();
     evaluate(); // which questions apply depends on the code
   });
@@ -1785,7 +1789,7 @@ function renderVerdict(v) {
   return `<div class="overall ${esc(v.status)}">
     <div class="head"><span class="pill ${STATUS[st][0]}" title="${label}">${icon(STATUS[st][1])}</span><b>${esc(v.headline)}</b></div>
     ${list ? `<ol>${list}</ol>` : ""}
-    <div class="dl">Architect report ${hb("report")}<button type="button" class="btn small" data-report="html">PDF</button><button type="button" class="btn small" data-report="xlsx">Excel</button><button type="button" class="btn small" data-report="csv">CSV</button><button type="button" class="btn small" data-report="json">JSON</button></div>
+    <div class="dl">Report ${hb("report")}<button type="button" class="btn small" data-report="html">PDF</button><button type="button" class="btn small" data-report="xlsx">Excel</button><button type="button" class="btn small" data-report="csv">CSV</button><button type="button" class="btn small" data-report="json">JSON</button></div>
   </div>`;
 }
 
