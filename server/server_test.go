@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -218,6 +219,65 @@ func TestLiveSession(t *testing.T) {
 	}
 }
 
+// TestFireWays (ADR-0029): the 20-floor office's recommended cars can't be
+// IBC fire service cars, so Recommend offers both ways, and each passes the
+// fire service rules it was offered for: separate cars beside the group,
+// or a re-sized group of stretcher cars in fewer hoistways. EN 81's
+// typical cars already serve, so nothing is offered there.
+func TestFireWays(t *testing.T) {
+	ts := testServer(t)
+	f := scenario.Defaults()
+	f.Compliance.Code = compliance.ASME
+	var rec Recommendation
+	if code := post(t, ts, "/api/recommend", f, &rec); code != 200 || !rec.Pass || rec.FireService == nil {
+		t.Fatalf("recommend: %d pass=%v fireService=%v", code, rec.Pass, rec.FireService)
+	}
+	sep, grp := rec.FireService.Separate, rec.FireService.Group
+	if sep.FireCar == nil || sep.FireCar.Count != 2 || sep.FireCar.RatedLoadKg != 1600 || sep.Hoistways != rec.Design.Cars+2 {
+		t.Errorf("separate way: %+v, %d hoistways for %d cars", sep.FireCar, sep.Hoistways, rec.Design.Cars)
+	}
+	if grp == nil || grp.Car == nil || !grp.Design.Pass || grp.Design.Zones[0].RatedLoadKg < 1600 || grp.Hoistways != grp.Design.Cars || grp.Hoistways >= sep.Hoistways {
+		t.Fatalf("group way: %+v", grp)
+	}
+	set, err := compliance.LoadRules(compliance.ASME)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fireFails := func(p compliance.Project, plan design.Plan) []string {
+		a, err := compliance.Assess(p, plan, f.Criteria, study.Safety{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for i, r := range set.Rules {
+			if slices.Contains(r.Remedies, compliance.RemedyFireCar) && a.Checklist.Items[i].Status == compliance.Fail {
+				out = append(out, r.ID)
+			}
+		}
+		return out
+	}
+	p := f.Compliance
+	if got := fireFails(p, rec.Design); len(got) == 0 {
+		t.Error("the recommended cars alone should fail a fire service rule")
+	}
+	ps := p
+	ps.FireServiceCar = sep.FireCar
+	if got := fireFails(ps, sep.Design); len(got) > 0 {
+		t.Errorf("separate way fails %v", got)
+	}
+	pg := p
+	pg.Car = *grp.Car
+	if got := fireFails(pg, grp.Design); len(got) > 0 {
+		t.Errorf("group way fails %v", got)
+	}
+
+	f.Compliance.Code = compliance.EN
+	rec = Recommendation{}
+	if code := post(t, ts, "/api/recommend", f, &rec); code != 200 || rec.FireService != nil {
+		t.Errorf("EN 81: %d fireService=%+v, want none", code, rec.FireService)
+	}
+}
+
 // TestZonedBuilding: the supertall preset gets a zoned recommendation that
 // meets the targets, and its assessment covers every zone and flags what
 // zoning changes in the code: fire service cars that serve every floor,
@@ -234,6 +294,9 @@ func TestZonedBuilding(t *testing.T) {
 	var rec Recommendation
 	if code := post(t, ts, "/api/recommend", f, &rec); code != 200 || !rec.Pass || !rec.Design.Zoned() || len(rec.ByZones) < 3 || rec.ByZones[0].Pass {
 		t.Fatalf("recommend: %d pass=%v zones=%d byZones=%d", code, rec.Pass, len(rec.Design.Zones), len(rec.ByZones))
+	}
+	if fs := rec.FireService; fs == nil || fs.Group != nil || fs.Separate.Hoistways != rec.Design.Cars+2 {
+		t.Errorf("zoned: fire service ways %+v, want separate cars only (zones don't serve every floor)", fs)
 	}
 	f.Design.Zones = rec.Design.Designs()
 

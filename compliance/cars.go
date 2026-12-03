@@ -149,6 +149,60 @@ func Options(p Project, plan design.Plan) (CarOptions, error) {
 	return CarOptions{RatedLoadKg: smallest, Stretcher: st, FireCar: fc}, nil
 }
 
+// GroupFireLoads reports whether a plan's cars fail the code's fire
+// service car rules (those offering the fireCar remedy) at the typical size
+// for their load with no separate fire service car, and, if they do, which
+// of loads would pass as stretcher cars of that load serving as the fire
+// service cars themselves: the way to meet the rules without extra
+// hoistways (ADR-0029). Only the facts are built (no simulation).
+func GroupFireLoads(p Project, plan design.Plan, c design.Criteria, loads []int) (fails bool, ok []int, err error) {
+	set, err := LoadRules(p.Code)
+	if err != nil {
+		return false, nil, err
+	}
+	var rules []Rule
+	for _, r := range set.Rules {
+		if slices.Contains(r.Remedies, RemedyFireCar) {
+			rules = append(rules, r)
+		}
+	}
+	passes := func(q Project, pl design.Plan) bool {
+		f := BuildFacts(q, pl, c, study.Safety{})
+		for _, r := range rules {
+			if evalRule(r, f).Status == Fail {
+				return false
+			}
+		}
+		return true
+	}
+	base := p
+	base.FireServiceCar = nil
+	base.Car = CarSize{}
+	if passes(base, plan) {
+		return false, nil, nil
+	}
+	for _, l := range loads {
+		st, err := StretcherCar(p.Code, l)
+		if err != nil {
+			return true, nil, err
+		}
+		if st == nil {
+			continue
+		}
+		q := base
+		q.Car = *st
+		pl := plan
+		pl.Zones = slices.Clone(plan.Zones)
+		for i := range pl.Zones {
+			pl.Zones[i].RatedLoadKg = l
+		}
+		if passes(q, pl) {
+			ok = append(ok, l)
+		}
+	}
+	return true, ok, nil
+}
+
 // apply returns p with the remedy applied, and false if the remedy is
 // unavailable or already applied.
 func (o CarOptions) apply(p Project, remedy string) (Project, bool) {

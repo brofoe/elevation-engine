@@ -253,6 +253,59 @@ type Recommendation struct {
 	Design      design.Plan        `json:"design"`
 	ByZones     []design.Plan      `json:"byZones"`
 	PerCarCount []design.Candidate `json:"perCarCount"`
+	// FireService is set when the recommended cars can't be the fire
+	// service cars the code asks for: the two ways to provide them.
+	FireService *FireWays `json:"fireService,omitempty"`
+}
+
+// FireWays are the two ways to give a building the fire service cars its
+// code asks for when the cars sized for traffic can't be them (ADR-0029):
+// separate fire service cars beside the recommended group, or a group of
+// stretcher cars large enough to serve as fire service cars themselves,
+// sized again for the targets. Group is nil when no such group meets them
+// (always when zoned: a zone's cars don't serve every floor).
+type FireWays struct {
+	Separate FireWay  `json:"separate"`
+	Group    *FireWay `json:"group,omitempty"`
+}
+
+// FireWay is one way: its design, the separate fire service cars or the
+// group's car size, and the hoistways it takes in all.
+type FireWay struct {
+	Design    design.Plan         `json:"design"`
+	FireCar   *compliance.FireCar `json:"fireCar,omitempty"`
+	Car       *compliance.CarSize `json:"car,omitempty"`
+	Hoistways int                 `json:"hoistways"`
+}
+
+// fireWays returns the ways to provide fire service cars for a passing
+// plan, or nil if its own cars already meet the code's rules for them.
+func fireWays(f scenario.File, code string, plan design.Plan, space design.SearchSpace) (*FireWays, error) {
+	p := f.Compliance
+	p.Code = code
+	fails, loads, err := compliance.GroupFireLoads(p, plan, f.Criteria, space.Loads)
+	if err != nil || !fails {
+		return nil, err
+	}
+	fc, err := compliance.FireCarMinimum(code)
+	if err != nil {
+		return nil, err
+	}
+	out := &FireWays{Separate: FireWay{Design: plan, FireCar: &fc, Hoistways: plan.Cars + fc.Cars()}}
+	if plan.Zoned() || len(loads) == 0 {
+		return out, nil
+	}
+	space.Loads = loads
+	zr, err := design.RecommendZones(f.Inputs(), f.Criteria, space, 1)
+	if err != nil || zr.Best == nil {
+		return out, err
+	}
+	car, err := compliance.StretcherCar(code, zr.Best.Zones[0].RatedLoadKg)
+	if err != nil || car == nil {
+		return out, err
+	}
+	out.Group = &FireWay{Design: *zr.Best, Car: car, Hoistways: zr.Best.Cars}
+	return out, nil
 }
 
 func (s *server) recommend(w http.ResponseWriter, r *http.Request) {
@@ -302,6 +355,12 @@ func (s *server) recommend(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	sort.Slice(out.PerCarCount, func(i, j int) bool { return out.PerCarCount[i].Cars < out.PerCarCount[j].Cars })
+	if out.Pass {
+		if out.FireService, err = fireWays(f, code, out.Design, space); err != nil {
+			writeError(w, err)
+			return
+		}
+	}
 	writeJSON(w, out)
 }
 
