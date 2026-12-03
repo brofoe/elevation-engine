@@ -22,6 +22,7 @@
   --grid: #e1e6ed;
   --accent: #2357c6;        /* ultramarine drafting ink */
   --accent-strong: #173f95;
+  --accent-hover: #173f95;   /* a primary button under the pointer */
   --accent-soft: #e5ecfa;
   --on-accent: #ffffff;
   --good: #2e9a3e;
@@ -81,6 +82,7 @@
     --grid: #213859;
     --accent: #2f6ddb;
     --accent-strong: #9ec3ff;
+    --accent-hover: #2559bd;
     --accent-soft: #173560;
     --on-accent: #ffffff;
     --good-ink: #6fd07a;
@@ -124,6 +126,7 @@
   --grid: #213859;
   --accent: #2f6ddb;
   --accent-strong: #9ec3ff;
+  --accent-hover: #2559bd;  /* accent-strong is a text color here: too light behind white */
   --accent-soft: #173560;
   --on-accent: #ffffff;
   --good-ink: #6fd07a;
@@ -209,7 +212,7 @@ code, .mono, .slide-meta b, .slide-title b { font-family: var(--font-mono); }
 .btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .btn.primary { background: var(--accent); border-color: transparent; color: var(--on-accent); }
-.btn.primary:hover { background: var(--accent-strong); }
+.btn.primary:hover { background: var(--accent-hover); }
 .btn.danger { color: var(--critical-ink); border-color: color-mix(in srgb, var(--critical) 45%, transparent); }
 .btn.danger:hover { background: var(--critical-soft); }
 .btn.ghost { border-color: transparent; background: transparent; }

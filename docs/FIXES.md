@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-03: Primary buttons unreadable on hover in the dark theme
+- Symptom: in the dark theme, hovering Recommend, Compare, Print or any primary button showed white text on pale blue.
+- Cause: `.btn.primary:hover` used `--accent-strong`, which the dark theme sets to a light blue because it is a text color there.
+- Fix: a separate `--accent-hover` token, darker than the accent in both themes (`server/static/style.css`).
+- Guard: comments at the tokens. A token that is a text color in one theme can't be a background behind `--on-accent`; check hover states in both themes.
+
 ## 2026-12-03: Standby power left out the separate fire service cars
 - Symptom: with separate fire service cars, the standby power table (the answer to "how big should the generator be") counted only the passenger cars: 138 kW for one car of each group in the 30-floor check, about 113 kW short.
 - Cause: the power options are computed per group in `study`, which knows nothing of separate fire service cars; compliance only replaced their Phase II figures.
