@@ -1,6 +1,7 @@
 package study
 
 import (
+	"math"
 	"testing"
 
 	"elevatorsim/design"
@@ -65,53 +66,99 @@ func TestOneCarOutSingleCarFails(t *testing.T) {
 // TestFireRecallCompletes checks every seed recalls every car.
 func TestFireRecallCompletes(t *testing.T) {
 	r := smallDesign(t, 15, 600, 3)
-	fr := Recall(SimConfig(r), 60, quick)
+	fr := Recall(SimConfig(r), 60, quick, 14, 2)
 	if !fr.Complete || fr.AllRecalled.Mean <= 0 || fr.WorstRecalled < fr.AllRecalled.Mean {
 		t.Errorf("recall result %+v", fr)
 	}
 }
 
-// TestFirefighterService: Phase II follows the recall: the fire service
-// car is ready before the firefighters reach the top floor, and the ride
-// up is at least the run to the top. A separate fire service car, idle at
+// TestFirefighterService: Phase II follows the recall: both fire service
+// cars are ready before the crews reach the floor below the fire, and the
+// ride up is at least the run there. A separate fire service car, idle at
 // the lobby, is ready at once.
 func TestFirefighterService(t *testing.T) {
 	r := smallDesign(t, 15, 600, 3)
 	cfg := SimConfig(r)
-	fr := Recall(cfg, 60, quick)
-	run := sim.PlanTrip(float64(cfg.Floors-1)*cfg.FloorHeight, cfg.Motion).Duration
-	if !fr.PhaseIIComplete || fr.FireCarReady.Mean <= 0 || fr.PhaseIIRide < run || fr.WorstAtTop < fr.FirefightersAtTop.Mean {
-		t.Errorf("Phase II %+v; the run to the top alone takes %.1f s", fr, run)
+	fr := Recall(cfg, 60, quick, 11, 2)
+	run := sim.PlanTrip(10*cfg.FloorHeight, cfg.Motion).Duration
+	if !fr.PhaseIIComplete || fr.FireCars != 2 || fr.StagingFloor != 11 || fr.FireCarsReady.Mean <= 0 ||
+		fr.PhaseIIRide < run || fr.WorstCrewsUp < fr.CrewsUp.Mean {
+		t.Errorf("Phase II %+v; the run to floor 11 alone takes %.1f s", fr, run)
 	}
-	ready, atTop, err := FireCarService(cfg)
+	ready, up, err := FireCarService(cfg, 11)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ready > 5 || atTop-ready < run {
-		t.Errorf("separate fire service car ready at %.1f s, at the top at %.1f s", ready, atTop)
+	if ready > 5 || up-ready < run {
+		t.Errorf("separate fire service car ready at %.1f s, at floor 11 at %.1f s", ready, up)
 	}
 }
 
-// TestPowerLoss: a power failure traps riders; standby power for one car
-// lowers every car, but later than standby power for all of them, and the
-// evacuation on one car is slower than with every car.
+// TestFireFloorFirst: with a fire on floor 8 of 15, the evacuation clears
+// the fire floor long before everyone is out, the curve rises to the total,
+// and holding a car for firefighters leaves fewer cars and a later finish.
+func TestFireFloorFirst(t *testing.T) {
+	r := smallDesign(t, 15, 600, 3)
+	zones := []design.Result{r}
+	fire := Fire{Floor: 8, Cars: 1}
+	held := EvacuatePlan(zones, fire, 1, 0)
+	all := EvacuatePlan(zones, fire, 0, 0)
+	if !held.Complete || held.Cars != 2 || held.Held != 1 || all.Cars != 3 || all.Held != 0 || held.FireFloor != 8 {
+		t.Fatalf("held %+v, all cars %+v", held, all)
+	}
+	if held.FireFloorOut <= 0 || held.FireFloorOut > held.Minutes50/2 {
+		t.Errorf("fire floor out in %.1f min, half the building in %.1f", held.FireFloorOut, held.Minutes50)
+	}
+	if len(held.Curve) != 20 || held.Curve[19] != held.Minutes100 || held.Curve[9] != held.Minutes50 || held.Curve[17] != held.Minutes90 {
+		t.Errorf("curve %v does not match the milestones %+v", held.Curve, held)
+	}
+	for i := 1; i < len(held.Curve); i++ {
+		if held.Curve[i] < held.Curve[i-1] {
+			t.Fatalf("curve goes back in time: %v", held.Curve)
+		}
+	}
+	if held.Minutes100 <= all.Minutes100 {
+		t.Errorf("holding a car: everyone out in %.1f min, %.1f with every car", held.Minutes100, all.Minutes100)
+	}
+}
+
+// TestPowerLoss: a power failure traps riders. Each further car on standby
+// power costs its peak power and lowers everyone sooner, serves more of the
+// morning rush, and evacuates faster; the fire service car held for
+// firefighters is one of the standby cars, so one car evacuates nobody.
 func TestPowerLoss(t *testing.T) {
 	r := smallDesign(t, 15, 600, 3)
+	zones := []design.Result{r}
 	c := design.Criteria{MaxInterval: 40, MinHC5Percent: 12}
-	one := PlanPowerLoss([]design.Result{r}, c, quick, 1)
-	all := PlanPowerLoss([]design.Result{r}, c, quick, 3)
-	if !one.Complete || !all.Complete || one.Trapped.Mean <= 0 || one.Trapped != all.Trapped {
-		t.Fatalf("one car %+v, all cars %+v", one, all)
+	fire := Fire{Floor: 15, Cars: 1}
+	pl := PlanPowerLoss(zones, c, quick, fire)
+	if len(pl.Options) != 4 || pl.StandbyCars != 1 || pl.PeakKWPerCar <= 5 || pl.Trapped.Mean <= 0 {
+		t.Fatalf("power loss %+v", pl)
 	}
-	if all.AllReleased.Mean <= StandbyStartSeconds || one.AllReleased.Mean <= all.AllReleased.Mean {
+	one, all := pl.Options[1], pl.Options[3]
+	if !one.Complete || !all.Complete || all.AllReleased.Mean <= StandbyStartSeconds || one.AllReleased.Mean <= all.AllReleased.Mean {
 		t.Errorf("everyone out after %.0f s on one car, %.0f s on all three", one.AllReleased.Mean, all.AllReleased.Mean)
 	}
-	full := Evacuate(SimConfig(r), r.Population, sim.Evacuation{})
-	if all.Evacuation.Minutes100 != full.Minutes100 || one.Evacuation.Minutes100 <= full.Minutes100 {
-		t.Errorf("evacuation %.1f min on one car, %.1f on all, %.1f normally", one.Evacuation.Minutes100, all.Evacuation.Minutes100, full.Minutes100)
+	if math.Abs(all.PowerKW-3*one.PowerKW) > 1e-9 || one.PowerKW != pl.PeakKWPerCar {
+		t.Errorf("standby power %.1f kW for one car, %.1f kW for three", one.PowerKW, all.PowerKW)
 	}
-	if none := PlanPowerLoss([]design.Result{r}, c, quick, 0); none.Complete || none.Evacuation.Complete {
+	if one.ServicePercent >= all.ServicePercent || one.ServiceInterval <= all.ServiceInterval || all.ServicePercent < 99 {
+		t.Errorf("limited service: one car %+v, three %+v", one, all)
+	}
+	if one.Evacuation.Complete || one.Evacuation.Cars != 0 {
+		t.Errorf("one standby car, held for firefighters, still evacuated people: %+v", one.Evacuation)
+	}
+	if all.Evacuation.Minutes100 != EvacuatePlan(zones, fire, 1, 0).Minutes100 || !pl.Options[2].Evacuation.Complete ||
+		pl.Options[2].Evacuation.Minutes100 <= all.Evacuation.Minutes100 {
+		t.Errorf("evacuation on standby: two cars %.1f min, three %.1f", pl.Options[2].Evacuation.Minutes100, all.Evacuation.Minutes100)
+	}
+	pl.Select(0)
+	if pl.StandbyCars != 0 || pl.Complete || pl.Evacuation.Complete {
 		t.Error("without standby power the cars were lowered or the building evacuated")
+	}
+	pl.Select(9)
+	if pl.StandbyCars != 3 || pl.AllReleased != all.AllReleased {
+		t.Errorf("more standby cars than the group has: %+v", pl.StandbyOption)
 	}
 }
 

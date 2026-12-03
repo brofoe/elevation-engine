@@ -37,6 +37,7 @@ func checkCmd(args []string) error {
 	carSize := fs.String("car", "", "car interior WIDTHxDEPTH in mm, e.g. 2000x1400 (default: typical for the rated load)")
 	fs.IntVar(&p.Car.DoorMm, "door", 0, "car door clear width in mm (default: typical for the rated load)")
 	fireCar := fs.String("fire-car", "", "separate fire service car LOADKG:WIDTHxDEPTH:DOOR[:SPEED], e.g. 1600:1400x2400:1100")
+	fs.IntVar(&p.FireFloor, "fire-floor", 0, "floor the fire scenarios put the fire on (default: the top floor)")
 	declare := fs.String("declare", "", "declared facts as name=yes|no|number, comma separated; names: "+strings.Join(compliance.DeclaredFacts(), ", "))
 	fs.IntVar(&opts.Seeds, "seeds", opts.Seeds, "simulated runs for the one-car-out and fire recall scenarios")
 	fs.IntVar(&opts.Minutes, "minutes", opts.Minutes, "measured minutes per one-car-out run")
@@ -235,51 +236,65 @@ func printAssessment(w io.Writer, a compliance.Assessment) {
 	fmt.Fprintf(w, "  Phase I fire recall to floor %d, alarm after %d min of up-peak:\n", fr.RecallFloor, fr.AlarmMinute)
 	fmt.Fprintf(w, "    all cars recalled in %.1f ± %.1f s (worst %.1f s); %.1f riders returned, %.1f people left at landings for the stairs\n",
 		fr.AllRecalled.Mean, fr.AllRecalled.CI95, fr.WorstRecalled, fr.Returned.Mean, fr.LeftWaiting.Mean)
-	which := "car 1 of the group"
-	if fr.SeparateFireCar {
-		which = "the separate fire service car"
+	if fr.FireCars > 0 {
+		which := fmt.Sprintf("%d of the group's cars", fr.FireCars)
+		if fr.SeparateFireCar {
+			which = fmt.Sprintf("%d separate fire service car(s)", fr.FireCars)
+		}
+		fmt.Fprintf(w, "  Phase II firefighter service, fire on floor %d: firefighters take %s as each is recalled, to floor %d below the fire:\n",
+			s.Fire.Floor, which, fr.StagingFloor)
+		fmt.Fprintf(w, "    ready at the lobby in %.1f ± %.1f s; every crew at floor %d %.1f ± %.1f s after the alarm (worst %.1f s), a %.1f s ride; their response time not included\n",
+			fr.FireCarsReady.Mean, fr.FireCarsReady.CI95, fr.StagingFloor, fr.CrewsUp.Mean, fr.CrewsUp.CI95, fr.WorstCrewsUp, fr.PhaseIIRide)
 	}
-	fmt.Fprintf(w, "  Phase II firefighter service, firefighters take %s as soon as it is recalled:\n", which)
-	fmt.Fprintf(w, "    ready at the lobby in %.1f ± %.1f s; firefighters at the top floor %.1f ± %.1f s after the alarm (worst %.1f s), a %.1f s ride; their response time not included\n",
-		fr.FireCarReady.Mean, fr.FireCarReady.CI95, fr.FirefightersAtTop.Mean, fr.FirefightersAtTop.CI95, fr.WorstAtTop, fr.PhaseIIRide)
-	if pl := s.PowerLoss; pl.StandbyCars > 0 || pl.Evacuation.People > 0 {
+	if pl := s.PowerLoss; len(pl.Options) > 1 {
 		basis := "declared"
 		if pl.Assumed {
 			basis = "assumed; declare standbyCars"
 		}
-		fmt.Fprintf(w, "  Power loss after %d min of up-peak, standby power from %.0f s running %d car%s of each group at once (%s):\n",
-			pl.FailMinute, pl.StartSeconds, pl.StandbyCars, map[bool]string{true: "s"}[pl.StandbyCars > 1], basis)
-		if pl.Complete {
-			fmt.Fprintf(w, "    %.1f people trapped; every car lowered to the lobby and everyone out in %.1f ± %.1f s (worst %.1f s)\n",
-				pl.Trapped.Mean, pl.AllReleased.Mean, pl.AllReleased.CI95, pl.WorstReleased)
-		} else {
-			fmt.Fprintf(w, "    %.1f people trapped; NOT everyone out within %.0f min\n", pl.Trapped.Mean, pl.WorstReleased/60)
-		}
-		if e := pl.Evacuation; e.Complete {
-			fmt.Fprintf(w, "    evacuation by elevator on standby power: top floor out in %.1f min, everyone in %.1f min\n", e.TopFloor, e.Minutes100)
-		} else {
-			fmt.Fprintf(w, "    evacuation by elevator on standby power: NOT finished within %.0f min\n", e.Minutes100)
+		fmt.Fprintf(w, "  Power loss after %d min of up-peak, %.1f people trapped; standby power from %.0f s, %.0f kW peak per car (UNVERIFIED):\n",
+			pl.FailMinute, pl.Trapped.Mean, pl.StartSeconds, pl.PeakKWPerCar)
+		for _, o := range pl.Options[1:] {
+			mark := ""
+			if o.Cars == pl.StandbyCars {
+				mark = " <- " + basis
+			}
+			if o.Cars == pl.Recommended {
+				mark += " <- fewest that meet the evacuation target"
+			}
+			released := fmt.Sprintf("everyone out of the cars in %.1f s (worst %.1f s)", o.AllReleased.Mean, o.WorstReleased)
+			if !o.Complete {
+				released = fmt.Sprintf("NOT everyone out of the cars within %.0f min", o.WorstReleased/60)
+			}
+			evac := fmt.Sprintf("evacuation %.1f min", o.Evacuation.Minutes100)
+			if !o.Evacuation.Complete {
+				evac = "evacuation NOT finished"
+			}
+			fmt.Fprintf(w, "    %d car(s) of each group, %.0f kW: %s; limited service interval %.1f s, %.0f%% of demand; %s%s\n",
+				o.Cars, o.PowerKW, released, o.ServiceInterval, o.ServicePercent, evac, mark)
 		}
 	}
 	ev := s.Evacuation
-	fmt.Fprintf(w, "  Evacuation by elevator, %d people, %d cars, everyone ready at once:\n", ev.People, ev.Cars)
-	evacs := []struct {
+	fmt.Fprintf(w, "  Evacuation by elevator, %d people, fire on floor %d, everyone ready at once:\n", ev.People, s.Fire.Floor)
+	type namedEvac struct {
 		name string
 		ev   study.Evacuation
-	}{{"upper floors first (judged)", s.Evacuation}, {"collective control (comparison)", s.EvacuationCollective}}
-	if s.FirefighterCars > 0 && s.EvacuationFirefighters.People > 0 {
-		evacs = append(evacs, struct {
-			name string
-			ev   study.Evacuation
-		}{fmt.Sprintf("with %d fire service car%s in firefighter use", s.FirefighterCars, map[bool]string{true: "s"}[s.FirefighterCars > 1]), s.EvacuationFirefighters})
 	}
+	evacs := []namedEvac{{fmt.Sprintf("fire floor first, %d cars, %d held for firefighters (judged)", ev.Cars, ev.Held), ev}}
+	if ev.Held > 0 {
+		evacs = append(evacs, namedEvac{"fire floor first, every car (comparison)", s.EvacuationAllCars})
+	}
+	evacs = append(evacs, namedEvac{"collective control, every car (comparison)", s.EvacuationCollective})
 	for _, e := range evacs {
 		if !e.ev.Complete {
 			fmt.Fprintf(w, "    %s: NOT finished within %.0f min\n", e.name, e.ev.Minutes100)
 			continue
 		}
-		fmt.Fprintf(w, "    %s: top floor out in %.1f min, 50%% in %.1f, 90%% in %.1f, everyone in %.1f min; longest wait %.1f min\n",
-			e.name, e.ev.TopFloor, e.ev.Minutes50, e.ev.Minutes90, e.ev.Minutes100, e.ev.MaxWait/60)
+		fire := ""
+		if e.ev.FireFloor > 0 {
+			fire = fmt.Sprintf("fire floor out in %.1f min, ", e.ev.FireFloorOut)
+		}
+		fmt.Fprintf(w, "    %s: %stop floor out in %.1f min, 50%% in %.1f, 90%% in %.1f, everyone in %.1f min; longest wait %.1f min\n",
+			e.name, fire, e.ev.TopFloor, e.ev.Minutes50, e.ev.Minutes90, e.ev.Minutes100, e.ev.MaxWait/60)
 	}
 	for _, z := range s.Zones {
 		fmt.Fprintf(w, "    %s zone alone: %d people, %d cars, everyone out in %.1f min\n", z.Name, z.Evacuation.People, z.Evacuation.Cars, z.Evacuation.Minutes100)

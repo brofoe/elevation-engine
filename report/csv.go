@@ -52,21 +52,32 @@ type namedEvac struct {
 	Ev   study.Evacuation
 }
 
-// evacuations lists the evacuation scenarios in report order: the judged
-// one, the collective comparison and, when firefighters take group cars,
-// the evacuation without them.
+// evacuations lists the evacuation scenarios in report order (ADR-0027):
+// the judged one (fire floor first, the fire service cars held for
+// firefighters), the same with every car and under collective control for
+// comparison, and on standby power.
 func evacuations(sf study.Safety) []namedEvac {
-	out := []namedEvac{
-		{"upper floors first (judged)", sf.Evacuation},
-		{"collective control (comparison)", sf.EvacuationCollective},
+	judged := "fire floor first"
+	if h := sf.Evacuation.Held; h > 0 {
+		judged += ", " + plural(h, "car") + " held for firefighters"
 	}
-	if sf.FirefighterCars > 0 && sf.EvacuationFirefighters.People > 0 {
-		out = append(out, namedEvac{fmt.Sprintf("upper floors first, %s in firefighter use", plural(sf.FirefighterCars, "fire service car")), sf.EvacuationFirefighters})
+	out := []namedEvac{{judged + " (judged)", sf.Evacuation}}
+	if sf.Evacuation.Held > 0 && sf.EvacuationAllCars.People > 0 {
+		out = append(out, namedEvac{"fire floor first, every car (comparison)", sf.EvacuationAllCars})
 	}
-	if pl := sf.PowerLoss; pl.Evacuation.People > 0 {
+	out = append(out, namedEvac{"collective control, every car (comparison)", sf.EvacuationCollective})
+	if pl := sf.PowerLoss; pl.StandbyCars > 0 && pl.Evacuation.People > 0 {
 		out = append(out, namedEvac{fmt.Sprintf("on standby power, %s of each group", plural(pl.StandbyCars, "car")), pl.Evacuation})
 	}
 	return out
+}
+
+// crewsWhich says which cars firefighters take.
+func crewsWhich(fr study.FireRecall) string {
+	if fr.SeparateFireCar {
+		return plural2(fr.FireCars, "the separate fire service car", fmt.Sprintf("the %d separate fire service cars", fr.FireCars))
+	}
+	return plural2(fr.FireCars, "fire service car 1 of the group", fmt.Sprintf("fire service cars 1 to %d of the group", fr.FireCars))
 }
 
 // standbyBasis says where the standby cars came from.
@@ -236,18 +247,34 @@ func rows(r Report, system string) []row {
 	stat("Safety", "Fire recall: all cars at the lobby", fr.AllRecalled, "s", "", map[bool]string{true: "measured", false: "fail"}[fr.Complete],
 		fmt.Sprintf("worst %.1f s; alarm after %d min of up-peak", fr.WorstRecalled, fr.AlarmMinute))
 	stat("Safety", "Fire recall: people left at landings", fr.LeftWaiting, "people", "", "", "they must use the stairs")
-	which := "fire service car 1 of the group"
-	if fr.SeparateFireCar {
-		which = "the separate fire service car"
+	if fr.FireCars > 0 {
+		stat("Safety", "Phase II: fire service cars ready at the lobby", fr.FireCarsReady, "s", "", "measured",
+			"from the alarm, the last of them; firefighters take "+crewsWhich(fr)+" as each is recalled")
+		stat("Safety", fmt.Sprintf("Phase II: crews at floor %d, below the fire", fr.StagingFloor), fr.CrewsUp, "s", "", map[bool]string{true: "measured", false: "fail"}[fr.PhaseIIComplete],
+			fmt.Sprintf("from the alarm, every crew; worst %.1f s, a %.1f s ride; their response time not included", fr.WorstCrewsUp, fr.PhaseIIRide))
 	}
-	stat("Safety", "Phase II: fire service car ready at the lobby", fr.FireCarReady, "s", "", "measured",
-		"from the alarm; firefighters take "+which+" as soon as it is recalled")
-	stat("Safety", "Phase II: firefighters at the top floor", fr.FirefightersAtTop, "s", "", map[bool]string{true: "measured", false: "fail"}[fr.PhaseIIComplete],
-		fmt.Sprintf("from the alarm; worst %.1f s, a %.1f s ride; their response time not included", fr.WorstAtTop, fr.PhaseIIRide))
-	if pl := sf.PowerLoss; pl.StandbyCars > 0 {
+	if pl := sf.PowerLoss; len(pl.Options) > 1 {
 		stat("Safety", "Power loss: people trapped", pl.Trapped, "people", "", "", fmt.Sprintf("riders in the cars when the power fails after %d min of up-peak", pl.FailMinute))
-		stat("Safety", "Power loss: every car lowered, everyone out", pl.AllReleased, "s", "", map[bool]string{true: "measured", false: "fail"}[pl.Complete],
-			fmt.Sprintf("worst %.1f s; standby power from %.0f s runs %s of each group at once (%s)", pl.WorstReleased, pl.StartSeconds, plural(pl.StandbyCars, "car"), standbyBasis(pl)))
+		if pl.StandbyCars > 0 {
+			basis := fmt.Sprintf("standby power from %.0f s runs %s of each group at once (%s)", pl.StartSeconds, plural(pl.StandbyCars, "car"), standbyBasis(pl))
+			stat("Safety", "Power loss: every car lowered, everyone out", pl.AllReleased, "s", "", map[bool]string{true: "measured", false: "fail"}[pl.Complete],
+				fmt.Sprintf("worst %.1f s; %s", pl.WorstReleased, basis))
+			q("Safety", "Power loss: standby power for the elevators", pl.PowerKW, "kW", 0, "", "", "", "peak electrical demand of the standby cars (energy model, UNVERIFIED); add starting current, other loads and margins")
+			q("Safety", "Power loss: limited service interval", pl.ServiceInterval, "s", 1, "", "", "", "the standby cars running the morning rush once everyone is out (up-peak formulas)")
+			q("Safety", "Power loss: limited service, share of demand carried", pl.ServicePercent, "%", 0, "", "", "", "of the morning-rush target demand")
+		}
+		for _, o := range pl.Options[1:] {
+			name := fmt.Sprintf("Standby power for %s of each group: ", plural(o.Cars, "car"))
+			q("Safety", name+"power", o.PowerKW, "kW", 0, "", "", "", "peak electrical demand (energy model, UNVERIFIED)")
+			q("Safety", name+"everyone out of the cars", o.AllReleased.Mean, "s", 1, "", map[bool]string{true: "", false: "fail"}[o.Complete], "", fmt.Sprintf("worst %.1f s", o.WorstReleased))
+			q("Safety", name+"evacuation, everyone out", o.Evacuation.Minutes100, "min", 1, "", map[bool]string{true: "", false: "fail"}[o.Evacuation.Complete], "",
+				fmt.Sprintf("%s for occupants, %d held for firefighters", plural(o.Evacuation.Cars, "car"), o.Evacuation.Held))
+		}
+		if pl.Recommended > 0 {
+			o := pl.Options[pl.Recommended]
+			text("Safety", "Standby power that meets the evacuation target", plural(o.Cars, "car")+" of each group", "", "", "", "",
+				fmt.Sprintf("about %.0f kW; everyone out in %.1f min", o.PowerKW, o.Evacuation.Minutes100))
+		}
 	}
 	for _, e := range evacuations(sf) {
 		ev, name := e.Ev, "Evacuation, "+e.Name
@@ -255,6 +282,9 @@ func rows(r Report, system string) []row {
 		status := "measured"
 		if !ev.Complete {
 			status = "fail"
+		}
+		if ev.FireFloor > 0 {
+			q("Safety", fmt.Sprintf("%s: fire floor (%d) out", name, ev.FireFloor), ev.FireFloorOut, "min", 1, "", "", "", note)
 		}
 		q("Safety", name+": top floor out", ev.TopFloor, "min", 1, "", "", "", note)
 		q("Safety", name+": 50% out", ev.Minutes50, "min", 1, "", "", "", note)

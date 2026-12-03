@@ -254,19 +254,19 @@ D8	6.630609155860251
 E8	people
 I8	they must use the stairs
 A9	Safety
-B9	Phase II: fire service car ready at the lobby
-C9	19.133333333333336
-D9	15.973031327139436
+B9	Phase II: fire service cars ready at the lobby
+C9	28.033333333333335
+D9	2.977508876747659
 E9	s
 G9	measured
-I9	from the alarm; firefighters take fire service car 1 of the group as soon as it is recalled
+I9	from the alarm, the last of them; firefighters take fire service cars 1 to 2 of the group as each is recalled
 A10	Safety
-B10	Phase II: firefighters at the top floor
-C10	46.833333333333336
-D10	15.973031327139436
+B10	Phase II: crews at floor 19, below the fire
+C10	54.73333333333334
+D10	2.977508876747657
 E10	s
 G10	measured
-I10	from the alarm; worst 58.1 s, a 27.7 s ride; their response time not included
+I10	from the alarm, every crew; worst 57.1 s, a 26.7 s ride; their response time not included
 A11	Safety
 B11	Power loss: people trapped
 C11	32.333333333333336
@@ -281,109 +281,235 @@ E12	s
 G12	measured
 I12	worst 135.8 s; standby power from 60 s runs 2 cars of each group at once (assumed: the fire service cars of the group, at least one; declare the real number)
 A13	Safety
-B13	Evacuation, upper floors first (judged): top floor out
-C13	1.5333333333333334
-E13	min
-I13	1200 people, 6 cars, everyone ready at once
+B13	Power loss: standby power for the elevators
+C13	98.96694270833325
+E13	kW
+I13	peak electrical demand of the standby cars (energy model, UNVERIFIED); add starting current, other loads and margins
 A14	Safety
-B14	Evacuation, upper floors first (judged): 50% out
-C14	9.91
-E14	min
-I14	1200 people, 6 cars, everyone ready at once
+B14	Power loss: limited service interval
+C14	77.94206472424744
+E14	s
+I14	the standby cars running the morning rush once everyone is out (up-peak formulas)
 A15	Safety
-B15	Evacuation, upper floors first (judged): 90% out
-C15	15.753333333333334
-E15	min
-I15	1200 people, 6 cars, everyone ready at once
+B15	Power loss: limited service, share of demand carried
+C15	34.21344656574229
+E15	%
+I15	of the morning-rush target demand
 A16	Safety
-B16	Evacuation, upper floors first (judged): everyone out
-C16	16.956666666666667
-E16	min
-G16	measured
-I16	1200 people, 6 cars, everyone ready at once
+B16	Standby power for 1 car of each group: power
+C16	49.483471354166625
+E16	kW
+I16	peak electrical demand (energy model, UNVERIFIED)
 A17	Safety
-B17	Evacuation, upper floors first (judged): longest wait
-C17	16.465
-E17	min
-I17	1200 people, 6 cars, everyone ready at once
+B17	Standby power for 1 car of each group: everyone out of the cars
+C17	183.96666666666667
+E17	s
+I17	worst 209.4 s
 A18	Safety
-B18	Evacuation, collective control (comparison): top floor out
-C18	17.43
+B18	Standby power for 1 car of each group: evacuation, everyone out
+C18	360
 E18	min
-I18	1200 people, 6 cars, everyone ready at once
+G18	fail
+I18	0 cars for occupants, 1 held for firefighters
 A19	Safety
-B19	Evacuation, collective control (comparison): 50% out
-C19	7.44
-E19	min
-I19	1200 people, 6 cars, everyone ready at once
+B19	Standby power for 2 cars of each group: power
+C19	98.96694270833325
+E19	kW
+I19	peak electrical demand (energy model, UNVERIFIED)
 A20	Safety
-B20	Evacuation, collective control (comparison): 90% out
-C20	14.693333333333333
-E20	min
-I20	1200 people, 6 cars, everyone ready at once
+B20	Standby power for 2 cars of each group: everyone out of the cars
+C20	126.80000000000001
+E20	s
+I20	worst 135.8 s
 A21	Safety
-B21	Evacuation, collective control (comparison): everyone out
-C21	17.43
+B21	Standby power for 2 cars of each group: evacuation, everyone out
+C21	360
 E21	min
-G21	measured
-I21	1200 people, 6 cars, everyone ready at once
+G21	fail
+I21	0 cars for occupants, 2 held for firefighters
 A22	Safety
-B22	Evacuation, collective control (comparison): longest wait
-C22	16.62666666666667
-E22	min
-I22	1200 people, 6 cars, everyone ready at once
+B22	Standby power for 3 cars of each group: power
+C22	148.45041406249987
+E22	kW
+I22	peak electrical demand (energy model, UNVERIFIED)
 A23	Safety
-B23	Evacuation, upper floors first, 2 fire service cars in firefighter use: top floor out
-C23	1.5333333333333334
-E23	min
-I23	1200 people, 4 cars, everyone ready at once
+B23	Standby power for 3 cars of each group: everyone out of the cars
+C23	108.86666666666667
+E23	s
+I23	worst 113.1 s
 A24	Safety
-B24	Evacuation, upper floors first, 2 fire service cars in firefighter use: 50% out
-C24	13.973333333333334
+B24	Standby power for 3 cars of each group: evacuation, everyone out
+C24	97.45
 E24	min
-I24	1200 people, 4 cars, everyone ready at once
+I24	1 car for occupants, 2 held for firefighters
 A25	Safety
-B25	Evacuation, upper floors first, 2 fire service cars in firefighter use: 90% out
-C25	23
-E25	min
-I25	1200 people, 4 cars, everyone ready at once
+B25	Standby power for 4 cars of each group: power
+C25	197.9338854166665
+E25	kW
+I25	peak electrical demand (energy model, UNVERIFIED)
 A26	Safety
-B26	Evacuation, upper floors first, 2 fire service cars in firefighter use: everyone out
-C26	24.415000000000003
-E26	min
-G26	measured
-I26	1200 people, 4 cars, everyone ready at once
+B26	Standby power for 4 cars of each group: everyone out of the cars
+C26	100.73333333333335
+E26	s
+I26	worst 107.9 s
 A27	Safety
-B27	Evacuation, upper floors first, 2 fire service cars in firefighter use: longest wait
-C27	23.923333333333336
+B27	Standby power for 4 cars of each group: evacuation, everyone out
+C27	48.81333333333334
 E27	min
-I27	1200 people, 4 cars, everyone ready at once
+I27	2 cars for occupants, 2 held for firefighters
 A28	Safety
-B28	Evacuation, on standby power, 2 cars of each group: top floor out
-C28	3.1
-E28	min
-I28	1200 people, 2 cars, everyone ready at once
+B28	Standby power for 5 cars of each group: power
+C28	247.41735677083312
+E28	kW
+I28	peak electrical demand (energy model, UNVERIFIED)
 A29	Safety
-B29	Evacuation, on standby power, 2 cars of each group: 50% out
-C29	27.810000000000002
-E29	min
-I29	1200 people, 2 cars, everyone ready at once
+B29	Standby power for 5 cars of each group: everyone out of the cars
+C29	95.96666666666668
+E29	s
+I29	worst 103.1 s
 A30	Safety
-B30	Evacuation, on standby power, 2 cars of each group: 90% out
-C30	45.470000000000006
+B30	Standby power for 5 cars of each group: evacuation, everyone out
+C30	33.275
 E30	min
-I30	1200 people, 2 cars, everyone ready at once
+I30	3 cars for occupants, 2 held for firefighters
 A31	Safety
-B31	Evacuation, on standby power, 2 cars of each group: everyone out
-C31	48.81333333333334
-E31	min
-G31	measured
-I31	1200 people, 2 cars, everyone ready at once
+B31	Standby power for 6 cars of each group: power
+C31	296.90082812499975
+E31	kW
+I31	peak electrical demand (energy model, UNVERIFIED)
 A32	Safety
-B32	Evacuation, on standby power, 2 cars of each group: longest wait
-C32	48.32166666666667
-E32	min
-I32	1200 people, 2 cars, everyone ready at once
+B32	Standby power for 6 cars of each group: everyone out of the cars
+C32	89.33333333333333
+E32	s
+I32	worst 94.5 s
+A33	Safety
+B33	Standby power for 6 cars of each group: evacuation, everyone out
+C33	24.415000000000003
+E33	min
+I33	4 cars for occupants, 2 held for firefighters
+A34	Safety
+B34	Standby power that meets the evacuation target
+C34	6 cars of each group
+I34	about 297 kW; everyone out in 24.4 min
+A35	Safety
+B35	Evacuation, fire floor first, 2 cars held for firefighters (judged): fire floor (20) out
+C35	1.5333333333333334
+E35	min
+I35	1200 people, 4 cars, everyone ready at once
+A36	Safety
+B36	Evacuation, fire floor first, 2 cars held for firefighters (judged): top floor out
+C36	1.5333333333333334
+E36	min
+I36	1200 people, 4 cars, everyone ready at once
+A37	Safety
+B37	Evacuation, fire floor first, 2 cars held for firefighters (judged): 50% out
+C37	13.973333333333334
+E37	min
+I37	1200 people, 4 cars, everyone ready at once
+A38	Safety
+B38	Evacuation, fire floor first, 2 cars held for firefighters (judged): 90% out
+C38	23
+E38	min
+I38	1200 people, 4 cars, everyone ready at once
+A39	Safety
+B39	Evacuation, fire floor first, 2 cars held for firefighters (judged): everyone out
+C39	24.415000000000003
+E39	min
+G39	measured
+I39	1200 people, 4 cars, everyone ready at once
+A40	Safety
+B40	Evacuation, fire floor first, 2 cars held for firefighters (judged): longest wait
+C40	23.923333333333336
+E40	min
+I40	1200 people, 4 cars, everyone ready at once
+A41	Safety
+B41	Evacuation, fire floor first, every car (comparison): fire floor (20) out
+C41	1.5333333333333334
+E41	min
+I41	1200 people, 6 cars, everyone ready at once
+A42	Safety
+B42	Evacuation, fire floor first, every car (comparison): top floor out
+C42	1.5333333333333334
+E42	min
+I42	1200 people, 6 cars, everyone ready at once
+A43	Safety
+B43	Evacuation, fire floor first, every car (comparison): 50% out
+C43	9.91
+E43	min
+I43	1200 people, 6 cars, everyone ready at once
+A44	Safety
+B44	Evacuation, fire floor first, every car (comparison): 90% out
+C44	15.753333333333334
+E44	min
+I44	1200 people, 6 cars, everyone ready at once
+A45	Safety
+B45	Evacuation, fire floor first, every car (comparison): everyone out
+C45	16.956666666666667
+E45	min
+G45	measured
+I45	1200 people, 6 cars, everyone ready at once
+A46	Safety
+B46	Evacuation, fire floor first, every car (comparison): longest wait
+C46	16.465
+E46	min
+I46	1200 people, 6 cars, everyone ready at once
+A47	Safety
+B47	Evacuation, collective control, every car (comparison): top floor out
+C47	17.43
+E47	min
+I47	1200 people, 6 cars, everyone ready at once
+A48	Safety
+B48	Evacuation, collective control, every car (comparison): 50% out
+C48	7.44
+E48	min
+I48	1200 people, 6 cars, everyone ready at once
+A49	Safety
+B49	Evacuation, collective control, every car (comparison): 90% out
+C49	14.693333333333333
+E49	min
+I49	1200 people, 6 cars, everyone ready at once
+A50	Safety
+B50	Evacuation, collective control, every car (comparison): everyone out
+C50	17.43
+E50	min
+G50	measured
+I50	1200 people, 6 cars, everyone ready at once
+A51	Safety
+B51	Evacuation, collective control, every car (comparison): longest wait
+C51	16.62666666666667
+E51	min
+I51	1200 people, 6 cars, everyone ready at once
+A52	Safety
+B52	Evacuation, on standby power, 2 cars of each group: fire floor (20) out
+C52	360
+E52	min
+I52	1200 people, 0 cars, everyone ready at once
+A53	Safety
+B53	Evacuation, on standby power, 2 cars of each group: top floor out
+C53	360
+E53	min
+I53	1200 people, 0 cars, everyone ready at once
+A54	Safety
+B54	Evacuation, on standby power, 2 cars of each group: 50% out
+C54	360
+E54	min
+I54	1200 people, 0 cars, everyone ready at once
+A55	Safety
+B55	Evacuation, on standby power, 2 cars of each group: 90% out
+C55	360
+E55	min
+I55	1200 people, 0 cars, everyone ready at once
+A56	Safety
+B56	Evacuation, on standby power, 2 cars of each group: everyone out
+C56	360
+E56	min
+G56	fail
+I56	1200 people, 0 cars, everyone ready at once
+A57	Safety
+B57	Evacuation, on standby power, 2 cars of each group: longest wait
+C57	0
+E57	min
+I57	1200 people, 0 cars, everyone ready at once
 == Energy and cost
 A1	20-floor office: energy and cost
 A2	Screening aid, not a compliance certification. Clause references and limits are unverified until checked against the adopted code editions.
@@ -564,20 +690,15 @@ G25	warn
 H25	Design guidance: good practice for high-rise groups (not a code requirement) (UNVERIFIED)
 I25	Simulated interval with one car out of service is 33.7 s; needs at most 30 s. Fix: Add a car or increase speed if waits with one car out are not acceptable to the owner.
 A26	Checklist
-B26	Occupant evacuation: Everyone above the lobby can be evacuated by elevator within the time the fire strategy allows. Codes set no single limit; the target comes from the fire engineer.
+B26	Occupant evacuation: Everyone above the lobby can be evacuated by elevator, the fire floor and the floors nearest it first, with the fire service cars held for firefighters, within the time the fire strategy allows. Codes set no single limit; the target comes from the fire engineer.
 G26	pass
 H26	Fire strategy: IBC 2021 §3008 and CEN/TS 81-76 permit evacuation by lift but set no time (UNVERIFIED)
-I26	Simulated time to evacuate everyone by elevator (upper floors first) is 17 min (at most 30 min).
+I26	Simulated time to evacuate everyone by elevator, fire floor first, with the fire service cars held for firefighters is 24.4 min (at most 30 min).
 A27	Checklist
-B27	Occupant evacuation: Evacuation by elevator still meets the target while firefighters use the fire service cars, assuming they take them from the start.
-G27	pass
-H27	Fire strategy: conservative case; firefighters take the fire service elevators (IBC 2021 §3007, EN 81-72) and they are then unavailable to occupants (UNVERIFIED)
-I27	Simulated time to evacuate everyone by elevator with the fire service cars in firefighter use is 24.4 min (at most 30 min).
-A28	Checklist
-B28	Occupant evacuation: After a power failure, standby power runs at least one car of each group, and evacuation by elevator with only those cars still meets the target.
-G28	needs-input
-H28	Fire strategy: the power fails and only standby power runs the elevators (emergency power operation, ASME A17.1-2019 §2.27.2; EN 81-72) (UNVERIFIED)
-I28	Not known yet: cars of each group that standby power runs at once; simulated time to evacuate everyone by elevator on standby power, with only the declared cars of each group running.
+B27	Occupant evacuation: After a power failure, standby power runs enough cars that evacuation by elevator, fire floor first, with the fire service cars among them held for firefighters, still meets the target.
+G27	needs-input
+H27	Fire strategy: the power fails and only standby power runs the elevators (emergency power operation, ASME A17.1-2019 §2.27.2; EN 81-72) (UNVERIFIED)
+I27	Not known yet: cars of each group that standby power runs at once; simulated time to evacuate everyone by elevator on standby power, fire floor first, with only the declared cars of each group running and the fire service cars among them held for firefighters.
 == Actions and notes
 A1	20-floor office: actions and notes
 A2	Screening aid, not a compliance certification. Clause references and limits are unverified until checked against the adopted code editions.
@@ -633,7 +754,7 @@ I14	Where four or more elevator cars serve the same floors, they are in at least
 A15	Actions
 B15	11. Occupant evacuation
 G15	answer
-I15	After a power failure, standby power runs at least one car of each group, and evacuation by elevator with only those cars still meets the target. Declare: Cars on standby power at once; simulated time to evacuate everyone by elevator on standby power, with only the declared cars of each group running.
+I15	After a power failure, standby power runs enough cars that evacuation by elevator, fire floor first, with the fire service cars among them held for firefighters, still meets the target. Declare: Cars on standby power at once; simulated time to evacuate everyone by elevator on standby power, fire floor first, with only the declared cars of each group running and the fire service cars among them held for firefighters.
 A16	Actions
 B16	12. Redundancy
 G16	advice
@@ -647,9 +768,9 @@ B18	Sized for the morning up-peak (everyone arriving at the lobby); lunch and mi
 A19	Notes
 B19	Simulated cars hold doors open at least 3 s (car call) or 5 s (hall call); the formulas have no minimum, so they read about 10-13% optimistic.
 A20	Notes
-B20	Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged with the evacuation dispatcher (upper floors first); collective control is shown for comparison.
+B20	Evacuation assumes everyone is ready at once, no pre-movement time, unlimited lobby discharge and nobody on the stairs. It is judged fire floor first (the fire floor, the floors above it, then the floors below, nearest first), with the fire service cars held for firefighters from the start; every car and collective control are shown for comparison (ADR-0027).
 A21	Notes
-B21	Phase II assumes firefighters are at the lobby when the fire service car is recalled; their response time to the building adds to it. After a power failure, standby power supplies the elevators 60 s later (the most IBC Type 60 standby power allows) and lowers cars with the most riders first; riders in a car stopped at a landing count as trapped until it is lowered (ADR-0026).
+B21	Phase II assumes firefighters are at the lobby when the fire service cars are recalled and ride them to the floor below the fire; their response time to the building adds to it. After a power failure, standby power supplies the elevators 60 s later (the most IBC Type 60 standby power allows) and lowers cars with the most riders first; riders in a car stopped at a landing count as trapped until it is lowered (ADR-0026). Then the standby cars run a limited service (up-peak formulas). Standby power is each car&#39;s peak electrical demand from the energy model; the electrical engineer adds starting current, other loads and margins (ADR-0027).
 A22	Notes
 B22	Car sizes not entered are assumed from ISO 4190-1 typical sizes for the rated load and are marked as assumed.
 A23	Notes

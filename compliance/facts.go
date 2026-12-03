@@ -63,11 +63,10 @@ var Catalog = map[string]FactInfo{
 	"blindHoistwayM":         {Label: "longest hoistway run between landing doors", Unit: "m"},
 
 	// From the safety simulations.
-	"oneCarOutIntervalS":        {Label: "simulated interval with one car out of service", Unit: "s"},
-	"oneCarOutDeliveredPct":     {Label: "share of the target demand carried with one car out of service", Unit: "%"},
-	"evacuationMin":             {Label: "simulated time to evacuate everyone by elevator (upper floors first)", Unit: "min"},
-	"evacuationFirefightersMin": {Label: "simulated time to evacuate everyone by elevator with the fire service cars in firefighter use", Unit: "min"},
-	"evacuationStandbyMin":      {Label: "simulated time to evacuate everyone by elevator on standby power, with only the declared cars of each group running", Unit: "min"},
+	"oneCarOutIntervalS":    {Label: "simulated interval with one car out of service", Unit: "s"},
+	"oneCarOutDeliveredPct": {Label: "share of the target demand carried with one car out of service", Unit: "%"},
+	"evacuationMin":         {Label: "simulated time to evacuate everyone by elevator, fire floor first, with the fire service cars held for firefighters", Unit: "min"},
+	"evacuationStandbyMin":  {Label: "simulated time to evacuate everyone by elevator on standby power, fire floor first, with only the declared cars of each group running and the fire service cars among them held for firefighters", Unit: "min"},
 
 	// Declared by the architect.
 	"evacuationTargetMin":         {Label: "evacuation time target agreed with the fire engineer", Unit: "min", Declared: true, Short: "Evacuation time target"},
@@ -204,31 +203,34 @@ func FirefighterCars(p Project, groupCars int) int {
 	return min(set.FireService.Cars, groupCars)
 }
 
-// Simulate runs the safety scenarios for a design, including the
-// evacuation with the project's fire service cars in firefighter use.
+// Simulate runs the safety scenarios for a project's design (ADR-0027):
+// its fire floor and fire service cars, and its standby power.
 func Simulate(p Project, plan design.Plan, c design.Criteria, o study.Options) (study.Safety, error) {
-	s, err := study.PlanSafety(plan.Results(), c, o)
+	s, err := study.PlanSafety(plan.Results(), c, o, FireFor(p, plan))
 	if err != nil {
 		return s, err
 	}
-	AddFirefighterEvacuation(&s, p, plan)
-	AddPowerLoss(&s, p, plan, c, o)
+	SelectStandby(&s, p, plan)
 	return s, AddSeparateFireCar(&s, p, plan)
 }
 
-// AddFirefighterEvacuation fills the firefighter evacuation scenario. It
-// depends on the code and the fire service cars, so it is computed apart
-// from the design-only scenarios (which the server caches). In a zoned
-// building firefighters take the cars of the zone with the fire; the
-// slowest case is used.
-func AddFirefighterEvacuation(s *study.Safety, p Project, plan design.Plan) {
-	k := FirefighterCars(p, LargestGroup(plan))
-	s.FirefighterCars = k
-	if k == 0 {
-		s.EvacuationFirefighters = s.Evacuation // no group car is taken
-		return
+// FireFloor returns the project's fire floor: the one entered, else the top
+// floor, the worst case for the firefighters' ride.
+func FireFloor(p Project, plan design.Plan) int {
+	if p.FireFloor > 0 {
+		return p.FireFloor
 	}
-	s.EvacuationFirefighters = study.EvacuatePlanReserving(plan.Results(), k)
+	return plan.Zones[len(plan.Zones)-1].Floors
+}
+
+// FireFor returns the fire the safety scenarios assume (ADR-0027): the
+// project's fire floor, and the fire service cars firefighters take from
+// the group serving the floor below it.
+func FireFor(p Project, plan design.Plan) study.Fire {
+	f := study.Fire{Floor: FireFloor(p, plan)}
+	zones := plan.Results()
+	f.Cars = FirefighterCars(p, zones[study.FireZone(zones, f)].Cars)
+	return f
 }
 
 // StandbyCars returns how many cars of each group standby power runs at
@@ -242,19 +244,29 @@ func StandbyCars(p Project, plan design.Plan) (n int, assumed bool) {
 	return max(1, FirefighterCars(p, LargestGroup(plan))), true
 }
 
-// AddPowerLoss fills the power loss scenario (ADR-0026) for the project's
-// standby power. It depends on the declarations, so it is computed apart
-// from the design-only scenarios.
-func AddPowerLoss(s *study.Safety, p Project, plan design.Plan, c design.Criteria, o study.Options) {
+// SelectStandby selects the project's standby power in the power loss
+// scenario (ADR-0026), and the fewest cars that would evacuate the
+// building within its target (ADR-0027). The scenario holds every supply,
+// so this needs no simulation and declarations re-check instantly.
+func SelectStandby(s *study.Safety, p Project, plan design.Plan) {
 	n, assumed := StandbyCars(p, plan)
-	s.PowerLoss = study.PlanPowerLoss(plan.Results(), c, o, n)
-	s.PowerLoss.Assumed = assumed
+	pl := &s.PowerLoss
+	pl.Select(n)
+	pl.Assumed, pl.Recommended = assumed, 0
+	if target, ok := p.Declared["evacuationTargetMin"]; ok {
+		for k := 1; k < len(pl.Options); k++ {
+			if ev := pl.Options[k].Evacuation; ev.Complete && ev.Minutes100 <= target {
+				pl.Recommended = k
+				break
+			}
+		}
+	}
 }
 
-// AddSeparateFireCar replaces the Phase II figures with those of a
-// separate fire service car, when the project has one: it is idle at the
-// lobby when the alarm sounds, and runs at its own speed (or the
-// high-rise zone's) to the top floor.
+// AddSeparateFireCar replaces the Phase II figures with those of the
+// separate fire service cars, when the project has them: they are idle at
+// the lobby when the alarm sounds, and run at their own speed (or the
+// high-rise zone's) to the floor below the fire.
 func AddSeparateFireCar(s *study.Safety, p Project, plan design.Plan) error {
 	fc := p.FireServiceCar
 	if fc == nil {
@@ -267,14 +279,14 @@ func AddSeparateFireCar(s *study.Safety, p Project, plan design.Plan) error {
 		cfg.Motion.MaxSpeed = fc.Speed
 	}
 	cfg.RatedLoadKg = fc.RatedLoadKg
-	ready, atTop, err := study.FireCarService(cfg)
+	fr := &s.FireRecall
+	ready, up, err := study.FireCarService(cfg, fr.StagingFloor)
 	if err != nil {
 		return err
 	}
-	fr := &s.FireRecall
-	fr.FireCarReady, fr.FirefightersAtTop = study.Stat{Mean: ready}, study.Stat{Mean: atTop}
-	fr.WorstAtTop, fr.PhaseIIRide = atTop, atTop-ready
-	fr.PhaseIIComplete, fr.SeparateFireCar = atTop < float64(30*60), true
+	fr.FireCars, fr.FireCarsReady, fr.CrewsUp = max(fc.Count, 1), study.Stat{Mean: ready}, study.Stat{Mean: up}
+	fr.WorstCrewsUp, fr.PhaseIIRide = up, up-ready
+	fr.PhaseIIComplete, fr.SeparateFireCar = up < float64(30*60), true
 	return nil
 }
 
@@ -293,6 +305,9 @@ type Project struct {
 	Car            CarSize            `json:"car"`                      // zero fields assumed from the rated load
 	FireServiceCar *FireCar           `json:"fireServiceCar,omitempty"` // nil: the group's cars are the fire service cars
 	Declared       map[string]float64 `json:"declared,omitempty"`       // yes = 1, no = 0
+	// FireFloor is the floor the fire scenarios put the fire on (ADR-0027);
+	// 0 means the top floor.
+	FireFloor int `json:"fireFloor,omitempty"`
 }
 
 // TypicalCarSize returns the interior and door of a typical car for a rated
@@ -617,15 +632,21 @@ func BuildFacts(p Project, plan design.Plan, c design.Criteria, s study.Safety) 
 			from(i, "oneCarOutIntervalS", "oneCarOutDeliveredPct")
 		}
 	}
-	if ev := s.Evacuation; ev.People > 0 {
+	// The evacuation holds the project's fire service cars for firefighters;
+	// with separate fire service cars (or a remedy adding them) every car
+	// of the group carries occupants.
+	ev := s.Evacuation
+	if FireFor(p, plan).Cars == 0 && s.EvacuationAllCars.People > 0 {
+		ev = s.EvacuationAllCars
+	}
+	if ev.People > 0 {
 		set("evacuationMin", ev.Minutes100) // the time limit if it never finished
 	}
-	if ev := s.EvacuationFirefighters; ev.People > 0 {
-		set("evacuationFirefightersMin", ev.Minutes100)
-	}
 	set("groupFireCars", float64(FirefighterCars(p, LargestGroup(plan))))
-	if pl := s.PowerLoss; !pl.Assumed && pl.Evacuation.People > 0 {
-		set("evacuationStandbyMin", pl.Evacuation.Minutes100) // only for the declared standby cars
+	// Only for declared standby cars, read from the scenario's supplies, so
+	// a remedy that changes the declaration re-checks without simulating.
+	if n, assumed := StandbyCars(p, plan); !assumed && len(s.PowerLoss.Options) > 0 {
+		set("evacuationStandbyMin", s.PowerLoss.Options[min(n, len(s.PowerLoss.Options)-1)].Evacuation.Minutes100)
 	}
 
 	for name, v := range p.Declared {

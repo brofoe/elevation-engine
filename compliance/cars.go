@@ -2,6 +2,7 @@ package compliance
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"elevatorsim/design"
@@ -14,6 +15,9 @@ const (
 	RemedyStretcher = "stretcherCar" // the group's cars take Options.Stretcher's size
 	RemedyFireCar   = "fireCar"      // add Options.FireCar as separate fire service cars
 	RemedyTypical   = "typicalCar"   // clear the entered car size: the typical car for the load
+	// RemedyStandby declares the fewest cars of each group standby power
+	// must run to evacuate within the target (PowerLoss.Recommended).
+	RemedyStandby = "standbyCars"
 )
 
 // CarOptions are ready-made car choices for a building, each checked
@@ -171,6 +175,20 @@ func (o CarOptions) apply(p Project, remedy string) (Project, bool) {
 	return p, true
 }
 
+// applyStandby returns p declaring standby power for n cars of each group,
+// and false if there is no such recommendation or it is already declared.
+func applyStandby(p Project, n int) (Project, bool) {
+	if v, ok := p.Declared["standbyCars"]; n < 1 || ok && int(v) == n {
+		return p, false
+	}
+	p.Declared = maps.Clone(p.Declared)
+	if p.Declared == nil {
+		p.Declared = map[string]float64{}
+	}
+	p.Declared["standbyCars"] = float64(n)
+	return p, true
+}
+
 // addRemedies keeps, on each failed item, the remedies whose change makes
 // its rule pass. Only the facts are rebuilt (no simulation), so this is
 // cheap; the safety results the facts read don't depend on car sizes.
@@ -182,6 +200,9 @@ func addRemedies(cl *Checklist, set RuleSet, p Project, plan design.Plan, c desi
 		}
 		for _, id := range r.Remedies {
 			q, ok := o.apply(p, id)
+			if id == RemedyStandby {
+				q, ok = applyStandby(p, s.PowerLoss.Recommended)
+			}
 			if !ok {
 				continue
 			}

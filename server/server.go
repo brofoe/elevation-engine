@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -48,7 +49,7 @@ func DefaultOptions() Options {
 
 // New returns the HTTP handler for the UI.
 func New(o Options) http.Handler {
-	s := &server{opts: o, store: o.Store, cache: map[string]simulated{}, firefighters: map[string]study.Evacuation{}, powerLoss: map[string]study.PowerLoss{}}
+	s := &server{opts: o, store: o.Store, validations: map[string]validated{}, safety: map[string]safetyResult{}}
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(staticFiles, "static")
 	mux.Handle("GET /", http.FileServerFS(static))
@@ -70,15 +71,25 @@ type server struct {
 	store *store.Store // nil: no slides
 	views views        // indexed scans of recently viewed slides
 
-	mu    sync.Mutex
-	cache map[string]simulated // by design and targets; see simulate
-	// firefighters caches the evacuation with fire service cars in
-	// firefighter use, by design and number of cars taken.
-	firefighters map[string]study.Evacuation
-	// powerLoss caches the power loss scenario by design, targets and cars
-	// on standby power (ADR-0026).
-	powerLoss map[string]study.PowerLoss
+	mu sync.Mutex
+	// validations caches the Monte Carlo validation by design and targets,
+	// and safety the safety scenarios by design, targets and fire; see
+	// simulate.
+	validations map[string]validated
+	safety      map[string]safetyResult
 }
+
+// validated and safetyResult are cached results with their error.
+type (
+	validated struct {
+		v   []study.Validation
+		err error
+	}
+	safetyResult struct {
+		s   study.Safety
+		err error
+	}
+)
 
 // cached returns m's value for key, computing and storing it when missing.
 // The computation runs outside the lock; two requests may both compute it.
@@ -107,58 +118,37 @@ type simulated struct {
 	validations []study.Validation // one per zone
 }
 
-// maxCached bounds the simulation cache; it is cleared when full.
+// maxCached bounds the simulation caches; each is cleared when full.
 const maxCached = 64
 
-// simulate returns the safety scenarios and the Monte Carlo validation for
-// a design. Both are deterministic and depend only on the design and the
-// targets, not on the code, declarations or car size, so they are cached:
-// changing a declaration re-checks the checklist instantly.
-func (s *server) simulate(plan design.Plan, c design.Criteria) (simulated, error) {
-	k, _ := json.Marshal([]any{plan.Results(), c})
-	key := string(k)
-	s.mu.Lock()
-	out, ok := s.cache[key]
-	s.mu.Unlock()
-	if ok {
-		return out, nil
-	}
-	var err error
-	if out.safety, err = study.PlanSafety(plan.Results(), c, s.opts.Assess); err != nil {
-		return out, err
-	}
-	if out.validations, err = study.ValidatePlan(plan.Results(), c, s.opts.Assess); err != nil {
-		return out, err
-	}
-	s.mu.Lock()
-	if len(s.cache) >= maxCached {
-		clear(s.cache)
-	}
-	s.cache[key] = out
-	s.mu.Unlock()
-	return out, nil
-}
-
-// safetyFor returns the project's safety scenarios: the cached design
-// scenarios plus those that depend on the project: the evacuation with its
-// fire service cars in firefighter use, the power loss on its standby
-// power (both cached), and Phase II in a separate fire service car.
-func (s *server) safetyFor(f scenario.File, plan design.Plan, sims simulated) (study.Safety, error) {
-	sf, p := sims.safety, f.Compliance
-	if k := compliance.FirefighterCars(p, compliance.LargestGroup(plan)); k == 0 {
-		compliance.AddFirefighterEvacuation(&sf, p, plan)
-	} else {
-		sf.FirefighterCars = k
-		sf.EvacuationFirefighters = cached(s, s.firefighters, []any{plan.Results(), k}, func() study.Evacuation {
-			return study.EvacuatePlanReserving(plan.Results(), k)
-		})
-	}
-	n, assumed := compliance.StandbyCars(p, plan)
-	sf.PowerLoss = cached(s, s.powerLoss, []any{plan.Results(), f.Criteria, n}, func() study.PowerLoss {
-		return study.PlanPowerLoss(plan.Results(), f.Criteria, s.opts.Assess, n)
+// simulate returns the Monte Carlo validation and the project's safety
+// scenarios. Both are deterministic. The validation depends only on the
+// design and the targets; the safety scenarios also on the fire (its floor
+// and the fire service cars firefighters take, ADR-0027). Neither depends
+// on the declarations or the car size, and the power loss holds every
+// standby supply, so changing a declaration re-checks instantly.
+func (s *server) simulate(f scenario.File, plan design.Plan) (simulated, error) {
+	zones, c := plan.Results(), f.Criteria
+	fire := compliance.FireFor(f.Compliance, plan)
+	v := cached(s, s.validations, []any{zones, c}, func() validated {
+		v, err := study.ValidatePlan(zones, c, s.opts.Assess)
+		return validated{v, err}
 	})
-	sf.PowerLoss.Assumed = assumed
-	return sf, compliance.AddSeparateFireCar(&sf, p, plan)
+	if v.err != nil {
+		return simulated{}, v.err
+	}
+	sf := cached(s, s.safety, []any{zones, c, fire}, func() safetyResult {
+		sf, err := study.PlanSafety(zones, c, s.opts.Assess, fire)
+		return safetyResult{sf, err}
+	})
+	if sf.err != nil {
+		return simulated{}, sf.err
+	}
+	out := simulated{safety: sf.s, validations: v.v}
+	// Cached values are shared: copy what the project changes.
+	out.safety.PowerLoss.Options = slices.Clone(out.safety.PowerLoss.Options)
+	compliance.SelectStandby(&out.safety, f.Compliance, plan)
+	return out, compliance.AddSeparateFireCar(&out.safety, f.Compliance, plan)
 }
 
 // Catalog is what /api/catalog returns: the code families and, for each,
@@ -442,15 +432,11 @@ func (s *server) buildReport(f scenario.File) (report.Report, compliance.Assessm
 	if err != nil {
 		return report.Report{}, compliance.Assessment{}, err
 	}
-	sims, err := s.simulate(plan, f.Criteria)
+	sims, err := s.simulate(f, plan)
 	if err != nil {
 		return report.Report{}, compliance.Assessment{}, err
 	}
-	sf, err := s.safetyFor(f, plan, sims)
-	if err != nil {
-		return report.Report{}, compliance.Assessment{}, err
-	}
-	a, err := compliance.Assess(f.Compliance, plan, f.Criteria, sf)
+	a, err := compliance.Assess(f.Compliance, plan, f.Criteria, sims.safety)
 	if err != nil {
 		return report.Report{}, compliance.Assessment{}, err
 	}

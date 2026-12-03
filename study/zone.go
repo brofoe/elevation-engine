@@ -28,19 +28,25 @@ func ValidatePlan(zones []design.Result, c design.Criteria, o Options) ([]Valida
 	return out, nil
 }
 
-// PlanSafety simulates the safety scenarios for a building's zones. With one
-// zone it is SafetyScenarios.
-func PlanSafety(zones []design.Result, c design.Criteria, o Options) (Safety, error) {
-	if len(zones) == 1 {
-		return SafetyScenarios(zones[0], c, o)
-	}
+// PlanSafety simulates the safety scenarios for a building's zones (one
+// zone for a single group) with the given fire: one car out, fire recall
+// with Phase II, evacuation by elevator and the power loss on standby
+// power (ADR-0007, ADR-0026, ADR-0027).
+func PlanSafety(zones []design.Result, c design.Criteria, o Options, fire Fire) (Safety, error) {
 	if o.Seeds < 1 || o.Minutes < 1 || o.WarmupMinutes < 0 || o.DrainMinutes < 0 {
 		return Safety{}, fmt.Errorf("invalid options %+v", o)
 	}
+	if top := SimConfig(zones[len(zones)-1]).Floors; fire.Floor < 2 || fire.Floor > top {
+		return Safety{}, fmt.Errorf("the fire floor must be between 2 and %d, got %d", top, fire.Floor)
+	}
+	if fire.Cars < 0 {
+		return Safety{}, fmt.Errorf("invalid fire service cars %d", fire.Cars)
+	}
+	fz := FireZone(zones, fire)
+	sf := Safety{Fire: fire}
 	var (
-		sf                Safety
-		recalls           [][]recallRun
-		evacs, collective []evacRun
+		recalls    [][]recallRun
+		collective []evacRun
 	)
 	for i, r := range zones {
 		cfg := SimConfig(r)
@@ -51,21 +57,29 @@ func PlanSafety(zones []design.Result, c design.Criteria, o Options) (Safety, er
 		if err != nil {
 			return Safety{}, zoneErr(i, len(zones), err)
 		}
-		name := design.ZoneName(i, len(zones))
-		out.Zone = name
+		if len(zones) > 1 {
+			out.Zone = design.ZoneName(i, len(zones))
+			sf.Zones = append(sf.Zones, ZoneSafety{Name: out.Zone, OneCarOut: out})
+		}
 		if i == 0 || worseOneCarOut(out, sf.OneCarOut) {
 			sf.OneCarOut = out
 		}
-		recalls = append(recalls, recallRuns(cfg, float64(r.Population)*c.MinHC5Percent/100, o))
-		ev := runEvacuation(cfg, r.Population, sim.Evacuation{})
-		evacs = append(evacs, ev)
-		collective = append(collective, runEvacuation(cfg, r.Population, sim.Collective{}))
-		sf.Zones = append(sf.Zones, ZoneSafety{Name: name, OneCarOut: out,
-			Evacuation: summarizeEvacuation(sim.Evacuation{}.Name(), []evacRun{ev})})
+		k := 0
+		if i == fz {
+			k = fire.Cars
+		}
+		recalls = append(recalls, recallRuns(cfg, float64(r.Population)*c.MinHC5Percent/100, o, fire.Staging(), k))
+		collective = append(collective, runEvacuation(cfg, r.Population, sim.Collective{}, 0))
 	}
-	sf.FireRecall = summarizeRecall(mergeRecall(recalls), o)
-	sf.Evacuation = summarizeEvacuation(sim.Evacuation{}.Name(), evacs)
-	sf.EvacuationCollective = summarizeEvacuation(sim.Collective{}.Name(), collective)
+	sf.FireRecall = summarizeRecall(mergeRecall(recalls, fz), o, fire.Staging(), min(fire.Cars, zones[fz].Cars))
+	runs := planRuns(zones, fire, fire.Cars, 0)
+	sf.Evacuation = summarizeEvacuation(sim.Evacuation{}.Name(), runs, fire.Floor)
+	for i := range sf.Zones {
+		sf.Zones[i].Evacuation = summarizeEvacuation(sim.Evacuation{}.Name(), runs[i:i+1], fire.Floor)
+	}
+	sf.EvacuationAllCars = EvacuatePlan(zones, fire, 0, 0)
+	sf.EvacuationCollective = summarizeEvacuation(sim.Collective{}.Name(), collective, 0)
+	sf.PowerLoss = PlanPowerLoss(zones, c, o, fire)
 	return sf, nil
 }
 
@@ -83,41 +97,6 @@ func interval(o OneCarOut) float64 {
 		return math.Inf(1)
 	}
 	return o.Requirement.Interval.Mean
-}
-
-// EvacuatePlanReserving simulates the building's evacuation with reserved
-// cars of one zone taken by firefighters from the start (EvacuateReserving),
-// the other zones unaffected. Firefighters work in the zone with the fire,
-// so every zone is tried and the slowest building evacuation returned. With
-// one zone it is EvacuateReserving.
-func EvacuatePlanReserving(zones []design.Result, reserved int) Evacuation {
-	if len(zones) == 1 {
-		return EvacuateReserving(zones[0], reserved)
-	}
-	normal := make([]evacRun, len(zones))
-	for i, r := range zones {
-		normal[i] = runEvacuation(SimConfig(r), r.Population, sim.Evacuation{})
-	}
-	var worst Evacuation
-	for i, r := range zones {
-		runs := append([]evacRun(nil), normal...)
-		runs[i] = reservedRun(r, reserved)
-		ev := summarizeEvacuation(sim.Evacuation{}.Name(), runs)
-		if i == 0 || ev.Minutes100 > worst.Minutes100 || !ev.Complete && worst.Complete {
-			worst = ev
-		}
-	}
-	return worst
-}
-
-// reservedRun is a zone's evacuation with reserved of its cars taken.
-func reservedRun(r design.Result, reserved int) evacRun {
-	cfg := SimConfig(r)
-	if cfg.Cars-reserved < 1 {
-		return evacRun{floors: cfg.Floors, people: r.Population, topFloor: evacLimitMinutes}
-	}
-	cfg.Cars -= reserved
-	return runEvacuation(cfg, r.Population, sim.Evacuation{})
 }
 
 func zoneErr(i, n int, err error) error {

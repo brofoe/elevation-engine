@@ -13,19 +13,22 @@ SAFETY SCENARIOS (simulated)
     - interval 33.8 s exceeds 30 s
   Phase I fire recall to floor 1, alarm after 5 min of up-peak:
     all cars recalled in 33.7 ± 4.1 s (worst 37.7 s); 38.2 riders returned, 26.2 people left at landings for the stairs
-  Phase II firefighter service, firefighters take the separate fire service car as soon as it is recalled:
-    ready at the lobby in 2.1 ± 0.0 s; firefighters at the top floor 30.2 ± 0.0 s after the alarm (worst 30.2 s), a 28.1 s ride; their response time not included
-  Power loss after 5 min of up-peak, standby power from 60 s running 1 car of each group at once (assumed; declare standbyCars):
-    38.2 people trapped; every car lowered to the lobby and everyone out in 175.2 ± 6.4 s (worst 181.1 s)
-    evacuation by elevator on standby power: top floor out in 6.5 min, everyone in 83.4 min
-  Evacuation by elevator, 1800 people, 10 cars, everyone ready at once:
-    upper floors first (judged): top floor out in 1.7 min, 50% in 9.2, 90% in 15.0, everyone in 17.5 min; longest wait 17.1 min
-    collective control (comparison): top floor out in 15.2 min, 50% in 7.5, 90% in 14.4, everyone in 17.8 min; longest wait 17.0 min
+  Phase II firefighter service, fire on floor 30: firefighters take 1 separate fire service car(s) as each is recalled, to floor 29 below the fire:
+    ready at the lobby in 2.1 ± 0.0 s; every crew at floor 29 29.6 ± 0.0 s after the alarm (worst 29.6 s), a 27.5 s ride; their response time not included
+  Power loss after 5 min of up-peak, 38.2 people trapped; standby power from 60 s, 89 kW peak per car (UNVERIFIED):
+    1 car(s) of each group, 138 kW: everyone out of the cars in 175.2 s (worst 181.1 s); limited service interval 149.0 s, 20% of demand; evacuation 83.4 min <- assumed; declare standbyCars
+    2 car(s) of each group, 276 kW: everyone out of the cars in 121.9 s (worst 124.3 s); limited service interval 74.5 s, 41% of demand; evacuation 42.3 min
+    3 car(s) of each group, 414 kW: everyone out of the cars in 107.9 s (worst 115.4 s); limited service interval 49.7 s, 61% of demand; evacuation 28.3 min
+    4 car(s) of each group, 552 kW: everyone out of the cars in 94.7 s (worst 97.3 s); limited service interval 37.3 s, 81% of demand; evacuation 21.2 min
+    5 car(s) of each group, 690 kW: everyone out of the cars in 91.2 s (worst 94.9 s); limited service interval 29.8 s, 100% of demand; evacuation 17.5 min <- fewest that meet the evacuation target
+  Evacuation by elevator, 1800 people, fire on floor 30, everyone ready at once:
+    fire floor first, 10 cars, 0 held for firefighters (judged): fire floor out in 1.7 min, top floor out in 1.7 min, 50% in 9.2, 90% in 15.0, everyone in 17.5 min; longest wait 17.1 min
+    collective control, every car (comparison): top floor out in 15.2 min, 50% in 7.5, 90% in 14.4, everyone in 17.8 min; longest wait 17.0 min
     Low-rise zone alone: 1054 people, 5 cars, everyone out in 17.5 min
     High-rise zone alone: 746 people, 5 cars, everyone out in 15.1 min
 
 COMPLIANCE CHECKLIST: ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction)
-2 fail, 2 advisory warnings, 8 need input, 11 pass, 1 not applicable. All clauses UNVERIFIED.
+2 fail, 2 advisory warnings, 8 need input, 10 pass, 1 not applicable. All clauses UNVERIFIED.
 
 FAIL  Fire service access elevators: Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, at least two elevators (or every elevator, if fewer) are fire service access elevators.
       [IBC 2021 §3007.1, UNVERIFIED]
@@ -82,9 +85,9 @@ INPUT Accessibility: Hall call buttons, car controls and signals meet accessibil
       Not known yet: accessible car controls, hall buttons and signals specified.
       Fix: Declare accessibleControls (yes or no).
 
-INPUT Occupant evacuation: After a power failure, standby power runs at least one car of each group, and evacuation by elevator with only those cars still meets the target.
+INPUT Occupant evacuation: After a power failure, standby power runs enough cars that evacuation by elevator, fire floor first, with the fire service cars among them held for firefighters, still meets the target.
       [Fire strategy: the power fails and only standby power runs the elevators (emergency power operation, ASME A17.1-2019 §2.27.2; EN 81-72), UNVERIFIED]
-      Not known yet: cars of each group that standby power runs at once; simulated time to evacuate everyone by elevator on standby power, with only the declared cars of each group running.
+      Not known yet: cars of each group that standby power runs at once; simulated time to evacuate everyone by elevator on standby power, fire floor first, with only the declared cars of each group running and the fire service cars among them held for firefighters.
       Fix: Declare standbyCars (a number in cars).
 
 pass  Fire service access elevators: Where an occupied floor is more than 120 ft (36.6 m) above the lowest fire department vehicle access, each fire service access elevator is rated at least 3,500 lb (1,588 kg).
@@ -126,13 +129,9 @@ pass  Capacity: At morning up-peak the group meets the interval and 5-minute han
       [Design guidance: CIBSE Guide D (not a code requirement), UNVERIFIED]
       Up-peak interval (Low-rise zone) is 29.8 s (at most 30 s); 5-minute handling capacity (Low-rise zone) is 12.2 % (at least 12 %).
 
-pass  Occupant evacuation: Everyone above the lobby can be evacuated by elevator within the time the fire strategy allows. Codes set no single limit; the target comes from the fire engineer.
+pass  Occupant evacuation: Everyone above the lobby can be evacuated by elevator, the fire floor and the floors nearest it first, with the fire service cars held for firefighters, within the time the fire strategy allows. Codes set no single limit; the target comes from the fire engineer.
       [Fire strategy: IBC 2021 §3008 and CEN/TS 81-76 permit evacuation by lift but set no time, UNVERIFIED]
-      Simulated time to evacuate everyone by elevator (upper floors first) is 17.5 min (at most 20 min).
-
-pass  Occupant evacuation: Evacuation by elevator still meets the target while firefighters use the fire service cars, assuming they take them from the start.
-      [Fire strategy: conservative case; firefighters take the fire service elevators (IBC 2021 §3007, EN 81-72) and they are then unavailable to occupants, UNVERIFIED]
-      Simulated time to evacuate everyone by elevator with the fire service cars in firefighter use is 17.5 min (at most 20 min).
+      Simulated time to evacuate everyone by elevator, fire floor first, with the fire service cars held for firefighters is 17.5 min (at most 20 min).
 
 n/a   Occupant evacuation: A building more than 420 ft (128 m) tall needs an additional exit stairway or occupant evacuation elevators.
       [IBC 2021 §403.5.2, §403.6.2, §3008, UNVERIFIED]

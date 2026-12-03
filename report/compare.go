@@ -172,16 +172,19 @@ func Compare(a, b Report) Comparison {
 	row("Safety", "Demand carried, one car out", "pct", sa.OneCarOut.DeliveredPercent, sb.OneCarOut.DeliveredPercent, higher, 1, worst)
 	row("Safety", "Fire recall, all cars at the lobby", "s", sa.FireRecall.AllRecalled.Mean, sb.FireRecall.AllRecalled.Mean, lower,
 		sa.FireRecall.AllRecalled.CI95+sb.FireRecall.AllRecalled.CI95, "average")
-	row("Safety", "Evacuation, everyone out", "min", sa.Evacuation.Minutes100, sb.Evacuation.Minutes100, lower, 0.1, "")
-	row("Safety", "Evacuation with firefighters' cars taken", "min", sa.EvacuationFirefighters.Minutes100, sb.EvacuationFirefighters.Minutes100, lower, 0.1, "")
-	row("Safety", "Phase II, firefighters at the top floor", "s", sa.FireRecall.FirefightersAtTop.Mean, sb.FireRecall.FirefightersAtTop.Mean, lower,
-		sa.FireRecall.FirefightersAtTop.CI95+sb.FireRecall.FirefightersAtTop.CI95, "after the alarm, average")
+	row("Safety", "Evacuation, everyone out", "min", sa.Evacuation.Minutes100, sb.Evacuation.Minutes100, lower, 0.1, "fire floor first, fire service cars held for firefighters")
+	row("Safety", "Evacuation with every car", "min", sa.EvacuationAllCars.Minutes100, sb.EvacuationAllCars.Minutes100, lower, 0.1, "")
+	if sa.FireRecall.FireCars > 0 && sb.FireRecall.FireCars > 0 {
+		row("Safety", "Phase II, crews below the fire", "s", sa.FireRecall.CrewsUp.Mean, sb.FireRecall.CrewsUp.Mean, lower,
+			sa.FireRecall.CrewsUp.CI95+sb.FireRecall.CrewsUp.CI95, "after the alarm, average")
+	}
 	pa, pb := sa.PowerLoss, sb.PowerLoss
 	if pa.StandbyCars > 0 && pb.StandbyCars > 0 {
 		note := fmt.Sprintf("standby power runs %d cars of each group", pa.StandbyCars)
 		if pa.StandbyCars != pb.StandbyCars {
 			note = fmt.Sprintf("standby power runs %d (A) and %d (B) cars of each group", pa.StandbyCars, pb.StandbyCars)
 		}
+		row("Safety", "Standby power for the elevators", "kw", pa.PowerKW, pb.PowerKW, lower, 1, note)
 		row("Safety", "Power loss, everyone out of the cars", "s", pa.AllReleased.Mean, pb.AllReleased.Mean, lower, pa.AllReleased.CI95+pb.AllReleased.CI95, note)
 		row("Safety", "Evacuation on standby power", "min", pa.Evacuation.Minutes100, pb.Evacuation.Minutes100, lower, 0.1, "")
 	}

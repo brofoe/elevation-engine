@@ -74,8 +74,8 @@
     {
       "kind": "answer",
       "area": "Occupant evacuation",
-      "problem": "After a power failure, standby power runs at least one car of each group, and evacuation by elevator with only those cars still meets the target.",
-      "do": "Declare: Cars on standby power at once; simulated time to evacuate everyone by elevator on standby power, with only the declared cars of each group running."
+      "problem": "After a power failure, standby power runs enough cars that evacuation by elevator, fire floor first, with the fire service cars among them held for firefighters, still meets the target.",
+      "do": "Declare: Cars on standby power at once; simulated time to evacuate everyone by elevator on standby power, fire floor first, with only the declared cars of each group running and the fire service cars among them held for firefighters."
     },
     {
       "kind": "advice",
@@ -93,7 +93,7 @@
   "basis": [
     "Capacity: up-peak formulas (CIBSE Guide D) and Monte Carlo simulation at the target demand.",
     "Traffic: lunch peak and mid-day two-way traffic, simulated; a profile the design can't keep up with is advice, since it is sized for up-peak.",
-    "Safety: one car out of service, Phase I fire recall and Phase II firefighter service, power loss on standby power, and evacuation by elevator (also on standby power), simulated.",
+    "Safety: one car out of service, Phase I fire recall and Phase II firefighter service, power loss on standby power (every standby supply), and evacuation by elevator from the fire floor (also on standby power), simulated.",
     "Energy and operating cost: estimated for the owner; not part of the verdict.",
     "Code: ASME A17.1-2019 / IBC 2021 / ICC A117.1-2017 (editions assumed; adopted editions vary by jurisdiction) (clauses UNVERIFIED)."
   ]

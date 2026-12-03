@@ -7,7 +7,7 @@ Comparison,Cars,6 cars × 1250 kg at 3.50 m/s,8 cars × 1250 kg at 3.50 m/s,,,
 Comparison,Verdict,not-ready,not-ready,,,
 Comparison,Headline,"Not ready: 4 problems to fix, 7 questions to answer and 2 advisory warnings for the owner to accept or fix.",Not ready: 3 problems to fix and 7 questions to answer.,,,
 Bottom line,B has 2 more passenger cars compared with A.,,,,,
-Bottom line,"Better on 24 of 34 measures: A on 7, B on 17; the rest are the same or within simulation noise.",,,,,
+Bottom line,"Better on 24 of 35 measures: A on 7, B on 17; the rest are the same or within simulation noise.",,,,,
 Bottom line,"Checklist: 2 items differ; A does better on 0, B on 2.",,,,,
 Design,Zones,1,1,,,
 Design,Passenger cars,6,8,,A,
@@ -30,11 +30,12 @@ Traffic,Mid-day two-way: average travel,85.1,57.3,s,B,
 Traffic,Mid-day two-way: share of demand carried,102.5,103.9,%,,
 Safety,"Demand carried, one car out",84.1,98.5,%,B,
 Safety,"Fire recall, all cars at the lobby",36.8,36.5,s,,average
-Safety,"Evacuation, everyone out",17.0,12.9,min,B,
-Safety,Evacuation with firefighters' cars taken,24.4,17.0,min,B,
-Safety,"Phase II, firefighters at the top floor",46.8,42.3,s,,"after the alarm, average"
+Safety,"Evacuation, everyone out",24.4,17.0,min,B,"fire floor first, fire service cars held for firefighters"
+Safety,Evacuation with every car,17.0,12.9,min,B,
+Safety,"Phase II, crews below the fire",54.7,55.9,s,,"after the alarm, average"
+Safety,Standby power for the elevators,99,99,kW,,standby power runs 2 cars of each group
 Safety,"Power loss, everyone out of the cars",126.8,137.6,s,,standby power runs 2 cars of each group
-Safety,Evacuation on standby power,48.8,48.8,min,,
+Safety,Evacuation on standby power,360.0,360.0,min,,
 Energy and cost,Energy per year,18655,28833,kWh,A,
 Energy and cost,Energy per car per year,3109,3604,kWh,A,
 Energy and cost,Energy cost per year,2798,4325,USD,A,

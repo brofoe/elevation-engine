@@ -73,7 +73,7 @@ func TestRuleFilesAreWellFormed(t *testing.T) {
 				}
 			}
 			for _, id := range r.Remedies {
-				if id != RemedyStretcher && id != RemedyFireCar && id != RemedyTypical {
+				if id != RemedyStretcher && id != RemedyFireCar && id != RemedyTypical && id != RemedyStandby {
 					t.Errorf("%s: rule %s names unknown remedy %q", code, r.ID, id)
 				}
 			}
@@ -448,10 +448,70 @@ func TestStandbyPowerRules(t *testing.T) {
 	if !strings.Contains(fix, "standbyCars") || strings.Contains(fix, "evacuationStandbyMin") {
 		t.Errorf("needs-input fix %q", fix)
 	}
-	if got := status(target(1)); got != Fail { // one car: about 98 min; advisory, so a warning
+	if got := status(target(1)); got != Fail { // one car, held for firefighters: nobody leaves by elevator
 		t.Errorf("one car on standby power, 30 min target: %v", got)
 	}
-	if got := status(target(6)); got != Pass { // every car: about 17 min
+	if got := status(target(6)); got != Pass { // every car, two held: about 24 min
 		t.Errorf("every car on standby power, 30 min target: %v", got)
+	}
+
+	// ADR-0027: a missed target fails the design (not advisory), and the
+	// one-click remedy declares the fewest standby cars that meet it.
+	p := target(2)
+	s, err := Simulate(p, plan, design.OfficeCriteria(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pl := s.PowerLoss
+	if pl.StandbyCars != 2 || pl.Recommended <= 2 || pl.Recommended > 6 || pl.PowerKW <= 0 || pl.Options[pl.Recommended].Evacuation.Minutes100 > 30 {
+		t.Fatalf("power loss %+v", pl.StandbyOption)
+	}
+	a, err := Assess(p, plan, design.OfficeCriteria(), s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range a.Checklist.Items {
+		if it.ID == "guide-evacuation-standby" && (it.Status != Fail || it.Advisory || !slices.Contains(it.Remedies, RemedyStandby)) {
+			t.Errorf("two standby cars, both held for firefighters: %+v", it)
+		}
+	}
+	if got := status(target(float64(pl.Recommended))); got != Pass {
+		t.Errorf("the recommended %d standby cars: %v", pl.Recommended, got)
+	}
+}
+
+// TestFireFloor: the fire scenarios use the project's fire floor (else the
+// top floor); firefighters ride to the floor below it in two of the
+// group's cars under IBC, which the judged evacuation holds back, and none
+// with separate fire service cars.
+func TestFireFloor(t *testing.T) {
+	in := design.DefaultInputs()
+	in.Floors, in.Population = 20, 1200
+	plan, err := design.EvaluatePlan(in, []design.Zone{{Cars: 6, RatedLoadKg: 1250, Speed: 3.5}}, design.OfficeCriteria())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := FireFor(Project{Code: ASME}, plan); f.Floor != 20 || f.Cars != 2 {
+		t.Errorf("default fire %+v", f)
+	}
+	o := study.Options{Seeds: 2, FirstSeed: 1, WarmupMinutes: 5, Minutes: 10, DrainMinutes: 10}
+	s, err := Simulate(Project{Code: ASME, FireFloor: 12}, plan, design.OfficeCriteria(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ev, fr := s.Evacuation, s.FireRecall; ev.FireFloor != 12 || ev.Held != 2 || ev.Cars != 4 || ev.FireFloorOut <= 0 ||
+		fr.StagingFloor != 11 || fr.FireCars != 2 || !fr.PhaseIIComplete {
+		t.Errorf("fire on floor 12: evacuation %+v, recall %+v", ev, fr)
+	}
+	fc := FireCar{RatedLoadKg: 1600, Count: 2}
+	s, err = Simulate(Project{Code: ASME, FireFloor: 12, FireServiceCar: &fc}, plan, design.OfficeCriteria(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ev, fr := s.Evacuation, s.FireRecall; ev.Held != 0 || ev.Cars != 6 || !fr.SeparateFireCar || fr.FireCars != 2 || fr.CrewsUp.Mean <= fr.FireCarsReady.Mean {
+		t.Errorf("separate fire service cars: evacuation %+v, recall %+v", ev, fr)
+	}
+	if _, err := Simulate(Project{Code: ASME, FireFloor: 21}, plan, design.OfficeCriteria(), o); err == nil {
+		t.Error("a fire above the top floor was accepted")
 	}
 }

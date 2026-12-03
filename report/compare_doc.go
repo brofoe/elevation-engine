@@ -37,6 +37,8 @@ func kindUnit(kind string) (unit string, digits int) {
 		return "Wh", 1
 	case "kwh":
 		return "kWh", 0
+	case "kw":
+		return "kW", 0
 	case "money":
 		return "", 0
 	}
