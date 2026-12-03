@@ -14,6 +14,12 @@ Format:
 
 ---
 
+## 2026-12-03: Opening the Report tab on a phone raised ResizeObserver errors
+- Symptom: at 390 px, the first visit to the Report tab (and to the assumptions) fired "ResizeObserver loop completed with undelivered notifications" on the window. The printed documents also pushed the phone page sideways: the report's 7-column traffic table was 16 px wider than the screen.
+- Cause: the observer that fits a document frame to its content set the frame's height inside its own callback; the taller page gained a scrollbar, which changed the observed width in the same frame. The tables had no way to be narrower than their content.
+- Fix: the fit waits for the next animation frame (`server/static/app.js`); under 520 px a printed document's tables scroll sideways on their own, not the page (`report/common.tmpl`).
+- Guard: comment at the observer. An observer callback must not change the size of what it, or the page around it, observes; defer the change. Listen for window `error` events when testing at 390 px: this error may not show in the console.
+
 ## 2026-12-03: The assumptions page's rules table ran off the page
 - Symptom: in the Report tab at 958 px, the code rules table of the assumptions page was 1,024 px wide in an 886 px frame; it would also overflow the printed A4 page (about 673 px inside the margins) and a phone.
 - Cause: the page's style kept the Clause column on one line (`white-space: nowrap`), so a clause such as "Design guidance: CIBSE Guide D (not a code requirement)" held the column at 324 px.

@@ -2130,7 +2130,7 @@ function showDoc(name) {
     if (!fr.getAttribute("src")) fr.src = "/api/assumptions";
     else fitReportFrame(fr);
   } else {
-    refreshReport();
+    if (state.tab === "report") refreshReport();
     fitReportFrame();
   }
 }
@@ -2318,14 +2318,17 @@ function wireTabs() {
   });
   window.addEventListener("popstate", () => setTab(location.hash.slice(1), { push: false }));
   // A document reflows when the panel's width changes: fit it again. A
-  // hidden frame reports width 0 and is fitted when shown.
+  // hidden frame reports width 0 and is fitted when shown. The fit waits
+  // for the next frame: resizing the frame inside the observer's callback
+  // can add the page's scrollbar, change the width it observes, and raise
+  // "ResizeObserver loop completed with undelivered notifications".
   for (const id of ["reportFrame", "assumFrame"]) {
     const fr = $(id);
     fr.addEventListener("load", () => fitReportFrame(fr));
     let frameW = 0;
     new ResizeObserver(([e]) => {
       const w = Math.round(e.contentRect.width);
-      if (w && w !== frameW) { frameW = w; fitReportFrame(fr); }
+      if (w && w !== frameW) { frameW = w; requestAnimationFrame(() => fitReportFrame(fr)); }
     }).observe(fr);
   }
   $("docSeg").addEventListener("click", (e) => {

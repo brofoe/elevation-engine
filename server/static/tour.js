@@ -460,6 +460,7 @@ export function createTour(app) {
     state.workspaces.b = saved.b;
     state.comparison = null;
     state.compareKey = "";
+    app.showDoc("report");
     app.setTab("simulate");
     if (view) await app.setView(view, { remember: false });
     await app.showProject();
