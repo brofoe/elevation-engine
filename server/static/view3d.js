@@ -120,7 +120,7 @@ export class View3D {
     if (this.touring) { this.tourT += dt; this.tourStep(); }
     const moved = this.controls.update();
     const animating = (this.prev && now - this.tCurr < 150) || this.leaving.length || this.boarding(now) ||
-      (!this.reduced.matches && this.curr && (this.curr.recall || this.curr.cars.some((c) => c.stuck)));
+      (!this.reduced.matches && this.curr && (this.curr.recall || this.curr.fire || this.curr.cars.some((c) => c.stuck)));
     if (this.dirty || moved || animating || this.touring) {
       this.dirty = false;
       this.render(now);
@@ -173,6 +173,9 @@ export class View3D {
       this.alarm.push(l);
       this.scene.add(l);
     }
+    // The fire (ADR-0027): a warm, flickering light on the fire floor.
+    this.fireLight = new THREE.PointLight("#ff7a2a", 0, 0, 1.2);
+    this.scene.add(this.fireLight);
   }
 
   // ------------------------------------------------------------ building
@@ -390,6 +393,17 @@ export class View3D {
     this.recallBand.position.set((left + right) / 2, 0, (front + back) / 2);
     this.recallBand.visible = false;
     B.add(this.recallBand);
+    // The fire floor fills with a flickering glow; the floor below it, where
+    // firefighters stage, gets a band in the accent color (as in 2D).
+    this.fireBox = new THREE.Mesh(new THREE.BoxGeometry(right - left + 0.6, fh * 0.8, front - back + 0.6),
+      new THREE.MeshBasicMaterial({ color: "#ff5a1f", transparent: true, opacity: 0, depthWrite: false }));
+    this.fireBox.position.set((left + right) / 2, 0, (front + back) / 2);
+    this.fireBox.visible = false;
+    this.crewBand = new THREE.Mesh(new THREE.BoxGeometry(right - left + 0.3, 0.25, front - back + 0.3),
+      new THREE.MeshBasicMaterial({ color: this.col.accent.clone(), transparent: true, opacity: 0.55, depthWrite: false }));
+    this.crewBand.position.set((left + right) / 2, 0, (front + back) / 2);
+    this.crewBand.visible = false;
+    B.add(this.fireBox, this.crewBand);
 
     // Fog in the page's paper color fades the ground into the background.
     const bg = this.col.surface;
@@ -610,6 +624,19 @@ export class View3D {
       this.alarm[0].intensity = recall ? strength * (0.2 + 0.5 * a) * 0.04 : 0;
       this.alarm[1].intensity = recall ? strength * (0.2 + 0.5 * a) * 0.025 : 0;
       this.hemi.color.set(recall ? (this.dark ? "#d6b8b2" : "#ffe9e2") : this.dark ? "#cfdcf0" : "#f7faff");
+      // The fire, while the live run has one (a recall, or an evacuation
+      // fire floor first): the floor flickers, the crews' floor is marked.
+      const fire = f.fire || 0, fh = this.info.floorHeight;
+      const flicker = this.reduced.matches ? 0.6 : 0.55 + 0.25 * Math.sin(now / 83) + 0.2 * Math.sin(now / 31 + 1.7);
+      this.fireBox.visible = !!fire;
+      this.crewBand.visible = !!(fire && f.staging);
+      if (fire) {
+        this.fireBox.position.y = (fire - 1) * fh + fh * 0.45;
+        this.fireBox.material.opacity = 0.16 + 0.16 * flicker;
+        this.fireLight.position.set((this.box.left + this.box.right) / 2, (fire - 1) * fh + fh * 0.5, this.box.front + 3);
+      }
+      if (fire && f.staging) this.crewBand.position.y = (f.staging - 1) * fh + 0.15;
+      this.fireLight.intensity = fire ? strength * 0.02 * flicker : 0;
       this.placeFigures(now);
     }
     this.renderer.render(this.scene, this.camera);
