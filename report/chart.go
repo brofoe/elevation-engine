@@ -10,6 +10,34 @@ import (
 	"elevatorsim/study"
 )
 
+// evacLine is one evacuation curve of the chart and the workbook.
+type evacLine struct {
+	class, name string
+	ev          study.Evacuation
+}
+
+// evacLines lists the curves shown (ADR-0027): the judged evacuation, the
+// same with every car when firefighters hold some, and on standby power.
+// It is empty for results without a curve.
+func evacLines(sf study.Safety) []evacLine {
+	ev := sf.Evacuation
+	if len(ev.Curve) != 20 {
+		return nil
+	}
+	name := fmt.Sprintf("Every car (%d)", ev.Cars)
+	if ev.Held > 0 {
+		name = fmt.Sprintf("%d held for firefighters, %d carrying", ev.Held, ev.Cars)
+	}
+	ss := []evacLine{{"s1", name, ev}}
+	if all := sf.EvacuationAllCars; ev.Held > 0 && len(all.Curve) == 20 {
+		ss = append(ss, evacLine{"s2", fmt.Sprintf("Every car (%d)", all.Cars), all})
+	}
+	if pl := sf.PowerLoss; pl.StandbyCars > 0 && len(pl.Evacuation.Curve) == 20 {
+		ss = append(ss, evacLine{"s3", fmt.Sprintf("Standby power, %s of each group", plural(pl.StandbyCars, "car")), pl.Evacuation})
+	}
+	return ss
+}
+
 // evacChart draws the evacuation curves for the printed report (ADR-0027):
 // the share of occupants at the lobby against minutes for the judged
 // evacuation, the same with every car, and on standby power, with the fire
@@ -18,24 +46,9 @@ import (
 // table above it, which serves as its table view. It returns "" for results
 // without a curve.
 func evacChart(sf study.Safety, target float64) template.HTML {
-	type series struct {
-		class, name string
-		ev          study.Evacuation
-	}
-	ev := sf.Evacuation
-	if len(ev.Curve) != 20 {
+	ss := evacLines(sf)
+	if len(ss) == 0 {
 		return ""
-	}
-	name := fmt.Sprintf("Every car (%d)", ev.Cars)
-	if ev.Held > 0 {
-		name = fmt.Sprintf("%d held for firefighters, %d carrying", ev.Held, ev.Cars)
-	}
-	ss := []series{{"s1", name, ev}}
-	if all := sf.EvacuationAllCars; ev.Held > 0 && len(all.Curve) == 20 {
-		ss = append(ss, series{"s2", fmt.Sprintf("Every car (%d)", all.Cars), all})
-	}
-	if pl := sf.PowerLoss; pl.StandbyCars > 0 && len(pl.Evacuation.Curve) == 20 {
-		ss = append(ss, series{"s3", fmt.Sprintf("Standby power, %s of each group", plural(pl.StandbyCars, "car")), pl.Evacuation})
 	}
 
 	// The time axis ends just past the slowest finished run and the target,

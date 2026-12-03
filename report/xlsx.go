@@ -48,8 +48,11 @@ func XLSX(w io.Writer, r Report, system string) error {
 			sh.rows = append(sh.rows, []xcell{text(x.Section), text(x.Item), value(x.Value), value(x.CI), text(x.Unit), text(x.Target), text(x.Status), text(x.Ref), text(x.Note)})
 		}
 		sheets = append(sheets, sh)
-		if part.name == "Simulation" {
+		switch part.name {
+		case "Simulation":
 			sheets = append(sheets, runsSheet(r))
+		case "Safety":
+			sheets = append(sheets, evacSheet(r))
 		}
 	}
 	return writeWorkbook(w, sheets, r.Title, r.DesignRef)
@@ -101,6 +104,39 @@ func runsSheet(r Report) sheet {
 	}
 	if len(sh.rows) == 0 {
 		sh.rows = append(sh.rows, []xcell{text("No runs: this report was built without the per-run results.")})
+	}
+	return sh
+}
+
+// evacSheet holds the evacuation curves behind the report's chart: the
+// minutes until each further 5% of the occupants is at the lobby, for each
+// curve the chart draws, so they can be plotted or checked.
+func evacSheet(r Report) sheet {
+	sh := sheet{name: "Evacuation", title: r.Title + ": evacuation by elevator, share of occupants out over time",
+		cols: []column{{"Share of occupants at the lobby (%)", 16}}}
+	lines := evacLines(r.Safety)
+	for _, l := range lines {
+		sh.cols = append(sh.cols, column{l.name + " (min)", 24})
+	}
+	if len(lines) == 0 {
+		sh.rows = append(sh.rows, []xcell{text("No evacuation curve: this report was built without it.")})
+		return sh
+	}
+	for k := 0; k <= 20; k++ {
+		row := []xcell{num(float64(5*k), 0)}
+		for _, l := range lines {
+			switch {
+			case l.ev.Cars == 0:
+				row = append(row, text("no car for occupants"))
+			case k == 0:
+				row = append(row, num(0, 1))
+			case !l.ev.Complete && l.ev.Curve[k-1] >= l.ev.Minutes100:
+				row = append(row, text(fmt.Sprintf("not within %.0f min", l.ev.Minutes100)))
+			default:
+				row = append(row, num(l.ev.Curve[k-1], 1))
+			}
+		}
+		sh.rows = append(sh.rows, row)
 	}
 	return sh
 }

@@ -510,6 +510,97 @@ B57	Evacuation, on standby power, 2 cars of each group: longest wait
 C57	0
 E57	min
 I57	1200 people, 0 cars, everyone ready at once; not finished within 360 min, so the times not reached show that limit; no car is left for occupants, as firefighters hold every car that runs
+== Evacuation
+A1	20-floor office: evacuation by elevator, share of occupants out over time
+A2	Screening aid, not a compliance certification. Clause references and limits are unverified until checked against the adopted code editions.
+A4	Share of occupants at the lobby (%)
+B4	2 held for firefighters, 4 carrying (min)
+C4	Every car (6) (min)
+D4	Standby power, 2 cars of each group (min)
+A5	0
+B5	0
+C5	0
+D5	no car for occupants
+A6	5
+B6	1.5133333333333334
+C6	1.4133333333333336
+D6	no car for occupants
+A7	10
+B7	3.026666666666667
+C7	2.793333333333334
+D7	no car for occupants
+A8	15
+B8	4.506666666666667
+C8	2.9933333333333336
+D8	no car for occupants
+A9	20
+B9	6.013333333333334
+C9	4.366666666666666
+D9	no car for occupants
+A10	25
+B10	7.446666666666667
+C10	5.66
+D10	no car for occupants
+A11	30
+B11	8.826666666666666
+C11	6.013333333333334
+D11	no car for occupants
+A12	35
+B12	10.153333333333334
+C12	7.180000000000001
+D12	no car for occupants
+A13	40
+B13	11.466666666666667
+C13	7.626666666666667
+D13	no car for occupants
+A14	45
+B14	12.746666666666668
+C14	8.706666666666667
+D14	no car for occupants
+A15	50
+B15	13.973333333333334
+C15	9.91
+D15	no car for occupants
+A16	55
+B16	15.186666666666667
+C16	10.19
+D16	no car for occupants
+A17	60
+B17	16.413333333333334
+C17	11.281666666666668
+D17	no car for occupants
+A18	65
+B18	17.60166666666667
+C18	12.153333333333334
+D18	no car for occupants
+A19	70
+B19	18.755
+C19	12.653333333333334
+D19	no car for occupants
+A20	75
+B20	19.875
+C20	13.633333333333333
+D20	no car for occupants
+A21	80
+B21	20.970000000000002
+C21	14.153333333333334
+D21	no car for occupants
+A22	85
+B22	22.003333333333334
+C22	14.916666666666666
+D22	no car for occupants
+A23	90
+B23	23
+C23	15.753333333333334
+D23	no car for occupants
+A24	95
+B24	23.943333333333335
+C24	16.15
+D24	no car for occupants
+A25	100
+B25	24.415000000000003
+C25	16.956666666666667
+D25	no car for occupants
 == Energy and cost
 A1	20-floor office: energy and cost
 A2	Screening aid, not a compliance certification. Clause references and limits are unverified until checked against the adopted code editions.

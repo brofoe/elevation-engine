@@ -67,7 +67,7 @@ func TestWorkbook(t *testing.T) {
 	for _, n := range names {
 		got = append(got, n[1])
 	}
-	if want := "Summary,Design,Simulation,Runs,Safety,Energy and cost,Checklist,Actions and notes"; strings.Join(got, ",") != want {
+	if want := "Summary,Design,Simulation,Runs,Safety,Evacuation,Energy and cost,Checklist,Actions and notes"; strings.Join(got, ",") != want {
 		t.Fatalf("sheets %v, want %s", got, want)
 	}
 
@@ -125,6 +125,13 @@ func TestWorkbook(t *testing.T) {
 	}
 	if m := mean("lunch peak", "K"); math.Abs(m-z.Traffic[0].Check.AvgTravel.Mean) > 1e-6 {
 		t.Errorf("runs' mean lunch travel %.6f, report says %.6f", m, z.Traffic[0].Check.AvgTravel.Mean)
+	}
+
+	// The Evacuation sheet ends with everyone out: the judged run's time.
+	evac := cells(6)
+	last := strconv.Itoa(headRow + 21)
+	if x, err := strconv.ParseFloat(evac["B"+last], 64); evac["A"+last] != "100" || err != nil || math.Abs(x-r.Safety.Evacuation.Minutes100) > 1e-6 {
+		t.Errorf("evacuation sheet row %s: %q %q, want 100%% at %.6f min", last, evac["A"+last], evac["B"+last], r.Safety.Evacuation.Minutes100)
 	}
 
 	// A readable dump of the sheets the architect reads (not Runs, which
