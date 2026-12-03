@@ -838,6 +838,8 @@ function onOptFieldInput(fd, el) {
 function onComplianceChanged() {
   renderCarChoices();
   renderComplianceSummary();
+  // The live run reads the fire floor and standby cars for later what-ifs.
+  if (state.wsReady && state.started) send({ type: "project", project: state.file });
   // Re-check only an up-to-date assessment; a stale one waits for the button.
   if (state.assessment && state.assessKey === designKey()) {
     clearTimeout(state.reassessTimer);
@@ -944,6 +946,8 @@ function wireCompliance() {
     }
     box.classList.remove("invalid");
     onComplianceChanged();
+    // An evacuation fire floor first starts from its fire: run it again.
+    if (currentMode() === "evacuation" && currentDispatch() === "fire") startRun({ replay: false });
   });
 }
 
@@ -1100,7 +1104,7 @@ function onFrame(fr) {
     if (chip.className !== cls) chip.className = cls;
     const status = c.noPower ? "No power" : c.stuck ? "Stuck" : c.recalled ? "Recalled"
       : c.phaseII ? (c.direction ? `Firefighters ▲ ${c.phaseII}` : `Firefighters · ${c.floor}`)
-      : c.outOfService ? "Out of service"
+      : c.outOfService ? (fr.fire && fr.fireCars?.includes(c.id) ? "Held for firefighters" : "Out of service")
       : c.direction > 0 ? `▲ ${c.target || ""}` : c.direction < 0 ? `▼ ${c.target || ""}` : `Floor ${c.floor}`;
     const compact = fr.cars.length > 10;
     // Compact chips keep the state short; the dot's colour shows recall.
@@ -1135,7 +1139,15 @@ function onFrame(fr) {
         : "Fire recall complete: every car is at the lobby with its doors open, ready for firefighters (Phase II).")
       : `Fire recall: ${recalled} of ${fr.cars.length} cars at the lobby with doors open. Nobody else can board.${taken}`;
     if (stuck) text += ` ${stuck} car${stuck === 1 ? " is" : "s are"} stuck and cannot return.`;
-    if (!ff.length && recalled > 0) text += " Click a recalled car for firefighter service.";
+    if (fr.fire && fr.fireCars?.length) {
+      // ADR-0027: firefighters take the fire service cars as each is back.
+      const crews = fr.cars.filter((c) => c.phaseII === fr.staging && c.floor === fr.staging && c.doors > 0.5).length;
+      const names = fr.fireCars.map(carLabel).join(" and ");
+      text = `Fire on floor ${fr.fire}. Every car returns nonstop to the lobby and opens; nobody else can board. Firefighters take ${names} as each is back and ride to floor ${fr.staging}, below the fire: `
+        + (crews === fr.fireCars.length ? `every crew is there.` : `${crews} of ${fr.fireCars.length} crews there.`)
+        + ` ${recalled} car${recalled === 1 ? "" : "s"} wait${recalled === 1 ? "s" : ""} at the lobby.`
+        + (stuck ? ` ${stuck} car${stuck === 1 ? " is" : "s are"} stuck and cannot return.` : "");
+    } else if (!ff.length && recalled > 0) text += " Click a recalled car for firefighter service.";
     setText($("recallText"), text);
   }
 
@@ -1163,6 +1175,13 @@ function onFrame(fr) {
     setText($("powerText"), text);
   }
 
+  $("fireKey").hidden = !fr.fire;
+  $("crewKey").hidden = !fr.staging;
+  const evNote = $("evacNote");
+  if (evNote) {
+    const held = fr.fireCars?.length ? ` ${fr.fireCars.map(carLabel).join(" and ")} ${fr.fireCars.length === 1 ? "is" : "are"} held for firefighters.` : "";
+    setText(evNote, fr.fire && !fr.recall ? `Fire on floor ${fr.fire}: it empties first, then the floors above it, then those below.${held}` : "");
+  }
   if (fr.live) renderLive(fr.live);
   if (state.menuCar >= 0) renderMenu();
 }
@@ -1228,7 +1247,10 @@ function renderMenu() {
       : ["stick", "alert", "Stuck between floors", "Stops dead in the shaft with riders trapped until released. A parked car sticks as soon as it next moves."]);
   }
   if (c.recalled) {
-    items.unshift(["firefighter", "fire", "Firefighter service (Phase II)", "Firefighters take the car nonstop to the top floor; its doors stay open there."]);
+    const below = state.frame?.staging;
+    items.unshift(["firefighter", "fire", "Firefighter service (Phase II)", below
+      ? `Firefighters take the car nonstop to floor ${below}, below the fire; its doors stay open there.`
+      : "Firefighters take the car nonstop to the floor below the fire (the project's fire floor); its doors stay open there."]);
   }
   const key = JSON.stringify([i, items.map((x) => x[0])]);
   const m = $("carMenu");

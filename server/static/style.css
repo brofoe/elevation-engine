@@ -562,6 +562,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .legend i.stuck { background: var(--critical); }
 .legend i.recalled { background: var(--serious); }
 .legend i.wait { border-radius: 50%; width: 8px; height: 8px; background: var(--ink-2); }
+.legend i.fire { border-radius: 50%; width: 8px; height: 8px; background: var(--critical); }
+.legend i.crews { border-radius: 50%; width: 8px; height: 8px; background: transparent; border: 1.5px solid var(--critical-ink); margin-right: 4px; }
 
 /* ---------- popover ---------- */
 .popover {

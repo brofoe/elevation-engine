@@ -286,7 +286,8 @@
           <button class="help" data-help="mode"></button>
         </span>
         <div class="seg" role="group" aria-label="Evacuation dispatch" id="dispatchSeg" hidden>
-          <button type="button" data-dispatch="evacuation" aria-pressed="true">Upper floors first</button>
+          <button type="button" data-dispatch="fire" aria-pressed="true">Fire floor first</button>
+          <button type="button" data-dispatch="evacuation" aria-pressed="false">Upper floors first</button>
           <button type="button" data-dispatch="collective" aria-pressed="false">Collective</button>
         </div>
         <button class="help" data-help="dispatch" id="dispatchHelp" hidden></button>
@@ -357,6 +358,7 @@
         <span><i class="stuck"></i>Stuck</span>
         <span><i class="recalled"></i>Recalled</span>
         <span><i class="wait"></i>Waiting (▲ up, ▼ down)</span>
+        <span id="fireKey" hidden><i class="fire"></i>Fire floor<span id="crewKey"> · <i class="crews"></i>Crews below it</span></span>
       </div>
     </section>
   </div>
@@ -413,6 +415,7 @@
       <div class="progress" id="evacBox" hidden>
         <div class="meter-top" style="display:flex;justify-content:space-between"><span class="meter-name" style="font-size:12.5px;font-weight:600;color:var(--ink-2)">Evacuated to the lobby <button class="help" data-help="evacuated"></button></span><strong id="lEvac">0%</strong></div>
         <div class="meter" id="lEvacBar"><i></i></div>
+        <div class="meter-note" id="evacNote"></div>
       </div>
     </section>
 

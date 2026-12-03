@@ -47,6 +47,7 @@ export class Shafts {
       ink: v("--ink"), ink2: v("--ink-2"), ink3: v("--ink-3"),
       accent: v("--accent"), interior: v("--car-interior"),
       critical: v("--critical"), serious: v("--serious"), seriousSoft: v("--serious-soft"),
+      criticalSoft: v("--critical-soft"), criticalInk: v("--critical-ink"),
     };
     this.express = this.hatch(this.col.shaft, this.col.ink3);
     this.dirty = true;
@@ -198,6 +199,7 @@ export class Shafts {
     };
     band(1, col.lobby);
     if (f.recall) band(f.recall, col.seriousSoft);
+    if (f.fire) band(f.fire, col.criticalSoft); // ADR-0027: the fire floor
 
     // Floor lines and labels.
     const every = g.fh >= 17 ? 1 : g.fh >= 12 ? 2 : 5;
@@ -208,11 +210,20 @@ export class Shafts {
       const y = this.floorBottom(fl);
       ctx.fillStyle = col.grid;
       ctx.fillRect(PAD + g.labelW - 4, Math.round(y) - 0.5, g.w - 2 * PAD - g.labelW + 4, 1);
-      if (fl === 1 || fl === info.floors || fl % every === 0) {
-        ctx.fillStyle = fl === 1 ? col.ink2 : col.ink3;
+      if (fl === 1 || fl === info.floors || fl % every === 0 || fl === f.fire || fl === f.staging) {
+        ctx.fillStyle = fl === f.fire ? col.criticalInk : fl === 1 || fl === f.staging ? col.ink2 : col.ink3;
         ctx.fillText(fl === 1 ? "L" : String(fl), PAD + g.labelW - 10, y - g.fh / 2);
       }
     }
+    // The fire and the crews' floor below it: a mark beside the number.
+    const mark = (fl, color, ring) => {
+      const y = this.floorBottom(fl) - g.fh / 2;
+      ctx.beginPath();
+      ctx.arc(PAD + 5, y, 3.5, 0, Math.PI * 2);
+      if (ring) { ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke(); } else { ctx.fillStyle = color; ctx.fill(); }
+    };
+    if (f.fire) mark(f.fire, col.critical, false);
+    if (f.staging && f.staging !== f.fire) mark(f.staging, col.criticalInk, true);
 
     // Shafts: each rises from the lobby to its zone's top floor; an express
     // zone (no landings) is hatched.
