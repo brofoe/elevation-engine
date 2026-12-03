@@ -29,4 +29,5 @@ Opened cold, the app shows a running simulation and "Meets targets". What answer
 - The demo video can be recorded from Play the tour.
 - The tour uses workspace A and the live run; it gives them back on request. It is a walkthrough, not a test: the captions are checked by the headless browser run, not by `go test`.
 - On a desktop, the live fire step shows the 3D view, where the burning floor and the crews' floor read at a glance; finishing gives the 2D view back without changing the saved preference. Phones stay in 2D.
+- Amended by ADR-0030: a 14th step ends the tour on the assumptions and code rules, beside the report.
 - Not built from the UI plan: opening on the 60-floor showcase in 3D, and first-visit hints on single controls.

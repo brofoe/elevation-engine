@@ -4,7 +4,7 @@ About 7 minutes. It follows an architect from opening the tool to a defensible d
 
 ## The quick way
 
-Press **Tour**, then **Play the tour** (ADR-0028): a captioned, self-playing run through shots 2–11 and the report, about three minutes. Record it, then add shots 12–15 (assumptions, slides, replay and tests) by hand. The script below is the narrated version.
+Press **Tour**, then **Play the tour** (ADR-0028): a captioned, self-playing run through shots 2–11, the report and the assumptions, about three minutes. Record it, then add the rule file of shot 12 and shots 13–15 (slides, replay and tests) by hand. The script below is the narrated version.
 
 ## Before recording
 
@@ -12,7 +12,7 @@ Press **Tour**, then **Play the tour** (ADR-0028): a captioned, self-playing run
 - Choose the **20-floor office** preset and seed 1.
 - Press **Run safety check** once and wait for it, so later runs are instant (results are cached by design).
 - Then press **Restart**.
-- Have a terminal open in the repository, and `docs/ASSUMPTIONS.md` and `compliance/rules/asme-ibc.json` ready in an editor.
+- Have a terminal open in the repository, and `compliance/rules/asme-ibc.json` ready in an editor.
 
 ## Shots
 
@@ -29,9 +29,9 @@ Press **Tour**, then **Play the tour** (ADR-0028): a captioned, self-playing run
 | 9 | 3:35 | Live run, 100×: press **Fire recall**. Then traffic **Evacuation** (*Fire floor first*), 10×. | "Each scenario is also live. The cars come home, and firefighters take cars 1 and 2 to floor 13, below the fire marked on the shafts. In the evacuation the fire floor empties first while cars 1 and 2 wait for the crews; it ends at the same second the safety check reports." (R5) |
 | 10 | 4:05 | Compare tab: **B is A with 8 cars** → **Compare**. Scroll through capacity, traffic, safety, energy and the checklist differences. | "Six cars against eight. A measure is marked better only when the difference is beyond simulation noise. Eight cars carry more and evacuate faster, but cost about 12,000 dollars a year more to run." (R4, R3) |
 | 11 | 4:45 | Report tab: show the title block and stamp, scroll the sections. Press **Excel**; open the workbook and show the Runs sheet. Toggle **Metric / Imperial**. | "The report for the code official prints to PDF with a title block, a design reference and a 'not a certification' stamp. The workbook has the underlying numbers, every simulated run included, in either unit system." (R3) |
-| 12 | 5:20 | Editor: `docs/ASSUMPTIONS.md`, scroll to *Code rules modelled*; then `compliance/rules/asme-ibc.json`. | "The short document of assumptions and the code rules modelled. The rules table is generated from these rule files, and a test fails if they drift apart. Every clause is cited and marked unverified." (R4, R1) |
+| 12 | 5:20 | Report tab: **Assumptions & code rules**. Point at the title block's rule counts, scroll to *Code rules modelled*. Then the editor: `compliance/rules/asme-ibc.json`. | "Beside the report, the short document of assumptions and the code rules modelled, printed with the same title block for the code official. The rules table is generated from these rule files, and a test fails if they drift apart. Every clause is cited and marked unverified." (R4, R1) |
 | 13 | 5:45 | Simulate: **Capture slide**; Inspector tab: zoom in, click a point, pin a note. | "A run can be kept as an immutable slide, with an accession number and a SHA-256, zoomable from the whole run down to one door cycle." |
-| 14 | 6:10 | **Save**, **Load** the file, show the run replaying with its what-ifs. Terminal: `go test ./...`; `ls docs/adr`. | "Projects save as files that replay exactly. Ninety-six tests, golden files for every architect-facing output, 27 decision records and a fix log. Go, two dependencies, one binary, works offline." |
+| 14 | 6:10 | **Save**, **Load** the file, show the run replaying with its what-ifs. Terminal: `go test ./...`; `ls docs/adr`. | "Projects save as files that replay exactly. Ninety-nine tests, golden files for every architect-facing output, 30 decision records and a fix log. Go, two dependencies, one binary, works offline." |
 | 15 | 6:40 | Back to the verdict. | "From a preset to a defensible design in a few minutes: sized, simulated, safety-checked against the code, compared, and reported. A screening aid for the architect; the authority having jurisdiction decides." |
 
 ## Checks after recording

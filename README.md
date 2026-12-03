@@ -5,8 +5,8 @@ Size, simulate and safety-check the elevators of a high-rise building. It is bui
 > **Screening aid only, not a compliance certification.** Code clauses and limits are UNVERIFIED until checked against the adopted code editions. The authority having jurisdiction and a qualified elevator consultant decide compliance.
 
 - **Design doc:** [docs/DESIGN.md](docs/DESIGN.md) (requirements, architecture, tool choices, testing).
-- **Decisions:** [docs/adr](docs/adr), 26 records.
-- **Assumptions and the code rules modelled:** [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md).
+- **Decisions:** [docs/adr](docs/adr), 30 records.
+- **Assumptions and the code rules modelled:** [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), also in the app's Report tab as a printable page.
 - **Demo script:** [docs/DEMO.md](docs/DEMO.md).
 
 ## Run it
@@ -47,6 +47,7 @@ The tabs are **Simulate**, **Compare A·B**, **Report** and **Inspector**. The h
    - The printable report becomes a PDF via the browser's print dialog.
    - The Excel workbook and CSV hold the underlying numbers, every simulated run included.
    - JSON holds the raw results.
+   - **Assumptions & code rules**, beside the report, is the short document of what the simulator assumes and every code rule it checks, cited and marked unverified. It prints with the same title block.
 8. **Save** writes a project file. Loading it replays the run exactly, what-ifs included. **Capture slide** keeps a run as a zoomable slide in the Inspector.
 
 ## Command line
