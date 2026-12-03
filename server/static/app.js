@@ -2089,7 +2089,7 @@ async function refreshCompare() {
 let reportSeq = 0;
 async function refreshReport() {
   const f = projectForSave();
-  setText($("reportSub"), `The report for workspace ${state.active.toUpperCase()}, ${wsName(state.active)}, as it prints. It follows the design and the units.`);
+  if (reportDoc() === "report") setText($("reportSub"), `The report for workspace ${state.active.toUpperCase()}, ${wsName(state.active)}, as it prints. It follows the design and the units.`);
   const key = JSON.stringify([{ ...f, run: undefined }, U.getSystem()]);
   if (state.reportKey === key) return;
   const seq = ++reportSeq;
@@ -2111,17 +2111,43 @@ async function refreshReport() {
   }
 }
 
-// fitReportFrame sizes the report to its content, so the tab scrolls as
+// The Report tab shows one of two printed documents (ADR-0030): the
+// architect report for the active workspace, or the assumptions and code
+// rules modelled (R4), the same for every design. The panel's data-doc
+// attribute picks the frame, status and downloads shown (style.css).
+function reportDoc() {
+  return $("panel-report").dataset.doc || "report";
+}
+
+function showDoc(name) {
+  const panel = $("panel-report");
+  panel.dataset.doc = name;
+  for (const b of $("docSeg").children) b.setAttribute("aria-pressed", String(b.dataset.doc === name));
+  setText($("reportTitle"), name === "assumptions" ? "Assumptions" : "Architect report");
+  if (name === "assumptions") {
+    setText($("reportSub"), "What the simulator assumes and every code rule it checks, cited and marked unverified. The same for every design; print it with the report for the code official.");
+    const fr = $("assumFrame");
+    if (!fr.getAttribute("src")) fr.src = "/api/assumptions";
+    else fitReportFrame(fr);
+  } else {
+    refreshReport();
+    fitReportFrame();
+  }
+}
+
+// fitReportFrame sizes a document to its content, so the tab scrolls as
 // one page instead of a frame inside a page.
-function fitReportFrame() {
-  const fr = $("reportFrame");
+function fitReportFrame(fr = $("reportFrame")) {
   const doc = fr.contentDocument;
   if (!doc?.documentElement) return;
   // The panel has its own Print button; the report's floating one would
   // be a second.
-  const st = doc.createElement("style");
-  st.textContent = ".print { display: none !important; }";
-  doc.head?.appendChild(st);
+  if (!doc.getElementById("es-fit")) {
+    const st = doc.createElement("style");
+    st.id = "es-fit";
+    st.textContent = ".print { display: none !important; }";
+    doc.head?.appendChild(st);
+  }
   fr.style.height = `${doc.documentElement.scrollHeight + 4}px`;
 }
 
@@ -2291,15 +2317,27 @@ function wireTabs() {
     setTab(TABS[(to + TABS.length) % TABS.length], { focus: true });
   });
   window.addEventListener("popstate", () => setTab(location.hash.slice(1), { push: false }));
-  $("reportFrame").addEventListener("load", fitReportFrame);
-  // The report reflows when the panel's width changes: fit it again.
-  let frameW = 0;
-  new ResizeObserver(([e]) => {
-    const w = Math.round(e.contentRect.width);
-    if (w && w !== frameW) { frameW = w; fitReportFrame(); }
-  }).observe($("reportFrame"));
+  // A document reflows when the panel's width changes: fit it again. A
+  // hidden frame reports width 0 and is fitted when shown.
+  for (const id of ["reportFrame", "assumFrame"]) {
+    const fr = $(id);
+    fr.addEventListener("load", () => fitReportFrame(fr));
+    let frameW = 0;
+    new ResizeObserver(([e]) => {
+      const w = Math.round(e.contentRect.width);
+      if (w && w !== frameW) { frameW = w; fitReportFrame(fr); }
+    }).observe(fr);
+  }
+  $("docSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-doc]");
+    if (b) showDoc(b.dataset.doc);
+  });
   $("reportPrint").addEventListener("click", () => {
-    if (state.reportKey) $("reportFrame").contentWindow.print();
+    if (reportDoc() === "assumptions") {
+      const fr = $("assumFrame");
+      if (fr.contentDocument?.body?.childElementCount) fr.contentWindow.print();
+      else toast("The assumptions are still loading.");
+    } else if (state.reportKey) $("reportFrame").contentWindow.print();
     else toast("The report is still being prepared.");
   });
   $("panel-compare").addEventListener("click", async (e) => {
@@ -2579,7 +2617,7 @@ function wire() {
       else downloadReport(b.dataset.report);
       return;
     }
-    if (!e.target.closest("#reportMenu, #exportBtn")) $("reportMenu").hidden = true;
+    if (!e.target.closest("#reportMenu, #exportBtn") || e.target.closest("#reportMenu a")) $("reportMenu").hidden = true;
   });
 
   for (const b of document.querySelectorAll("[data-units]")) b.addEventListener("click", () => setUnits(b.dataset.units));
@@ -2645,7 +2683,7 @@ async function init() {
   // buttons use; it is offered once, on the first visit.
   const tour = createTour({
     $, state, pref, toast, carLabel, choosePreset, recommend, assess, setTab, setView, compareWithCars,
-    openDeclaration, snapshot, restore, showProject, renderWorkspaces, switchWorkspace,
+    openDeclaration, snapshot, restore, showProject, renderWorkspaces, switchWorkspace, showDoc,
   });
   $("guideBtn").addEventListener("click", () => tour.start());
   if (state.tab === "simulate") tour.offer();

@@ -457,17 +457,26 @@
 <section class="panel" id="panel-report" role="tabpanel" aria-labelledby="tab-report" hidden>
   <div class="panel-inner wide">
     <div class="panel-head">
-      <h2>Architect report <button class="help" data-help="report"></button></h2>
+      <h2><span id="reportTitle">Architect report</span> <button class="help" data-help="report"></button></h2>
       <p class="sub" id="reportSub">The report for the active workspace, as it prints. Updates when the design changes.</p>
+    </div>
+    <div class="report-bar">
+      <div class="seg" role="group" aria-label="Document" id="docSeg">
+        <button type="button" data-doc="report" aria-pressed="true">Architect report</button>
+        <button type="button" data-doc="assumptions" aria-pressed="false">Assumptions &amp; code rules</button>
+      </div>
       <div class="panel-actions">
-        <button type="button" class="btn small primary" id="reportPrint" title="Print the report, or save it as a PDF"><svg class="i"><use href="#i-export"/></svg>Print / PDF</button>
-        <button type="button" class="btn small" data-report="xlsx" title="Workbook of the underlying numbers, with every simulated run"><svg class="i"><use href="#i-export"/></svg>Excel</button>
-        <button type="button" class="btn small" data-report="csv"><svg class="i"><use href="#i-export"/></svg>CSV</button>
-        <button type="button" class="btn small" data-report="json"><svg class="i"><use href="#i-export"/></svg>JSON</button>
+        <button type="button" class="btn small primary" id="reportPrint" title="Print the document shown, or save it as a PDF"><svg class="i"><use href="#i-export"/></svg>Print / PDF</button>
+        <span class="report-dl" id="reportDl">
+          <button type="button" class="btn small" data-report="xlsx" title="Workbook of the underlying numbers, with every simulated run"><svg class="i"><use href="#i-export"/></svg>Excel</button>
+          <button type="button" class="btn small" data-report="csv"><svg class="i"><use href="#i-export"/></svg>CSV</button>
+          <button type="button" class="btn small" data-report="json"><svg class="i"><use href="#i-export"/></svg>JSON</button>
+        </span>
       </div>
     </div>
     <div class="report-status" id="reportStatus" hidden></div>
     <iframe class="report-frame" id="reportFrame" title="Architect report"></iframe>
+    <iframe class="report-frame" id="assumFrame" title="Assumptions and the code rules modelled"></iframe>
   </div>
 </section>
 
@@ -513,6 +522,7 @@
   <button type="button" role="menuitem" data-report="csv"><svg class="i"><use href="#i-export"/></svg><span><b>Architect report (CSV)</b><small>Verdict, actions, design, simulation, safety and checklist in one table, in the units shown. Opens in a spreadsheet.</small></span></button>
   <button type="button" role="menuitem" data-report="html"><svg class="i"><use href="#i-export"/></svg><span><b>Printable report (PDF)</b><small>Opens the report in a new tab; use Print, then Save as PDF. Units as shown.</small></span></button>
   <button type="button" role="menuitem" data-report="json"><svg class="i"><use href="#i-export"/></svg><span><b>Architect report (JSON)</b><small>The same report as structured data, SI units.</small></span></button>
+  <a role="menuitem" href="/api/assumptions" target="_blank" rel="noopener"><svg class="i"><use href="#i-export"/></svg><span><b>Assumptions and code rules (PDF)</b><small>What the simulator assumes and every code rule it checks, cited. Opens in a new tab; use Print, then Save as PDF.</small></span></a>
   <button type="button" role="menuitem" data-report="raw"><svg class="i"><use href="#i-export"/></svg><span><b>Raw results (JSON)</b><small>The project, design check, recommendation and live run, as shown on screen.</small></span></button>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

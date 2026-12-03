@@ -1,6 +1,6 @@
 // The guided tour (ADR-0028): a captioned walk from a preset to a verdict,
 // the fire engineer's three safety scenarios, one-click fixes, a comparison
-// and the report. It drives the app's own controls and spotlights what each
+// the report and the assumptions. It drives the app's own controls and spotlights what each
 // step changed; every number in a caption comes from the server's results
 // on screen, never from the tour. It can play itself (for a first look or a
 // recording) or be stepped through, and gives the visitor's design back at
@@ -222,12 +222,30 @@ export function createTour(app) {
       title: "The report for the code official",
       busy: "Preparing the report…",
       before: async () => {
+        app.showDoc("report");
         app.setTab("report");
         await until(() => $("reportStatus").hidden && $("reportFrame").contentDocument?.body?.childElementCount > 0);
         await sleep(300);
       },
       target: () => $("reportFrame"),
       text: () => "A drawing-sheet title block, the verdict, capacity, traffic, the three safety scenarios, energy and operating cost, and the checklist with every clause cited and marked unverified. Print it to PDF, or take the Excel workbook with every simulated run.",
+    },
+    {
+      key: "assumptions",
+      title: "The assumptions and the code rules modelled",
+      busy: "Opening the assumptions…",
+      before: async () => {
+        app.showDoc("assumptions");
+        await until(() => $("assumFrame").contentDocument?.querySelector(".tb-cell"));
+        await sleep(300);
+      },
+      target: () => $("assumFrame"),
+      text: () => {
+        // The rule counts are the page's own title block.
+        const cell = [...($("assumFrame").contentDocument?.querySelectorAll(".tb-cell") || [])].find((c) => c.querySelector("span")?.textContent === "Rules modelled");
+        const rules = cell?.querySelector("b")?.textContent;
+        return `The short document the engineer asked for, one click from the report: what the simulator assumes, and every code rule it checks${rules ? ` (${esc(rules)})` : ""}, each with its clause. The rules table is generated from the rule files the checklist runs, and a test fails if they drift apart.`;
+      },
     },
   ];
 
@@ -398,7 +416,7 @@ export function createTour(app) {
     el = null;
     box.innerHTML = `<div class="k"><span>Guided tour · about 3 minutes</span><button type="button" class="tour-x" data-t="close" aria-label="Close">×</button></div>
       <h3>From a preset to a defensible design</h3>
-      <p>ElevatorSim answers the architect's question: how many elevators, how big and how fast, and is that design safe and compliant? The tour drives the app for you: a preset, Recommend, the fire engineer's three safety scenarios, one-click fixes, a comparison and the report.</p>
+      <p>ElevatorSim answers the architect's question: how many elevators, how big and how fast, and is that design safe and compliant? The tour drives the app for you: a preset, Recommend, the fire engineer's three safety scenarios, one-click fixes, a comparison, the report and its assumptions.</p>
       <p class="sub">It works in workspace A; at the end you can go back to your own design.</p>
       <div class="row">
         <button type="button" class="btn small" data-t="steps">Step through</button>
@@ -425,7 +443,7 @@ export function createTour(app) {
     el = null;
     box.innerHTML = `<div class="k"><span>The end</span><button type="button" class="tour-x" data-t="close" aria-label="Close">×</button></div>
       <h3>That is the whole path</h3>
-      <p>A preset, a recommended design, the three safety scenarios, two one-click fixes, a comparison and a report for the code official. Every number came from the simulation or the formulas, and every clause is marked unverified: a screening aid, not a certification.</p>
+      <p>A preset, a recommended design, the three safety scenarios, two one-click fixes, a comparison, and the report and assumptions for the code official. Every number came from the simulation or the formulas, and every clause is marked unverified: a screening aid, not a certification.</p>
       <p class="sub">Take the tour again from the Tour button at the top.</p>
       <div class="row">
         <button type="button" class="btn small" data-t="restore">Back to my design</button>
