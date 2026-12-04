@@ -6,8 +6,8 @@ import (
 	"slices"
 	"sort"
 
-	"elevatorsim/design"
-	"elevatorsim/sim"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/sim"
 )
 
 // Safety holds the safety scenarios simulated for one design (ADR-0007,

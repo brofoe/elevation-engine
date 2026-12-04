@@ -14,12 +14,12 @@ import (
 	"slices"
 	"strings"
 
-	"elevatorsim/compliance"
-	"elevatorsim/design"
-	"elevatorsim/energy"
-	"elevatorsim/metrics"
-	"elevatorsim/scenario"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/compliance"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/energy"
+	"github.com/brofoe/elevation-engine/metrics"
+	"github.com/brofoe/elevation-engine/scenario"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 // Verdict statuses. None of them means "compliant": the report is a

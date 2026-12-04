@@ -1,10 +1,10 @@
-// Command elevatorsim helps architects size and test elevator systems.
+// Command elevation-engine helps architects size and test elevator systems.
 //
-//	elevatorsim size [flags]       recommend cars, size and speed for a building
-//	elevatorsim validate [flags]   check a design's numbers by simulation
-//	elevatorsim check [flags]      safety scenarios and code compliance checklist
-//	elevatorsim serve [flags]      web UI at http://localhost:8080
-//	elevatorsim run [flags]        run a tick-by-tick simulation
+//	elevation-engine size [flags]       recommend cars, size and speed for a building
+//	elevation-engine validate [flags]   check a design's numbers by simulation
+//	elevation-engine check [flags]      safety scenarios and code compliance checklist
+//	elevation-engine serve [flags]      web UI at http://localhost:8080
+//	elevation-engine run [flags]        run a tick-by-tick simulation
 //
 // With no subcommand it runs the simulation.
 package main

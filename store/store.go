@@ -90,7 +90,7 @@ func migrate(db *sql.DB) error {
 		return err
 	}
 	if v > len(migrations) {
-		return fmt.Errorf("schema version %d is newer than this program (%d): use a newer ElevatorSim", v, len(migrations))
+		return fmt.Errorf("schema version %d is newer than this program (%d): use a newer Elevation Engine", v, len(migrations))
 	}
 	for i := v; i < len(migrations); i++ {
 		tx, err := db.Begin()

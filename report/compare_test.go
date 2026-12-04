@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"elevatorsim/compliance"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/compliance"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 // TestCompare checks the side-by-side comparison: a design compared with

@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"elevatorsim/design"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 // The printed documents: the report, the comparison and the style they

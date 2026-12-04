@@ -7,8 +7,8 @@ import (
 	"math"
 	"sort"
 
-	"elevatorsim/energy"
-	"elevatorsim/sim"
+	"github.com/brofoe/elevation-engine/energy"
+	"github.com/brofoe/elevation-engine/sim"
 )
 
 // Window is the measured part of a run, in ticks: [From, To). Passengers

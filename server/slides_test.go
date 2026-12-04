@@ -16,9 +16,9 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
-	"elevatorsim/scenario"
-	"elevatorsim/slide"
-	"elevatorsim/store"
+	"github.com/brofoe/elevation-engine/scenario"
+	"github.com/brofoe/elevation-engine/slide"
+	"github.com/brofoe/elevation-engine/store"
 )
 
 func slideServer(t *testing.T) *httptest.Server {

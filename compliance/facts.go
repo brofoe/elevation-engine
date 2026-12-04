@@ -7,10 +7,10 @@ import (
 	"sort"
 	"strings"
 
-	"elevatorsim/design"
-	"elevatorsim/energy"
-	"elevatorsim/sim"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/energy"
+	"github.com/brofoe/elevation-engine/sim"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 // FactInfo describes a fact rules can read.

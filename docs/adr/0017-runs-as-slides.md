@@ -41,7 +41,7 @@ A live run is a long, wide record: a one-hour run of a 60-floor tower is 36 000 
 
 ### The store: SQLite (`store` package)
 
-- One file (`serve -data`, default `<config dir>/ElevatorSim/slides.db`; `-data ""` turns slides off and the app works as before). Tables:
+- One file (`serve -data`, default `<config dir>/Elevation Engine/slides.db`; `-data ""` turns slides off and the app works as before). Tables:
   - `slides`: the accession `RUN-<year>-<id>`, the metadata, the hash, the project and the scan;
   - `tiles`: a cache, rebuildable from the scan;
   - `notes`: pinned to image coordinates; deleting a slide deletes its tiles and notes.
@@ -74,7 +74,7 @@ A live run is a long, wide record: a one-hour run of a 60-floor tower is 36 000 
 
 ## How this maps to a pathology LIS/IMS
 
-| Pathology LIS / IMS | ElevatorSim |
+| Pathology LIS / IMS | Elevation Engine |
 |---|---|
 | Accessioned case or slide, immutable once scanned | `RUN-2026-000042`: a scan that never changes, with a content hash checked on load |
 | Whole-slide image as a DZI/tiled pyramid | the run rendered as a Deep Zoom pyramid, tiles drawn on demand from the scan and cached |

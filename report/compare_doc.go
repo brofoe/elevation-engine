@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"elevatorsim/compliance"
-	"elevatorsim/design"
+	"github.com/brofoe/elevation-engine/compliance"
+	"github.com/brofoe/elevation-engine/design"
 )
 
 // The comparison as documents (ADR-0018): a printable page (PDF through

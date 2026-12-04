@@ -1,4 +1,4 @@
-// ElevatorSim UI. All numbers come from the Go server (design results,
+// Elevation Engine UI. All numbers come from the Go server (design results,
 // simulation frames, assessments); this file only collects inputs, sends
 // them and presents what comes back.
 import { Shafts } from "./shafts.js";
@@ -2008,7 +2008,7 @@ function projectForSave() {
 
 function save() {
   const f = projectForSave();
-  download(`${slug(f.name)}.elevatorsim.json`, f);
+  download(`${slug(f.name)}.elevation-engine.json`, f);
   toast(f.run.actions.length
     ? `Saved with ${f.run.actions.length} what-if${f.run.actions.length === 1 ? "" : "s"}; loading it replays the run exactly.`
     : "Saved. Loading it restores the design and replays the run.");
@@ -2024,7 +2024,7 @@ async function load(file) {
     return;
   }
   if (!f || f.version !== 1 || !f.building || !f.design || !f.criteria) {
-    toast("That file isn't an ElevatorSim project (version 1).");
+    toast("That file isn't an Elevation Engine project (version 1).");
     return;
   }
   const base = structuredClone(state.defaults);
@@ -2955,7 +2955,7 @@ async function init() {
     const p = presets.find((x) => x.id === defaults.presetId);
     if (p) state.file.name = p.name;
   } catch (e) {
-    toast(`Could not reach the ElevatorSim server: ${e.message}`);
+    toast(`Could not reach the Elevation Engine server: ${e.message}`);
     return;
   }
   $("seed").value = state.file.run.seed;

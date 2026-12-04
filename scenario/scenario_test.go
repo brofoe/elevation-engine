@@ -6,9 +6,9 @@ import (
 	"slices"
 	"testing"
 
-	"elevatorsim/design"
-	"elevatorsim/sim"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/sim"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 // TestReplayIsExact: what-ifs applied live, saved and loaded again give the

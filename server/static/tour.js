@@ -424,7 +424,7 @@ export function createTour(app) {
     el = null;
     box.innerHTML = `<div class="k"><span>Guided tour · about 3 minutes</span><button type="button" class="tour-x" data-t="close" aria-label="Close">×</button></div>
       <h3>From a preset to a defensible design</h3>
-      <p>ElevatorSim answers the architect's question: how many elevators, how big and how fast, and is that design safe and compliant? The tour drives the app for you: a preset, Recommend, the fire engineer's three safety scenarios, one-click fixes, a comparison, the report and its assumptions.</p>
+      <p>Elevation Engine answers the architect's question: how many elevators, how big and how fast, and is that design safe and compliant? The tour drives the app for you: a preset, Recommend, the fire engineer's three safety scenarios, one-click fixes, a comparison, the report and its assumptions.</p>
       <p class="sub">It works in workspace A; at the end you can go back to your own design.</p>
       <div class="row">
         <button type="button" class="btn small" data-t="steps">Step through</button>

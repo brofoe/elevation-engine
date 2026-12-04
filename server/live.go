@@ -8,8 +8,8 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
-	"elevatorsim/scenario"
-	"elevatorsim/sim"
+	"github.com/brofoe/elevation-engine/scenario"
+	"github.com/brofoe/elevation-engine/sim"
 )
 
 // Client messages on /api/live.

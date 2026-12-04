@@ -14,9 +14,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"elevatorsim/scenario"
-	"elevatorsim/slide"
-	"elevatorsim/store"
+	"github.com/brofoe/elevation-engine/scenario"
+	"github.com/brofoe/elevation-engine/slide"
+	"github.com/brofoe/elevation-engine/store"
 )
 
 // Slides (ADR-0017): a run captured from the live view is stored as an

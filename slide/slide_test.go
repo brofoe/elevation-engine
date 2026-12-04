@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"elevatorsim/scenario"
+	"github.com/brofoe/elevation-engine/scenario"
 )
 
 func capture(t *testing.T, f scenario.File, ticks int) *Scan {

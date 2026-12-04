@@ -4,7 +4,7 @@
      a tower section with hoistways and cars on a dot grid, readable in light and dark.
      Use <picture> with banner-light.svg / banner-dark.svg if one image doesn't read in both. -->
 
-# ElevatorSim
+# Elevation Engine
 
 **Size, simulate and safety-check the elevators of a high-rise, from a preset building to a defensible verdict.**
 
@@ -22,17 +22,17 @@ One Go binary · works offline · ASME A17.1/IBC and EN 81 · metric or imperial
 
 ## Why
 
-Architects have to fix a building's elevators early: how many cars, how large, how fast, and whether the design is safe and compliant once fire, power loss and evacuation are considered. ElevatorSim answers with one verdict and the actions to take. It sizes the group with the industry's up-peak formulas, confirms the result by simulation, runs the safety scenarios, checks the code rules, and prints a report for the code official with a spreadsheet of the numbers.
+Architects have to fix a building's elevators early: how many cars, how large, how fast, and whether the design is safe and compliant once fire, power loss and evacuation are considered. Elevation Engine answers with one verdict and the actions to take. It sizes the group with the industry's up-peak formulas, confirms the result by simulation, runs the safety scenarios, checks the code rules, and prints a report for the code official with a spreadsheet of the numbers.
 
 ## Quick start
 
 You need [Go 1.26 or newer](https://go.dev/dl/). The UI, three.js and OpenSeadragon are embedded in the binary, so nothing else is downloaded at run time.
 
 ```sh
-go run ./cmd/elevatorsim serve      # opens http://localhost:8080
+go run ./cmd/elevation-engine serve      # opens http://localhost:8080
 ```
 
-To install it as a command: `go install ./cmd/elevatorsim`, then `elevatorsim serve`. Flags: `-addr localhost:8081` for another port, `-open=false` to skip opening the browser, `-data ""` to run without the slide store.
+To install it as a command: `go install ./cmd/elevation-engine`, then `elevation-engine serve`. Flags: `-addr localhost:8081` for another port, `-open=false` to skip opening the browser, `-data ""` to run without the slide store.
 
 New here? The app offers a three-minute guided tour on the first visit. It drives every step below and gives your design back at the end.
 
@@ -91,7 +91,7 @@ The check simulates every scenario, then applies the code rules, and gives one v
 The same engine runs from the command line. Output from `size` for a 20-floor office of 1,200 people:
 
 ```text
-$ elevatorsim size -floors 20 -population 1200
+$ elevation-engine size -floors 20 -population 1200
 RECOMMENDED: 6 cars x 1250 kg (16 persons) at 3.5 m/s
   Interval 26.0 s | handling capacity 12.3% (148 people per 5 min) | round trip 155.9 s (textbook 150.4 s)
   Average wait 22.1 s | average ride 64.6 s | 12.8 passengers per trip, 9.5 stops
@@ -106,7 +106,7 @@ Best design for each car count:
 `validate` then checks the design over 20 seeded runs:
 
 ```text
-$ elevatorsim validate -floors 20 -population 1200
+$ elevation-engine validate -floors 20 -population 1200
 REQUIREMENT CHECK: arrivals at the target, 12% of 1200 people per 5 minutes
                           Target  Simulated (95% CI)  Result
               Interval s   <= 30          28.0 ± 0.4    pass
@@ -137,7 +137,7 @@ flowchart LR
   end
   server["server<br/>HTTP, WebSocket, embedded UI"]
   store[("store<br/>SQLite")]
-  cli["cmd/elevatorsim"]
+  cli["cmd/elevation-engine"]
 
   design --> sim
   study --> design & sim & metrics & energy
@@ -157,7 +157,7 @@ flowchart LR
 ## Project layout
 
 ```text
-cmd/elevatorsim/   CLI: serve, size, validate, check, run
+cmd/elevation-engine/   CLI: serve, size, validate, check, run
 sim/               simulation engine
 design/            analytical sizing, presets, zoning
 study/             Monte Carlo validation and safety scenarios
@@ -178,7 +178,7 @@ docs/              design doc, assumptions, decision records, roadmap
 
 ```sh
 go vet ./... && gofmt -l . && go test ./...
-go test ./cmd/elevatorsim ./report ./compliance -update   # regenerate goldens after an intended change
+go test ./cmd/elevation-engine ./report ./compliance -update   # regenerate goldens after an intended change
 ```
 
 ## Documentation

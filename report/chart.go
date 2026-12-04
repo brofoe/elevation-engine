@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 // evacLine is one evacuation curve of the chart and the workbook.

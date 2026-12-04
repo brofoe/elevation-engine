@@ -8,8 +8,8 @@ import (
 	"os"
 	"text/tabwriter"
 
-	"elevatorsim/design"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 // validateCmd sizes a building (or takes the design given by -cars, -load

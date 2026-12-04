@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"elevatorsim/server"
-	"elevatorsim/store"
+	"github.com/brofoe/elevation-engine/server"
+	"github.com/brofoe/elevation-engine/store"
 )
 
 // serveCmd starts the web UI on a local address and opens the browser.
@@ -28,7 +28,7 @@ func serveCmd(args []string) error {
 		return fmt.Errorf("cannot listen on %s (is it already running? try -addr localhost:8081): %w", *addr, err)
 	}
 	url := "http://" + ln.Addr().String()
-	fmt.Printf("ElevatorSim UI at %s (Ctrl+C to stop)\n", url)
+	fmt.Printf("Elevation Engine UI at %s (Ctrl+C to stop)\n", url)
 	if *open {
 		openBrowser(url)
 	}
@@ -55,7 +55,7 @@ func defaultDataPath() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(dir, "ElevatorSim", "slides.db")
+	return filepath.Join(dir, "Elevation Engine", "slides.db")
 }
 
 func openBrowser(url string) {

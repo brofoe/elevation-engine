@@ -1,10 +1,10 @@
-# ElevatorSim design
+# Elevation Engine design
 
 This is the design document for the handoff. It explains what the tool is for, how each customer requirement is met and where the evidence is, how the system is built and why, and how it was built and tested. The decisions behind it are the 30 records in [docs/adr](adr). The assumptions and the code rules are in [ASSUMPTIONS.md](ASSUMPTIONS.md).
 
 ## 1. The product
 
-An architect firm designing a high-rise needs to decide how many elevator cars the building needs, of what size and speed, and whether that design is safe and compliant. ElevatorSim answers that in one screen:
+An architect firm designing a high-rise needs to decide how many elevator cars the building needs, of what size and speed, and whether that design is safe and compliant. Elevation Engine answers that in one screen:
 
 - It recommends a design from the textbook up-peak formulas.
 - It checks the design by simulation.

@@ -15,11 +15,11 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
-	"elevatorsim/compliance"
-	"elevatorsim/design"
-	"elevatorsim/report"
-	"elevatorsim/scenario"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/compliance"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/report"
+	"github.com/brofoe/elevation-engine/scenario"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 func testServer(t *testing.T) *httptest.Server {

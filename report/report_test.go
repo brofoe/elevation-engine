@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"elevatorsim/compliance"
-	"elevatorsim/design"
-	"elevatorsim/scenario"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/compliance"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/scenario"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")

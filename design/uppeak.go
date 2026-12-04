@@ -18,7 +18,7 @@ import (
 	"fmt"
 	"math"
 
-	"elevatorsim/sim"
+	"github.com/brofoe/elevation-engine/sim"
 )
 
 // Inputs describes one candidate design and the building it serves.

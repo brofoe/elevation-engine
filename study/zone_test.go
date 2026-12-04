@@ -3,7 +3,7 @@ package study
 import (
 	"testing"
 
-	"elevatorsim/design"
+	"github.com/brofoe/elevation-engine/design"
 )
 
 // TestPlanSafety: a two-zone building evacuates everyone in both zones at

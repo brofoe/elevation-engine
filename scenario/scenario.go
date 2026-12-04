@@ -11,12 +11,12 @@ import (
 	"math"
 	"slices"
 
-	"elevatorsim/compliance"
-	"elevatorsim/design"
-	"elevatorsim/energy"
-	"elevatorsim/metrics"
-	"elevatorsim/sim"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/compliance"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/energy"
+	"github.com/brofoe/elevation-engine/metrics"
+	"github.com/brofoe/elevation-engine/sim"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 // Version is the current file format version.

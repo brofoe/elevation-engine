@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"elevatorsim/compliance"
+	"github.com/brofoe/elevation-engine/compliance"
 )
 
 // AssumptionsHTML writes the assumptions document (docs/ASSUMPTIONS.md, in

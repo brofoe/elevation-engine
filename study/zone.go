@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"math"
 
-	"elevatorsim/design"
-	"elevatorsim/sim"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/sim"
 )
 
 // Zoned buildings (ADR-0011). Each zone is its own group serving the lobby

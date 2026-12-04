@@ -20,8 +20,8 @@ import (
 	"sort"
 	"strings"
 
-	"elevatorsim/scenario"
-	"elevatorsim/sim"
+	"github.com/brofoe/elevation-engine/scenario"
+	"github.com/brofoe/elevation-engine/sim"
 )
 
 // Sample flags.
@@ -205,6 +205,8 @@ func label(zone string, i int) string {
 // Encoding: gzip of a magic line, the JSON header (everything but the
 // track) with its length, then the track car by car, 4 bytes per sample,
 // little-endian. Car-major order compresses well: parked cars repeat.
+// The magic keeps the project's first name, so scans captured before
+// the rename still open.
 var magic = []byte("ELEVATORSIM-SCAN\n")
 
 // Raw returns the uncompressed encoding; its SHA-256 is the slide's
@@ -260,7 +262,7 @@ func Decode(r io.Reader) (*Scan, string, error) {
 	}
 	sum := sha256.Sum256(raw)
 	if !bytes.HasPrefix(raw, magic) || len(raw) < len(magic)+4 {
-		return nil, "", errors.New("scan: not an ElevatorSim scan")
+		return nil, "", errors.New("scan: not an Elevation Engine scan")
 	}
 	rest := raw[len(magic):]
 	hl := int(binary.LittleEndian.Uint32(rest))

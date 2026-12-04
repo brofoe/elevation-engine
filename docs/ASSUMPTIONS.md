@@ -1,6 +1,6 @@
 # Assumptions and the code rules modelled
 
-ElevatorSim is a **screening aid for architects, not a compliance certification**. It sizes an elevator system, checks it by simulation and lists the code rules it can check, each with its clause. Clause references and limits are unverified until checked against the code editions the jurisdiction adopted. The authority having jurisdiction and a qualified elevator consultant decide compliance.
+Elevation Engine is a **screening aid for architects, not a compliance certification**. It sizes an elevator system, checks it by simulation and lists the code rules it can check, each with its clause. Clause references and limits are unverified until checked against the code editions the jurisdiction adopted. The authority having jurisdiction and a qualified elevator consultant decide compliance.
 
 This page lists what the numbers rest on. The code rules at the end are generated from the rule files the checklist runs (`compliance/rules/*.json`), and a test keeps the two identical.
 

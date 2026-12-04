@@ -8,7 +8,7 @@ import (
 	"os"
 	"text/tabwriter"
 
-	"elevatorsim/design"
+	"github.com/brofoe/elevation-engine/design"
 )
 
 // sizeCmd recommends a car count, rated load and speed for a building.

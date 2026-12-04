@@ -10,9 +10,9 @@ import (
 	"runtime"
 	"sync"
 
-	"elevatorsim/design"
-	"elevatorsim/metrics"
-	"elevatorsim/sim"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/metrics"
+	"github.com/brofoe/elevation-engine/sim"
 )
 
 // Options control a validation run.

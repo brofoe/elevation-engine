@@ -6,10 +6,10 @@ import (
 	"reflect"
 	"strings"
 
-	"elevatorsim/compliance"
-	"elevatorsim/design"
-	"elevatorsim/scenario"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/compliance"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/scenario"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 // Comparison sets two designs side by side (ADR-0013): the same measures

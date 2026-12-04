@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"elevatorsim/design"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 // checkGolden compares got with testdata/name.golden, rewriting it with
@@ -55,7 +55,7 @@ var update = flag.Bool("update", false, "rewrite golden files with current outpu
 
 // TestSizeReportGolden locks the architect-facing sizing report. If a change
 // to the method or formatting is intended, review the diff and rerun with
-// go test ./cmd/elevatorsim -run TestSizeReportGolden -update
+// go test ./cmd/elevation-engine -run TestSizeReportGolden -update
 func TestSizeReportGolden(t *testing.T) {
 	for _, tc := range []struct {
 		name               string

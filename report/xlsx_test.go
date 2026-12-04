@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"elevatorsim/compliance"
+	"github.com/brofoe/elevation-engine/compliance"
 )
 
 // TestWorkbook checks the .xlsx: a well-formed package whose sheets hold

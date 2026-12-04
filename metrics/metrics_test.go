@@ -3,7 +3,7 @@ package metrics
 import (
 	"testing"
 
-	"elevatorsim/sim"
+	"github.com/brofoe/elevation-engine/sim"
 )
 
 func run(t *testing.T, cfg sim.Config, trips [][2]int) *sim.Simulation {

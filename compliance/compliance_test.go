@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"elevatorsim/design"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 // TestRuleFilesAreWellFormed loads every file in rules/, the design

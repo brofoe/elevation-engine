@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"elevatorsim/design"
-	"elevatorsim/sim"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/sim"
 )
 
 func smallDesign(t *testing.T, floors, population, cars int) design.Result {

@@ -11,7 +11,7 @@ package energy
 import (
 	"math"
 
-	"elevatorsim/sim"
+	"github.com/brofoe/elevation-engine/sim"
 )
 
 // gravity in m/s².

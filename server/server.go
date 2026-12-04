@@ -20,14 +20,14 @@ import (
 	"sync"
 	"time"
 
-	"elevatorsim/compliance"
-	"elevatorsim/design"
-	"elevatorsim/docs"
-	"elevatorsim/energy"
-	"elevatorsim/report"
-	"elevatorsim/scenario"
-	"elevatorsim/store"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/compliance"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/docs"
+	"github.com/brofoe/elevation-engine/energy"
+	"github.com/brofoe/elevation-engine/report"
+	"github.com/brofoe/elevation-engine/scenario"
+	"github.com/brofoe/elevation-engine/store"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 //go:embed static

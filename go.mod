@@ -1,4 +1,4 @@
-module elevatorsim
+module github.com/brofoe/elevation-engine
 
 go 1.26.0
 

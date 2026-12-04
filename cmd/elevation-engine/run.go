@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"elevatorsim/sim"
+	"github.com/brofoe/elevation-engine/sim"
 )
 
 // runCmd runs a simulation and prints one line per 100 ms tick, or the event

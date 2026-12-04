@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"elevatorsim/sim"
+	"github.com/brofoe/elevation-engine/sim"
 )
 
 var limits = sim.MotionLimits{MaxSpeed: 2.5, MaxAccel: 1, MaxJerk: 1.5}

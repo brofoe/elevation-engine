@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"elevatorsim/compliance"
-	"elevatorsim/design"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/compliance"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 // Unit systems for CSV.

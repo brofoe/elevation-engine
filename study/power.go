@@ -3,9 +3,9 @@ package study
 import (
 	"math"
 
-	"elevatorsim/design"
-	"elevatorsim/energy"
-	"elevatorsim/sim"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/energy"
+	"github.com/brofoe/elevation-engine/sim"
 )
 
 // PowerLoss is a failure of normal power during the up-peak at the target

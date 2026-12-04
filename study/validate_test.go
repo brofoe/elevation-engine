@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"elevatorsim/design"
+	"github.com/brofoe/elevation-engine/design"
 )
 
 func smallValidation(t *testing.T) Validation {

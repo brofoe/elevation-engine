@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"testing"
 
-	"elevatorsim/compliance"
-	"elevatorsim/design"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/compliance"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 // TestCheckReportGolden locks the safety and compliance report for one

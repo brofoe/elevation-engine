@@ -5,8 +5,8 @@ import (
 	"maps"
 	"slices"
 
-	"elevatorsim/design"
-	"elevatorsim/study"
+	"github.com/brofoe/elevation-engine/design"
+	"github.com/brofoe/elevation-engine/study"
 )
 
 // Remedy ids, named by Rule.Remedies and offered on failed checklist items
