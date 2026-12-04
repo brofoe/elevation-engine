@@ -55,7 +55,7 @@ var update = flag.Bool("update", false, "rewrite golden files with current outpu
 
 // TestSizeReportGolden locks the architect-facing sizing report. If a change
 // to the method or formatting is intended, review the diff and rerun with
-// go test . -run TestSizeReportGolden -update
+// go test ./cmd/elevatorsim -run TestSizeReportGolden -update
 func TestSizeReportGolden(t *testing.T) {
 	for _, tc := range []struct {
 		name               string

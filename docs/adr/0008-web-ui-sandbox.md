@@ -12,7 +12,7 @@ The product owner wants to use the tool directly to find what should be added ne
 - In the UI: sizing with Recommend and instant analytics; live animated shafts (car position and doors, load, waiting queues, live metrics); up-peak and evacuation traffic; one-click fire recall; failing a car, both as *out of service* and as *stuck between floors*; safety scenarios; a read-only compliance checklist.
 - Controls: play, pause, step, 1×/10×/100×, restart with a seed.
 - Extras: light and dark themes, a metric/imperial toggle, save/load of a project file that replays deterministically, JSON export.
-- Every screen size, including phones. Delivery: `go run . serve`, cloned from GitHub.
+- Every screen size, including phones. Delivery: `go run ./cmd/elevatorsim serve`, cloned from GitHub.
 - Not in this round: declaration toggles and the ASME/EN switch, advanced timings, timeline scrubbing, Compare A/B, Report and Inspector tabs.
 
 ## Decisions

@@ -8,7 +8,7 @@ Press **Tour**, then **Play the tour** (ADR-0028): a captioned, self-playing run
 
 ## Before recording
 
-- Run `go run . serve` and open http://localhost:8080 in a window about 1500 px wide, in the light theme.
+- Run `go run ./cmd/elevatorsim serve` and open http://localhost:8080 in a window about 1500 px wide, in the light theme.
 - Choose the **20-floor office** preset and seed 1 (the seed is under the run settings button).
 - Press **Run safety check** once and wait for it, so later runs are instant (results are cached by design).
 - Then press **Restart**.

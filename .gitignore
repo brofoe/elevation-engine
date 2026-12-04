@@ -5,3 +5,16 @@
 # Test and coverage output
 *.test
 *.out
+coverage.*
+
+# Slide store, if run with -data in the repository
+*.db
+*.db-shm
+*.db-wal
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
