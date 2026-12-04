@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-01
 - Follows: ADR-0008 (web UI), ADR-0013 (workspaces and Compare)
-- Step 1 of the UI plan in `docs/IDEAS.md`
+- Step 1 of the UI plan of 2026-12-01
 
 ## Context
 

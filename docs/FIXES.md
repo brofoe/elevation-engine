@@ -100,7 +100,7 @@ Format:
 
 ## 2026-12-02: The live controls moved when the run status changed
 - Symptom: with Lunch and Two-way added to the traffic switch, the first row of the live run was exactly full at 1500 px. When the status went from "Running 1×" to "Running 100×", its help button wrapped onto a new line and every control below moved down, between a screenshot and a click.
-- Cause: the status pill's width followed its text, so live text re-wrapped the layout above the controls (the trap in CLAUDE.md).
+- Cause: the status pill's width followed its text, so live text re-wrapped the layout above the controls (a known trap, see the UI lessons).
 - Fix: the pill has a fixed width with shorter long texts ("Evacuated", "Time limit", "Reconnecting…"); the card title is "Live run"; each switch and its help button wrap together, and switch labels never break at a hyphen (`server/static/index.html`, `style.css`, `app.js`).
 - Guard: comment at the CSS rule; checked in Chrome at 1500 px and 390 px.
 
@@ -199,7 +199,7 @@ Format:
 - Symptom: Play/pause and other live controls often ignored a click; the UI felt slow. Measured with real mouse presses: 0 of 6 clicks on Play registered.
 - Cause: every simulation frame (30 per second) rewrote the button's `innerHTML`, replacing the icon under the pointer between mouse-down and mouse-up, so the browser dropped the click. The car menu did the same whenever a car started or stopped moving.
 - Fix: `setHTML`/`setText` in `server/static/app.js` only touch the DOM when content changes; icons have `pointer-events: none` (`style.css`); car menu text no longer depends on per-frame state.
-- Guard: rule in CLAUDE.md (never rewrite clickable DOM every frame). Verified 6 of 6 clicks register and responses take 1–6 ms.
+- Guard: a standing rule: never rewrite clickable DOM every frame. Verified 6 of 6 clicks register and responses take 1–6 ms.
 
 ## 2026-11-30: A stuck car stranded a floor's hall call
 - Symptom: found in review. A car stuck between floors still "claimed" the hall call it was heading to, so no other car would ever serve that floor.
@@ -259,4 +259,4 @@ Format:
 - Symptom: `illegal UTF-8 encoding` compile errors and `gofmt -l` listing files after a scripted edit.
 - Cause: Python on Windows defaults to the system code page and CRLF line endings when writing text files.
 - Fix: scripted edits open files with `encoding="utf-8", newline=""` and write LF.
-- Guard: `gofmt -l .` must print nothing before committing (CLAUDE.md commands).
+- Guard: `gofmt -l .` must print nothing before committing.

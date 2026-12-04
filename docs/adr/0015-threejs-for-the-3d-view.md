@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-01
 - Follows: ADR-0008 (web UI: one Go binary, plain JS, no build step)
-- Step 2 of the UI plan in `docs/IDEAS.md`
+- Step 2 of the UI plan of 2026-12-01
 
 ## Context
 

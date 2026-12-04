@@ -14,7 +14,7 @@ So far the product can size a group and check its capacity. It cannot yet tell a
 
 1. Make safety and compliance the next step (step 4), ahead of the report, the UI and dispatch comparison.
 2. Move "safety and compliance" above "dispatch comparison" in the cut line.
-3. Adopt working rules (recorded in CLAUDE.md): every task must change what an architect can conclude about safety, compliance or capacity; prefer breadth over depth; refine accuracy only when it could flip a verdict; keep tests proportionate; keep plans short; no CLI polish.
+3. Adopt working rules: every task must change what an architect can conclude about safety, compliance or capacity; prefer breadth over depth; refine accuracy only when it could flip a verdict; keep tests proportionate; keep plans short; no CLI polish.
 4. Defer known detail items explicitly: long `run` output, minimum dwell in the sizing formula, mid-flight replanning, dispatch comparison, physics beyond S-curve motion.
 
 ## Consequences

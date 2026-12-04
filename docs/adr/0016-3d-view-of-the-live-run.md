@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-01
 - Follows: ADR-0008 (live view), ADR-0011 (zones), ADR-0015 (three.js)
-- Step 2 of the UI plan in `docs/IDEAS.md`
+- Step 2 of the UI plan of 2026-12-01
 
 ## Context
 

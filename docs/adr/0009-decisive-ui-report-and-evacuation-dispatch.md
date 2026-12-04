@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-30
-- Implements: step 5 (architect report) and the next round of step 6; closes three items from CLAUDE.md "Deferred" (UI declaration toggles and the ASME/EN switch, the Report output, an evacuation dispatcher)
+- Implements: step 5 (architect report) and the next round of step 6; closes three deferred items (UI declaration toggles and the ASME/EN switch, the Report output, an evacuation dispatcher)
 
 ## Context
 

@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-03
 - Amends: ADR-0010 (the firefighters' evacuation was advisory), ADR-0026 (Phase II to the top floor, power loss without limited service or a power figure)
-- Requirement: R5. Email 3 is our own description of the three scenarios, and email 4 says "All three matter equally to us; none are optional." The gaps listed in CLAUDE.md on 2026-12-02 are what this closes.
+- Requirement: R5. Email 3 is our own description of the three scenarios, and email 4 says "All three matter equally to us; none are optional." This closes the gaps we listed against that email on 2026-12-02.
 
 ## Context
 

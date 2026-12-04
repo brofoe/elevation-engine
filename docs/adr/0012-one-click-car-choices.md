@@ -11,7 +11,7 @@ The checklist's most common failures in a tall building are about which cars ser
 ## Options considered
 
 1. **Better help text only.** Cheapest, but the architect still has to type dimensions.
-2. **Presets in the UI** (JavaScript tables of stretcher cars and code minimums). Fast, but code data would live in the browser and could disagree with the rules. CLAUDE.md keeps engine and code numbers out of JavaScript.
+2. **Presets in the UI** (JavaScript tables of stretcher cars and code minimums). Fast, but code data would live in the browser and could disagree with the rules. The architecture keeps engine and code numbers out of JavaScript.
 3. **Server-side car options, checked against the rules, plus remedies on failed items (chosen).** The server proposes a stretcher shape and the code-minimum fire service car for the building and code, and keeps on each failed item only the changes that make it pass. The UI shows the choices and applies them in one click.
 
 ## Decisions

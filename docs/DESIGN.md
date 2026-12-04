@@ -26,7 +26,7 @@ The verdict and the printed report are for the architect and the code official. 
 | **R4 Done means.** A working, configurable simulator that compares at least two configurations (6 cars vs 8); a short doc of assumptions and modelled code rules. | Workspaces A and B, and "B is A with N cars" in one click. The comparison marks the better design only beyond simulation noise and lists the checklist items that differ. It is also a printable and CSV document. [ASSUMPTIONS.md](ASSUMPTIONS.md) lists every assumption; its rules table is generated from the rule files and locked by a test. The app shows it beside the report in the Report tab, printed with the same title block. | ADR-0013, 0018, 0021, 0030; `TestCompareGolden`, `TestAssumptionsDocListsTheRules`, `TestAssumptionsHTML` |
 | **R5 Safety.** Fire recall with Phase II, power loss on standby power, evacuation by elevator; all three matter equally. | Each shows what our scenario email promised: simulated after up-peak, measured in the report and Compare, checked by a cited rule, and run live in one click with the same setup. **Fire recall:** every car recalled, people left at landings, then firefighters take the fire service cars (two under IBC) to the floor below the fire. **Power loss:** standby power lowers the cars in turn, then runs limited service; every supply is simulated, with its kW, the longest time trapped and the service it gives, which sizes the standby power. **Evacuation:** the fire floor and the floors near it first, two cars held for firefighters, 50%, 90% and 100% out against the target, on a chart. A missed target fails the design, also on standby power. Live, the recall and the power loss show these figures as they are reached and end with Reset fire alarm or Restore power. | ADR-0007, 0009, 0026, 0027, 0032; `TestFireRecallCompletes`, `TestFirefighterService`, `TestFireFloorFirst`, `TestPowerLoss`, `TestStandbyPowerRules`, `TestPowerLossAndPhaseIIReplay`, `TestEmergencyEndsAndReplays`, `TestEvacuationRunFinishes` |
 
-The brief's other items and their state are tracked in [IDEAS.md](IDEAS.md). Dispatch comparison and physics beyond S-curve motion and energy are below the cut line, as the brief allows.
+The brief's other items and their state are tracked in [ROADMAP.md](ROADMAP.md). Dispatch comparison and physics beyond S-curve motion and energy are below the cut line, as the brief allows.
 
 ## 3. Tool choices
 
@@ -106,7 +106,7 @@ Only `main`, `server` and `store` do I/O; `report` and `slide` write to a passed
 
 - **Reprioritized when the product drifted** (ADR-0003, ADR-0006). The first steps went deep on formula accuracy and tick timing. The plan was reordered around what an architect concludes (safety, compliance, capacity), and precision work was cut unless it could flip a verdict.
 - **Zoning when a preset couldn't be served** (ADR-0011). The 60-floor preset had no single-group answer, so the recommender learned to split the building into zones instead of returning "nothing passes".
-- **The customer's requirements R1–R5 drove the last session.**
+- **The customer's requirements R1–R5 drove the final iterations.**
   - Every task was traced to one of them; anything else was deferred.
   - "Configurable code" became code families as data (ADR-0023).
   - "Lunch and two-way" became simulated traffic profiles (ADR-0024).
@@ -130,7 +130,7 @@ The known limits are listed per area in [ASSUMPTIONS.md](ASSUMPTIONS.md) and in 
 - no door, sensor or overload faults;
 - no stair evacuation.
 
-[IDEAS.md](IDEAS.md) ranks what to build next.
+[ROADMAP.md](ROADMAP.md) ranks what to build next.
 
 ## 9. Decision records
 

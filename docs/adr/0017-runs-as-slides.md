@@ -3,7 +3,7 @@
 - Status: Accepted; the image and its legend amended by ADR-0020 (three panels on one time axis, a key strip)
 - Date: 2026-12-01
 - Follows: ADR-0008 (live view, scenario replay), ADR-0014 (tabs; the Inspector waits for content)
-- Replaces step 3's Inspector in the UI plan (`docs/IDEAS.md`)
+- Replaces step 3's Inspector in the UI plan of 2026-12-01
 
 ## Context
 
