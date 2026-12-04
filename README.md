@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/demo.gif" alt="A walk through the app: Recommend a design for a 20-floor office, the live run in 3D in the light and dark themes, a fire recall, the safety check, a captured slide in the Inspector, 6 cars against 8 in Compare, and the printable report" width="100%">
+  <img src="docs/images/hero.png" alt="The Simulate tab: a 20-floor office with six stretcher cars running in 3D, meeting its targets and ready for review" width="100%">
 </p>
 
 > [!IMPORTANT]
