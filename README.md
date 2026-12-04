@@ -1,94 +1,102 @@
-<div align="center">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.svg">
+    <img src="docs/images/banner-light.svg" alt="Elevation Engine: size, simulate and safety-check the elevators of a high-rise" width="100%">
+  </picture>
+</p>
 
-<!-- BANNER: docs/images/banner.svg (1280 × 320). An original drawing in the app's blueprint style:
-     a tower section with hoistways and cars on a dot grid, readable in light and dark.
-     Use <picture> with banner-light.svg / banner-dark.svg if one image doesn't read in both. -->
+<p align="center">
+  <img src="https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white" alt="Go 1.26">
+  <img src="https://img.shields.io/badge/codes-ASME%20A17.1%2FIBC%20%C2%B7%20EN%2081-2357c6" alt="Codes: ASME A17.1/IBC and EN 81">
+  <img src="https://img.shields.io/badge/runs-offline%2C%20one%20binary-142033" alt="Runs offline as one binary">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5f6b7d" alt="License: MIT"></a>
+</p>
 
-# Elevation Engine
+<p align="center"><b>An elevator design tool for high-rise architects: how many cars, how large, how fast, and is it safe and compliant?</b></p>
 
-**Size, simulate and safety-check the elevators of a high-rise, from a preset building to a defensible verdict.**
+<p align="center">
+  <a href="#key-features">Key features</a> •
+  <a href="#how-to-use">How to use</a> •
+  <a href="#installation">Installation</a> •
+  <a href="#customization">Customization</a> •
+  <a href="#architecture">Architecture</a> •
+  <a href="#project-goals-and-limits">Project goals</a> •
+  <a href="docs/README.md">Docs</a>
+</p>
 
-One Go binary · works offline · ASME A17.1/IBC and EN 81 · metric or imperial
-
-[Quick start](#quick-start) · [A ride through a design](#a-ride-through-a-design) · [Sample output](#sample-output) · [Architecture](#architecture) · [Documentation](docs/README.md)
-
-</div>
-
-<!-- HERO: docs/images/hero.png (about 1600 × 900, light theme). The Simulate tab with the
-     20-floor office running in 3D, the Design check passing and the check bar visible. -->
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
+    <img src="docs/images/hero-light.png" alt="The Simulate tab: a 20-floor office with six stretcher cars running in 3D, meeting its targets and ready for review" width="100%">
+  </picture>
+</p>
 
 > [!IMPORTANT]
 > A screening aid, not a compliance certification. Every code clause and limit is marked unverified until checked against the adopted code edition. The authority having jurisdiction and a qualified elevator consultant decide compliance.
 
-## Why
+## Key features
 
-Architects have to fix a building's elevators early: how many cars, how large, how fast, and whether the design is safe and compliant once fire, power loss and evacuation are considered. Elevation Engine answers with one verdict and the actions to take. It sizes the group with the industry's up-peak formulas, confirms the result by simulation, runs the safety scenarios, checks the code rules, and prints a report for the code official with a spreadsheet of the numbers.
+### From a preset to a design in one click
 
-## Quick start
+Start from one of six buildings, from a 12-floor office to a 60-floor supertall, or enter your own. **Recommend a design** sizes the group with the CIBSE Guide D up-peak method, using S-curve flight times. It picks the fewest cars that meet the interval and handling-capacity targets, then the smallest car, then the slowest speed. The design check updates as you type, and you can override any value.
 
-You need [Go 1.26 or newer](https://go.dev/dl/). The UI, three.js and OpenSeadragon are embedded in the binary, so nothing else is downloaded at run time.
+### Watch it run, in 2D or 3D
+
+A deterministic engine moves every car and passenger in 100 ms ticks, with jerk-limited motion, door timing, Poisson arrivals and collective control. Play it at 1×, 10× or 100× under up-peak, lunch, two-way or evacuation traffic. Click a car to take it out of service, make it stuck, or make it a fire service car.
+
+### The three safety scenarios, as promised to the fire engineer
+
+**Fire recall and firefighters' service.** A smoke alarm sends every car to the lobby. Firefighters then take the fire service cars to the floor below the fire. The run shows when all cars are recalled, how many people are left at landings, and when crews arrive.
+
+<p align="center"><img src="docs/images/recall.png" alt="A live fire recall: two fire service cars at floor 19 below the fire, the other cars recalled to the lobby" width="90%"></p>
+
+**Evacuation by elevator.** The fire floor and the floors near it empty first, with the fire service cars held for firefighters. The run reports 50%, 90% and 100% of occupants out, against your target. **Power loss on standby power.** The cars stop, the generator lowers them in turn, and limited service follows. Every possible standby supply is simulated with its kW, which tells you how big the generator must be.
+
+<p align="center"><img src="docs/images/evac.png" alt="Evacuation chart of occupants out over time, and the standby power sizing table" width="75%"></p>
+
+### Towers one group can't serve
+
+When no single group meets the targets, the building is split into up to four zones above the main lobby. Each zone is sized, simulated and checked on its own, then combined for the building.
+
+<p align="center"><img src="docs/images/zoned.png" alt="A 60-floor supertall in 3D, split into low-, mid- and high-rise zones" width="90%"></p>
+
+### Code rules as data, with one-click fixes
+
+40 cited rules cover ASME A17.1/IBC, EN 81 and design guidance. Each rule compares named facts with limits. An unanswered question stays "needs input" and is never taken as a no. Many failures come with a fix you apply in one click: stretcher cars, code-minimum fire service cars, or enough cars on standby power to meet the target.
+
+### Compare two designs
+
+Workspaces A and B sit side by side. "B is A with 8 cars" builds the usual question in one click. A measure is marked better only when the difference is beyond simulation noise. The comparison prints, or exports as CSV.
+
+<p align="center"><img src="docs/images/compare.png" alt="Compare tab: 6 cars against 8, with a bottom line and the better value marked" width="90%"></p>
+
+### A report for the code official
+
+The report has one verdict and the actions to take. It prints to PDF with a drawing-sheet title block and a "not a compliance certification" stamp. It also exports as an Excel workbook with every simulated run, as CSV and as JSON, in metric or imperial units. Energy use and yearly operating cost are included for the owner. The assumptions and the code rules modelled print as a companion document.
+
+<p align="center"><img src="docs/images/report.png" alt="The architect report with its title block, verdict and action list" width="90%"></p>
+
+### Runs as slides
+
+Capture a live run as an immutable slide with an accession number and a SHA-256 hash. The Inspector zooms from the whole run down to one door cycle, and you can probe any point and pin notes. A saved project replays its run exactly, what-ifs included.
+
+## How to use
+
+Start the web UI. It offers a three-minute guided tour on the first visit:
 
 ```sh
-go run ./cmd/elevation-engine serve      # opens http://localhost:8080
+elevation-engine serve                 # opens http://localhost:8080
 ```
 
-To install it as a command: `go install ./cmd/elevation-engine`, then `elevation-engine serve`. Flags: `-addr localhost:8081` for another port, `-open=false` to skip opening the browser, `-data ""` to run without the slide store.
+In the UI, the flow is:
 
-New here? The app offers a three-minute guided tour on the first visit. It drives every step below and gives your design back at the end.
+1. **Pick a building**, or customize floors, population and targets.
+2. **Recommend a design**, and override anything.
+3. **Answer the code questions:** ASME A17.1/IBC or EN 81, the fire floor, and what the drawings show, such as standby power or an evacuation target.
+4. **Run the safety check** for one verdict, with fixes.
+5. **Compare** with another design, then **print the report**.
 
-## What it does
-
-| | |
-|---|---|
-| **Size** | Recommends cars, rated load and speed from the CIBSE Guide D up-peak method with S-curve flight times. Buildings one group can't serve are split into up to four zones. |
-| **Simulate** | A deterministic engine: 100 ms ticks, jerk-limited motion, door timing, Poisson passengers and collective control. Each design is confirmed over 20 seeded runs in parallel, under up-peak, lunch and two-way traffic. |
-| **Stress** | Fire recall with firefighters' service to the floor below the fire, evacuation by elevator against a target, power loss on standby power sized in kW, one car out of service. All of them also run live as one-click what-ifs. |
-| **Comply** | 40 cited rules for ASME A17.1/IBC, EN 81 and design guidance, kept as data. A new code family is one JSON file. Many failures come with a one-click fix. |
-| **Compare** | Two workspaces, A and B, side by side. A difference is marked only when it is beyond simulation noise. |
-| **Report** | A printable report with a drawing-sheet title block, plus CSV, an Excel workbook of every run, and JSON, in metric or imperial units. |
-| **Inspect** | Captured runs become zoomable slides with an accession number and a SHA-256 hash, which you can probe and annotate. |
-
-## A ride through a design
-
-<!-- DEMO VIDEO: a 3 to 5 minute recording following docs/DEMO.md. Upload it to the GitHub
-     release or as a repository asset, then link it here with a poster frame:
-     [![Watch the demo](docs/images/demo-poster.png)](VIDEO_URL) -->
-
-### <kbd>L</kbd> Pick a building
-
-Six presets, from a 12-floor office to a 60-floor supertall that needs zoning, or a custom building.
-
-### <kbd>2</kbd> Recommend a design
-
-One click fills cars, load and speed with the smallest group that meets the targets: fewest cars first, then the smallest car, then the slowest speed. The Design check updates as you type. The Elevators card also sets the car type (Passenger or Stretcher) and where the fire service cars come from: some of these cars, or separate ones.
-
-### <kbd>3</kbd> Watch it run
-
-2D or 3D, at 1×, 10× or 100×, under up-peak, lunch, two-way or evacuation traffic. Click a car to take it out of service, make it stuck, or make it a fire service car. **Fire recall** and **Power loss** show their figures as they happen, and they end with **Reset fire alarm** and **Restore power**.
-
-<!-- GIF: docs/images/live-recall.gif (about 8 s, 1200 px wide). A fire recall at 10×: the cars
-     return to the lobby, the two FS cars ride to the floor below the fire, the figures fill in. -->
-
-### <kbd>4</kbd> Answer the code questions
-
-Choose ASME A17.1/IBC or EN 81, set the fire floor, and declare what the drawings show, such as standby power or the evacuation target. An unanswered question stays "needs input". It is never taken as a no.
-
-### <kbd>5</kbd> Run the safety check
-
-The check simulates every scenario, then applies the code rules, and gives one verdict with the actions to take, often as one-click fixes. The evacuation is charted against its target, and the power loss is tabled for every standby supply.
-
-<!-- SCREENSHOT: docs/images/verdict.png. The Safety & compliance card with a "Not ready" verdict,
-     its one-click fix, and the evacuation chart. -->
-
-### <kbd>6</kbd> Compare, report, keep
-
-"B is A with 8 cars" puts two designs side by side. The report prints to PDF, with CSV and Excel files of the numbers. A saved project replays its run exactly, what-ifs included.
-
-<!-- SCREENSHOT: docs/images/report.png. The first page of the printed report with its title block. -->
-
-## Sample output
-
-The same engine runs from the command line. Output from `size` for a 20-floor office of 1,200 people:
+The same engine runs from the command line. Recommend a design for a building:
 
 ```text
 $ elevation-engine size -floors 20 -population 1200
@@ -103,7 +111,7 @@ Best design for each car count:
      7      800       10        5.0  116.5        16.6   12.0        14.1    pass
 ```
 
-`validate` then checks the design over 20 seeded runs:
+Check the design by simulation over 20 seeded runs:
 
 ```text
 $ elevation-engine validate -floors 20 -population 1200
@@ -114,7 +122,56 @@ REQUIREMENT CHECK: arrivals at the target, 12% of 1200 people per 5 minutes
 Simulation confirms the design meets the targets at the required demand.
 ```
 
-Other commands: `check` (safety scenarios plus the code checklist, e.g. `-code en81`) and `run` (a raw simulation as an event log). Add `-json` for machine-readable output.
+Run the safety scenarios and the code checklist, here under EN 81 with the fire on floor 14:
+
+```sh
+elevation-engine check -floors 20 -population 1200 -code en81 -fire-floor 14
+```
+
+Evaluate a design of your own, or a building that needs zoning:
+
+```sh
+elevation-engine size -floors 20 -population 1200 -cars 4 -load 1000 -speed 2.5
+elevation-engine size -floors 60 -floor-height 4 -population 3540
+```
+
+Simulate passengers tick by tick, or as an event log:
+
+```sh
+elevation-engine run -cars 3 -rate 30 -minutes 2 -log events
+```
+
+Add `-json` to `size`, `validate` or `check` for machine-readable output.
+
+## Installation
+
+You need [Go 1.26 or newer](https://go.dev/dl/). The UI, three.js and OpenSeadragon are embedded in the binary, so nothing is downloaded at run time and the app works offline.
+
+**From a clone:**
+
+```sh
+git clone https://github.com/brofoe/elevation-engine.git
+cd elevation-engine
+go run ./cmd/elevation-engine serve       # or: go install ./cmd/elevation-engine
+```
+
+**With `go install`:**
+
+```sh
+go install github.com/brofoe/elevation-engine/cmd/elevation-engine@latest
+```
+
+While the repository is private, `go install` also needs `GOPRIVATE=github.com/brofoe` and Git access to the repository.
+
+**Server flags:** `-addr localhost:8081` for another port, `-open=false` to skip opening the browser, `-data path/to/slides.db` to choose where slides are stored, or `-data ""` to run without the slide store.
+
+## Customization
+
+- **Building code.** A code family is one JSON file in [`compliance/rules/`](compliance/rules): its header holds everything code-specific, and each rule cites its clause. Neither the Go nor the JavaScript has a branch for any particular code. See [Adding a code](docs/ADDING-A-CODE.md).
+- **Targets.** The maximum interval and minimum 5-minute handling capacity are set per project, in the UI or with `-max-interval` and `-min-hc5`.
+- **Declarations.** The questions only the architect can answer: standby power, evacuation target, lobbies, fire service operation. In the UI they are a checklist, and on the CLI they are `-declare name=yes|no|number`.
+- **Units and theme.** Metric or imperial for display and every export; the engine stays SI. The light theme is a drafting sheet and the dark theme is a blueprint.
+- **Projects.** Save a project as a file that replays deterministically, what-ifs included, and load it on any machine.
 
 ## Architecture
 
@@ -150,39 +207,54 @@ flowchart LR
 ```
 
 - **Deterministic.** Time is kept in integer ticks, and all randomness comes from one seeded generator. The same inputs and seed give identical output, so a saved project replays exactly.
-- **The engine is pure.** Only `cmd`, `server` and `store` do I/O. The browser never computes engine numbers: it only draws frames and converts units.
-- **Code rules are data.** Each rule cites its clause, compares named facts with limits, and can offer a one-click fix. There is no code-specific branch in Go or JavaScript.
+- **A pure engine.** Only `cmd`, `server` and `store` do I/O. The browser never computes engine numbers: it only draws frames and converts units.
+- **Parallel and cached.** Monte Carlo seeds run on a goroutine pool, with results stored by seed index so the output doesn't depend on scheduling. The server caches simulations by design, so changing the code or a declaration re-checks instantly.
 - **Small footprint.** Two direct dependencies: `coder/websocket`, and `modernc.org/sqlite` (pure Go, no cgo). three.js and OpenSeadragon are vendored unmodified.
-
-## Project layout
 
 ```text
 cmd/elevation-engine/   CLI: serve, size, validate, check, run
-sim/               simulation engine
-design/            analytical sizing, presets, zoning
-study/             Monte Carlo validation and safety scenarios
-compliance/        rule engine; rules/ holds one JSON file per code family
-energy/ metrics/   energy per trip; measures of a finished run
-scenario/          project files and deterministic replay
-report/            architect report and comparison documents
-slide/ store/      runs as slides; SQLite storage
-server/            HTTP and WebSocket API; static/ is the embedded UI
-docs/              design doc, assumptions, decision records, roadmap
+sim/                    simulation engine
+design/                 analytical sizing, presets, zoning
+study/                  Monte Carlo validation and safety scenarios
+compliance/             rule engine; rules/ holds one JSON file per code family
+energy/ metrics/        energy per trip; measures of a finished run
+scenario/               project files and deterministic replay
+report/                 architect report and comparison documents
+slide/ store/           runs as slides; SQLite storage
+server/                 HTTP and WebSocket API; static/ is the embedded UI
+docs/                   design doc, assumptions, decision records, roadmap
 ```
 
-## Quality
-
-- **103 test functions**: unit, determinism and replay tests, and golden files for every architect-facing output (the CLI reports, and the report's HTML, CSV, workbook and verdict).
-- **The code rules table** in the assumptions document is generated from the rule files, and a test keeps the two in step.
-- **33 decision records** in [docs/adr](docs/adr), each with the options considered, and a [fix log](docs/FIXES.md) recording each fix's cause and guard.
+## Development
 
 ```sh
 go vet ./... && gofmt -l . && go test ./...
-go test ./cmd/elevation-engine ./report ./compliance -update   # regenerate goldens after an intended change
+go test ./cmd/elevation-engine ./report ./compliance -update   # regenerate golden files after an intended change
 ```
+
+- **103 test functions:** unit, determinism and replay tests, plus golden files for every architect-facing output (the CLI reports, and the report's HTML, CSV, workbook and verdict).
+- **The code rules table** in the assumptions document is generated from the rule files, and a test keeps the two in step.
+- **33 decision records** in [docs/adr](docs/adr), each with the options considered, and a [fix log](docs/FIXES.md) recording each fix's cause and guard.
+
+The UI is plain HTML, CSS and JavaScript with no build step, embedded with `go:embed`: rebuild or restart `serve` after editing `server/static/`.
 
 ## Documentation
 
-The [design doc](docs/DESIGN.md) traces every customer requirement to a feature. [Assumptions and code rules](docs/ASSUMPTIONS.md) lists what is modelled and cited. Everything else is in the [documentation index](docs/README.md).
+| Document | What it holds |
+|---|---|
+| [Design doc](docs/DESIGN.md) | Requirements traced to features, architecture, tool choices, testing, and how the plan adapted. |
+| [Assumptions and code rules](docs/ASSUMPTIONS.md) | What is modelled, and every code rule checked, cited and marked unverified. The app serves it as a printable page. |
+| [Decision records](docs/adr) | 33 ADRs, one per decision. |
+| [Roadmap](docs/ROADMAP.md) | Status against the brief, and what would come next. |
+| [Demo script](docs/DEMO.md) | The walkthrough, shot by shot. |
+| [Documentation index](docs/README.md) | Everything else. |
 
-<!-- LICENSE: add a LICENSE file at the root, then a one-line "License" section here. -->
+## Project goals and limits
+
+Elevation Engine helps an architect reach a **defensible design early**: the right number, size and speed of cars, a check of that design by simulation, and a list of the code questions still open. It favors breadth over precision. A cited, approximately right safety or compliance check beats a more precise version of something already covered, and accuracy is refined only where an error could flip a verdict.
+
+It is not a substitute for a traffic consultant's study or a code review. Known limits are recorded with each decision and in the [roadmap](docs/ROADMAP.md). They include: minimum door dwell is left out of the sizing formula (the verdict uses the simulation), smoke spread and firefighters' response time are not modelled, and zoned buildings have no sky lobbies.
+
+## License
+
+Elevation Engine is released under the [MIT License](LICENSE). The vendored [three.js](server/static/vendor/three/LICENSE) and [OpenSeadragon](server/static/vendor/openseadragon/LICENSE.txt) keep their own licenses.
